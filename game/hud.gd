@@ -21,6 +21,7 @@ var toast := ""
 var toast_t := 0.0
 var cur_limit := 60
 var next_limit := 0
+var nudge: Array = []        # a pulsing ring on the control that needs attention
 var next_dist := 0.0
 func _ready() -> void: set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 func layout() -> void:
@@ -115,6 +116,7 @@ func _lever(id: String, label: String, top: String, bot: String, v: float, col: 
 func _btn(id: String, ic: String, label: String, on := false, col := D.CREAM) -> void:
 	var p: Vector2 = rects[id][0]; var r: float = rects[id][1]; var dn: bool = held.has(id)
 	draw_circle(p, r, Color(D.BRASS, .95) if on else (Color(.3, .26, .2, .95) if dn else D.PANEL), true, -1, true); draw_arc(p, r, 0, TAU, 40, D.LINE if not _hl(id) else Color(D.BRASS, .55 + .45 * sin(glow * 6)), 2.0 if not _hl(id) else 6.0, true)
+	if nudge.has(id) and not _hl(id): draw_arc(p, r + 5, -PI / 2, -PI / 2 + TAU, 40, Color(D.EMBER, .45 + .45 * sin(glow * 5)), 5.0, true)
 	D.icon(self, ic, p, r * .5, D.INK if on else col); if label != "": txt(p + Vector2(0, r + 19), label, 17, D.CREAM, 1, F5)
 func _gauge(c: Vector2, r: float, v: float, col: Color, ic: String, big: String, sub: String, lo := 0.0, hi := 1.0) -> void:
 	draw_circle(c, r + 7, D.PANEL, true, -1, true); draw_arc(c, r - 5, deg_to_rad(135), deg_to_rad(405), 48, Color(1, 1, 1, .12), 8, true)
@@ -142,13 +144,16 @@ func _draw() -> void:
 	if not show_ctl: return
 	_lever("regulator", "Throttle", "open", "shut", st.regulator, D.BRASS); var rv := 0.0; if absf(st.reverser) > .05: rv = signf(st.reverser) * (.09 + .91 * (absf(st.reverser) - .12) / .68)
 	_lever("reverser", "Reverser", "forward", "back", rv * .5 + .5, D.BRASS); _lever("brake", "Brake", "on", "off", st.brake, D.RED)
-	_btn("whistle", "whistle", "Whistle"); _btn("bell", "bell", "Bell", tr.bell_on); _btn("sand", "sand", "Sand %d%%" % int(st.sand_left * 100), st.sand); _btn("shovel", "shovel", "Coal"); _btn("injector", "drop", "Injector", st.injector); _btn("blower", "blower", "Blower", st.blower)
+	var ra := absf(st.reverser); var rr: Rect2 = lever.reverser; txt(Vector2(rr.get_center().x, rr.end.y + 24), "neutral" if ra < .08 else ("saves steam" if ra < .45 else ("balanced" if ra < .62 else "strong pull")), 17, D.BRASS if ra >= .08 else D.DIM, 1, F5)
+	_btn("whistle", "whistle", "Whistle"); _btn("bell", "bell", "Bell", tr.bell_on); _btn("sand", "sand", "Sand %d%%" % int(st.sand_left * 100), st.sand); _btn("shovel", "shovel", "Coal"); _btn("injector", "drop", "Injector: water", st.injector); _btn("blower", "blower", "Blower: air", st.blower)
 	# main instruments
 	var c := Vector2(W * .5, H - 74); var R := 62.0; var hot: float = clampf((st.fire + st.fresh) / 420.0, 0, 1)
-	_gauge(c + Vector2(-216, 10), 54, st.psi / 200.0, D.RED if st.psi < 70 else D.CREAM, "whistle", str(int(st.psi)), "steam psi", .5, st.max_psi / 200.0)
-	_gauge(c + Vector2(-90, 10), 54, st.water, D.RED if st.water < .25 else D.BLUE, "drop", str(int(st.water * 100)), "water %", .45, .8)
-	_gauge(c + Vector2(90, 10), 54, hot, D.EMBER if hot > .25 else D.RED, "fire", ("%d" % int(st.heat * 100)), "fire heat", .42, .78)
-	_gauge(c + Vector2(216, 10), 54, kmh / 80.0, D.RED if kmh > lim + 3 else D.CREAM, "up" if v >= -.05 else "down", str(int(kmh)), "km/h", 0, minf(1, lim / 80.0))
-	var y2 := H - 8; txt(Vector2(W * .5, H - 14), "", 10, D.DIM, 1); _tank(Rect2(W * .5 - 14, H - 128, 10, 108), st.tender_water / st.water_cap, D.BLUE); _tank(Rect2(W * .5 + 4, H - 128, 10, 108), st.tender_coal / st.coal_cap, Color(.62, .56, .5))
+	_gauge(c + Vector2(-236, 10), 54, st.psi / 200.0, D.RED if st.psi < 70 else D.CREAM, "whistle", str(int(st.psi)), "steam psi", .5, st.max_psi / 200.0)
+	_gauge(c + Vector2(-110, 10), 54, st.water, D.RED if st.water < .25 else D.BLUE, "drop", str(int(st.water * 100)), "boiler water %", .45, .8)
+	_gauge(c + Vector2(110, 10), 54, hot, D.EMBER if hot > .25 else D.RED, "fire", ("%d" % int(st.heat * 100)), "fire heat", .42, .78)
+	_gauge(c + Vector2(236, 10), 54, kmh / 80.0, D.RED if kmh > lim + 3 else D.CREAM, "up" if v >= -.05 else "down", str(int(kmh)), "km/h", 0, minf(1, lim / 80.0))
+	var y2 := H - 8; txt(Vector2(W * .5, H - 14), "", 10, D.DIM, 1); panel(Rect2(W * .5 - 45, H - 138, 90, 128), D.PANEL, 12)
+	for q in [[-22.0, st.tender_water / st.water_cap, D.BLUE, "Tank"], [22.0, st.tender_coal / st.coal_cap, Color(.70, .63, .55), "Coal"]]:
+		var low: bool = q[1] < .2; _tank(Rect2(W * .5 + q[0] - 8, H - 112, 16, 74), q[1], D.RED if low else q[2]); txt(Vector2(W * .5 + q[0], H - 119), "%d%%" % int(q[1] * 100), 15, D.RED if low else D.CREAM, 1); txt(Vector2(W * .5 + q[0], H - 19), q[3], 15, D.DIM, 1, F5)
 	if game.action != "": var ar := Rect2(W * .5 - 170, H - 252, 340, 68); var pb := StyleBoxFlat.new(); pb.bg_color = D.BRASS if not held.has("action") else D.CREAM; pb.set_corner_radius_all(16); draw_style_box(pb, ar); txt(ar.get_center() + Vector2(0, 10), game.action, 29, D.INK, 1)
 func _tank(r: Rect2, v: float, c: Color) -> void: draw_rect(r, Color(1, 1, 1, .13)); draw_rect(Rect2(r.position.x, r.end.y - r.size.y * clampf(v, 0, 1), r.size.x, r.size.y * clampf(v, 0, 1)), c)

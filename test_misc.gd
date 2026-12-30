@@ -28,8 +28,18 @@ func _ready():
 		for q in g.tr.con.veh: q.v = 21.0
 		step(.5); g.hush()
 	ok("tells you to slow down", g.said.has("fast"))
+	# water tower and coal stage at Pinegate
+	for kk in [["water", 92.0], ["coal", -82.0]]:
+		var pq = g.station("pinegate"); off = pq.s + kk[1] - g.tr.con.veh[1].s; for q in g.tr.con.veh: q.s += off; q.v = 0.0
+		s.regulator = 0; s.brake = 1; s.brake_cyl = 1; s.tender_water = 1500.0; s.tender_coal = 300.0; g.derailed = false; g.mode = "drive"; step(.3); ok(kk[0] + " offered: " + g.action, g.action_id == kk[0]); g._press("action"); step(3); print("   half way ", s.tender_water, " ", s.tender_coal, " spout ", g.world.spouts["pinegate"].rotation.z); step(8); ok(kk[0] + " filled", (s.tender_water / s.water_cap if kk[0] == "water" else s.tender_coal / s.coal_cap) > .98 and g.serving == "")
+	# the train steps back while Amos talks
+	g.say("approach", true); for k in 60: g.sound.update(1 / 30.0)
+	var bi = AudioServer.get_bus_index("World"); var dd = AudioServer.get_bus_volume_db(bi); g.hush(); for k in 120: g.sound.update(1 / 30.0)
+	print("   talking %.1f dB, silent %.1f dB" % [dd, AudioServer.get_bus_volume_db(bi)]); ok("train quieter under the voice", dd < -10 and AudioServer.get_bus_volume_db(bi) > -1)
 	# give up
 	g.give_up(); await get_tree().create_timer(2.5).timeout; ok("give up returns to the office", g.mode == "office" and g.st.d.job == null and g.st.d.jobs.size() > 0)
 	# every screen opens
 	for m in [["office", "jobs"], ["office", "garage"], ["office", "bank"], ["office", "books"], ["office", "advisor"]]: g.ui.office(m[1]); await wait(3); ok("screen " + m[1], g.ui.root.get_child_count() > 0)
+	# hired: no garage bills, then a ruined owner drives for wages
+	g.st.d.loan = 9000.0; g.st.d.cash = 0.0; g.enter_office(); ok("ruin makes you a hired driver", not g.st.d.own); for m in ["jobs", "garage", "bank", "books", "advisor"]: g.ui.office(m); await wait(3); ok("hired screen " + m, g.ui.root.get_child_count() > 0)
 	print("END"); get_tree().quit()

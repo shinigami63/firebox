@@ -30,7 +30,7 @@ func _ready() -> void:
 	face = TextureRect.new(); var at := AtlasTexture.new(); at.atlas = load("res://ui/advisor.jpg"); at.region = Rect2(270, 60, 400, 400); face.texture = at; face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; face.custom_minimum_size = Vector2(84, 84); h.add_child(face)
 	sub = Label.new(); sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sub.custom_minimum_size = Vector2(560, 0); sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sub.add_theme_font_size_override("font_size", 22); h.add_child(sub); bubble.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: game.hush())
 func caption(t: String) -> void:
-	bubble.visible = t != ""; sub.text = t; bubble.reset_size(); await get_tree().process_frame; bubble.reset_size(); var W := root.size.x; var off := kind == "office"; sub.custom_minimum_size.x = W * .36 - 190 if off else 560.0; bubble.reset_size(); await get_tree().process_frame; bubble.reset_size(); bubble.position = Vector2(40, root.size.y - bubble.size.y - 16) if off else Vector2((W - bubble.size.x) * .5, 92 if kind == "" else root.size.y - bubble.size.y - 14)
+	bubble.visible = t != ""; sub.text = t; bubble.reset_size(); await get_tree().process_frame; bubble.reset_size(); var W := root.size.x; var off := kind == "office"; var side := kind in ["crash", "result"]; sub.custom_minimum_size.x = W * .36 - 190 if off else (240.0 if side else 560.0); bubble.reset_size(); await get_tree().process_frame; bubble.reset_size(); bubble.position = Vector2(40 if off else 22, root.size.y - bubble.size.y - 16) if off or side else Vector2((W - bubble.size.x) * .5, 92 if kind == "" else root.size.y - bubble.size.y - 14)
 func lab(t: String, fs := 23, c := D.CREAM, f: Font = null) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_size_override("font_size", fs); l.add_theme_color_override("font_color", c); if f: l.add_theme_font_override("font", f)
 	return l
@@ -56,8 +56,15 @@ func title(has_save: bool) -> void:
 	_open("title"); var gr := GradientTexture2D.new(); var g := Gradient.new(); g.set_color(0, Color(.04, .035, .03, .82)); g.set_color(1, Color(.04, .035, .03, 0)); gr.gradient = g; var bg := TextureRect.new(); bg.texture = gr; bg.stretch_mode = TextureRect.STRETCH_SCALE; bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; root.add_child(bg); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); bg.anchor_right = .62; bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := vb(12); v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT); v.position = Vector2(80, -210); v.custom_minimum_size = Vector2(420, 0); root.add_child(v)
 	v.add_child(lab("Firebox", 118, D.CREAM, FS)); v.add_child(lab("Drive the engine. Run the railway.", 28, D.CREAM)); var sp := Control.new(); sp.custom_minimum_size = Vector2(0, 18); v.add_child(sp)
 	if has_save: v.add_child(btn("Continue", func(): game.start(false), true))
-	v.add_child(btn("New company", func(): (confirm("Start a new company?", "Your current railway will be replaced.", "Start again", func(): game.start(true)) if has_save else game.start(true)), not has_save))
+	v.add_child(btn("New game", func(): begin(has_save), not has_save))
 	var ver := lab(game.version_text(), 18, D.DIM); v.add_child(ver)
+func begin(has_save: bool) -> void:
+	var c := ColorRect.new(); c.color = Color(0, 0, 0, .66); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.add_child(c); var p := PanelContainer.new(); p.custom_minimum_size = Vector2(980, 0); c.add_child(p); var v := vb(14); p.add_child(v); v.add_child(lab("How do you want to start?", 36, D.CREAM, FS))
+	if has_save: v.add_child(lab("This replaces your current game.", 21, D.EMBER))
+	var h := hb(14); v.add_child(h)
+	for q in [["The driver", "You own nothing but your skill. Drive another company's engine for wages, build a name, and save for an engine of your own.", "$60 in your pocket, no debt", true], ["The owner", "You've inherited one tired engine and a debt at the bank. Every dollar is yours, and so is every repair.", "$600, and $2,400 owed", false]]:
+		var r := row(); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(r); var a := vb(10); r.add_child(a); a.add_child(lab(q[0], 30, D.CREAM, F7)); var w := wrapl(lab(q[1], 22, D.DIM)); w.custom_minimum_size = Vector2(400, 116); a.add_child(w); a.add_child(lab(q[2], 21, D.BRASS)); a.add_child(btn("Start here", func(): c.queue_free(); game.start(true, q[3]), true))
+	v.add_child(btn("Back", func(): c.queue_free())); await get_tree().process_frame; p.position = (root.size - p.size) * .5
 func confirm(t: String, m: String, yes: String, cb: Callable) -> void:
 	var c := ColorRect.new(); c.color = Color(0, 0, 0, .6); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.add_child(c); var p := PanelContainer.new(); p.custom_minimum_size = Vector2(520, 0); c.add_child(p); var v := vb(14); p.add_child(v); v.add_child(lab(t, 32, D.CREAM, F7)); v.add_child(wrapl(lab(m, 23, D.DIM))); var h := hb(); v.add_child(h)
 	var a := btn("Cancel", func(): c.queue_free()); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); var b := btn(yes, func(): c.queue_free(); cb.call(), true); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b); await get_tree().process_frame; p.position = (root.size - p.size) * .5
@@ -75,7 +82,8 @@ func office(t := "") -> void:
 	call("_" + tab)
 func _jobs() -> void:
 	var d: Dictionary = game.st.d; var lim: int = game.st.pull_limit()
-	var info := hb(10); info.add_child(lab("Your engine can haul about %d tonnes up the mountain." % lim, 21, D.DIM)); body.add_child(info)
+	body.add_child(lab(("Your engine can haul about %d tonnes up the mountain." % lim) if d.own else ("You drive for wages. The company's engine hauls about %d tonnes uphill." % lim), 21, D.DIM))
+	if d.own and game.tr.steam.condition < .5: body.add_child(lab("She needs work. Look in the garage before you take a heavy job.", 21, D.EMBER))
 	for j in d.jobs:
 		var G: Dictionary = game.st.GOODS[j.g]; var tare: float = game.tare(G.car); var tn: float = j.cars * (j.t + tare); var hard: bool = j.up and tn > lim; var no: bool = j.g == "people" and int(d.coaches) < 1
 		var r := row(); body.add_child(r); var h := hb(16); r.add_child(h); var a := vb(2); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a)
@@ -83,10 +91,21 @@ func _jobs() -> void:
 		a.add_child(lab("%d %s   %d t   %.1f km %s   bonus %s inside %d min" % [j.cars, "wagon" if j.cars == 1 and j.g != "people" else ("coaches" if j.g == "people" else "wagons"), int(tn), j.km, "uphill" if j.up else "downhill", money(j.bonus), j.mins], 20, D.DIM))
 		a.add_child(lab(("Too heavy for this engine right now. You will need the helper engine." if hard else game.st.why(j.g, j.to)), 19, D.EMBER if hard else Color(D.CREAM, .5)))
 		var b := btn(money(j.pay), func(): game.accept(j), true, not no); b.custom_minimum_size = Vector2(130, 74); b.add_theme_font_size_override("font_size", 28); h.add_child(b)
-	var w := hb(10); body.add_child(w); w.add_child(btn("Wait for new jobs (6 hours)", func(): game.wait_jobs())); w.add_child(btn("Fill coal and water  " + money(game.fill_cost()), func(): game.fill_up(), false, game.fill_cost() > 1))
+	var w := hb(10); body.add_child(w); w.add_child(btn("Wait for new jobs (6 hours)", func(): game.wait_jobs())); if d.own: w.add_child(btn("Fill coal and water  " + money(game.fill_cost()), func(): game.fill_up(), false, game.fill_cost() > 1))
 func _garage() -> void:
-	var d: Dictionary = game.st.d; var r := row(); body.add_child(r); var h := hb(16); r.add_child(h); var a := vb(2); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); a.add_child(lab("Condition %d%%" % int(d.cond * 100), 27, D.CREAM if d.cond > .5 else D.EMBER, F7)); a.add_child(lab("Worn engines leak steam, burn more coal and break down.", 20, D.DIM)); var rc: float = game.repair_cost()
-	h.add_child(btn("Repair " + money(rc), func(): game.repair(), true, rc > 4 and d.cash >= rc))
+	var d: Dictionary = game.st.d; var s = game.tr.steam
+	if not d.own:
+		body.add_child(wrapl(lab("You drive for the Northern Valley Railway. It's their engine, their coal and their repairs, and you get a driver's share of each job.", 22, D.DIM)))
+		_buy("Your own engine", "Second-hand and tired, but yours. You keep the whole payment and pay for everything.", 1500, func(): game.buy_engine(), d.cash + maxf(0.0, d.credit - d.loan) >= 1500.0)
+		if d.cash < 1500: body.add_child(lab("The bank would lend you up to %s towards it." % money(maxf(0.0, d.credit - d.loan)), 20, D.DIM))
+		return
+	var r := row(); body.add_child(r); var v := vb(8); r.add_child(v); var top := hb(12); v.add_child(top); var tl := lab("The engine", 27, D.CREAM, F7); tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(tl); var rc: float = game.repair_cost(); top.add_child(btn("Repair everything " + money(rc), func(): game.repair(), true, rc > 4 and d.cash >= rc))
+	var tell := {"boiler": ["Tight and safe", "Losing heat", "Tired. Keep the pressure down", "Dangerous. It could burst"], "pipes": ["No leaks", "Small leaks", "Hissing steam away", "About to give out"], "valves": ["Beating evenly", "A little uneven", "Limping, weak on hills", "Could fail any time"], "bearings": ["Running cool", "Fair", "Runs hot at speed", "Will seize if pushed"], "wheels": ["Round and true", "Slightly worn", "Flat spots, slips easily", "Badly worn, poor grip"], "brakes": ["Strong", "Fair", "Thin. Long stopping distance", "Almost gone"]}
+	for k in s.PARTS:
+		var p: float = s.parts[k]; var h := hb(14); v.add_child(h); var n := lab(s.PARTS[k], 23, D.CREAM, F7); n.custom_minimum_size.x = 128; h.add_child(n); var bar := ProgressBar.new(); bar.show_percentage = false; bar.max_value = 1.0; bar.value = p; bar.custom_minimum_size = Vector2(120, 14); bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER; var col: Color = D.GREEN if p > .6 else (D.BRASS if p > .35 else D.RED); bar.add_theme_stylebox_override("fill", box(col, 7, 0, col, 0)); bar.add_theme_stylebox_override("background", box(Color(0, 0, 0, .4), 7, 0, col, 0)); h.add_child(bar)
+		var w := lab(tell[k][0 if p > .75 else (1 if p > .55 else (2 if p > .32 else 3))], 20, D.DIM if p > .35 else D.EMBER); w.size_flags_horizontal = Control.SIZE_EXPAND_FILL; w.clip_text = true; h.add_child(w); var c: float = game.part_cost(k); var b := btn("Good" if p > .985 else money(c), func(): game.repair(k), false, p <= .985 and d.cash >= c); b.custom_minimum_size = Vector2(96, 44); b.add_theme_font_size_override("font_size", 20); h.add_child(b)
+	var oh := hb(14); v.add_child(oh); var ol := lab("Oil in the boxes: %d%%. A dry bearing wears six times faster." % int(s.oil * 100), 20, D.DIM if s.oil > .3 else D.EMBER); ol.size_flags_horizontal = Control.SIZE_EXPAND_FILL; oh.add_child(ol); oh.add_child(btn("Oil her round (free, 40 min)", func(): game.oil_round(), s.oil < .3, s.oil < .95))
+	if int(d.tom_back) > int(d.day): body.add_child(lab("Tom is recovering until day %d. You shovel your own coal." % int(d.tom_back), 21, D.EMBER))
 	if not d.fireman: _buy("Hire Tom, a fireman", "He shovels coal and minds the water for you. $24 a trip.", 120, func(): game.buy("fireman", 120))
 	else: body.add_child(lab("Tom the fireman is on the crew. $24 a trip.", 21, D.GREEN))
 	for u in game.st.UP:
@@ -99,29 +118,33 @@ func _garage() -> void:
 		var b := Button.new(); b.custom_minimum_size = Vector2(62, 54); var col: Color = game.LIVERY[i]; b.add_theme_stylebox_override("normal", box(col.linear_to_srgb().lightened(.08), 10, 4 if int(d.livery) == i else 1, D.CREAM if int(d.livery) == i else D.LINE)); b.pressed.connect(func(): game.paint(i)); ph.add_child(b)
 	if game.st.d.ups.size() > 0: var o := []; for u in game.st.UP: if game.st.has(u.id): o.append(u.name)
 	body.add_child(wrapl(lab("Coming in the next updates: a second engine to couple on, hired drivers, more lines and the full engine workshop.", 19, Color(D.CREAM, .45))))
-func _buy(n: String, w: String, c: float, cb: Callable) -> void:
-	var r := row(); body.add_child(r); var h := hb(16); r.add_child(h); var a := vb(2); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); a.add_child(lab(n, 27, D.CREAM, F7)); a.add_child(wrapl(lab(w, 20, D.DIM))); h.add_child(btn(money(c), cb, true, game.st.d.cash >= c))
+func _buy(n: String, w: String, c: float, cb: Callable, ok = null) -> void:
+	var r := row(); body.add_child(r); var h := hb(16); r.add_child(h); var a := vb(2); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); a.add_child(lab(n, 27, D.CREAM, F7)); a.add_child(wrapl(lab(w, 20, D.DIM))); h.add_child(btn(money(c), cb, true, game.st.d.cash >= c if ok == null else ok))
 func _bank() -> void:
 	var d: Dictionary = game.st.d; var r := row(); body.add_child(r); var v := vb(6); r.add_child(v); v.add_child(lab("You owe %s" % money(d.loan), 34, D.CREAM, F7)); v.add_child(lab("Interest %s a day. Your credit limit is %s." % [money(d.loan * .012), money(d.credit)], 21, D.DIM)); v.add_child(wrapl(lab("The limit grows as you deliver on time and pay back what you owe.", 20, D.DIM)))
 	var h := hb(10); body.add_child(h)
 	for q in [250.0, 1000.0]: h.add_child(btn("Pay back " + money(q), func(): game.loan(-q), true, d.cash >= q and d.loan >= q))
 	h.add_child(btn("Pay all", func(): game.loan(-d.loan), false, d.loan > 0 and d.cash >= d.loan))
 	var g := hb(10); body.add_child(g); for q in [500.0, 1500.0]: g.add_child(btn("Borrow " + money(q), func(): game.loan(q), false, d.loan + q <= d.credit))
+	if not d.own: body.add_child(wrapl(lab("On a driver's wage the bank only lends a little. Good, on-time work raises the limit.", 20, D.DIM))); return
+	var ir := row(); body.add_child(ir); var ih := hb(16); ir.add_child(ih); var iv := vb(2); iv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ih.add_child(iv); iv.add_child(lab("Accident insurance" + (": active" if d.insured else ""), 27, D.CREAM, F7)); iv.add_child(wrapl(lab("$12 a day. Pays three quarters of the crane, the wagons and the lost load if you wreck.", 20, D.DIM))); ih.add_child(btn("Cancel" if d.insured else "Take it", func(): game.insure(), not d.insured))
 func _books() -> void:
 	var d: Dictionary = game.st.d; var r := row(); body.add_child(r); var g := hb(34); r.add_child(g)
-	for q in [["Company worth", money(d.cash - d.loan + 3500 + d.ups.size() * 400 + int(d.coaches) * 700)], ["Trips", str(int(d.trips))], ["Distance", "%d km" % int(d.km)], ["Total earned", money(d.earned)], ["Reputation", "%d%%" % int(d.rep)]]: var v := vb(0); g.add_child(v); v.add_child(lab(q[1], 30, D.CREAM, F7)); v.add_child(lab(q[0], 18, D.DIM))
+	for q in [["Company worth" if d.own else "Savings", money(d.cash - d.loan + (int(500 + 2200 * game.tr.steam.condition) if d.own else 0) + d.ups.size() * 400 + int(d.coaches) * 700)], ["Trips", str(int(d.trips))], ["Distance", "%d km" % int(d.km)], ["Total earned", money(d.earned)], ["Reputation", "%d%%" % int(d.rep)]]: var v := vb(0); g.add_child(v); v.add_child(lab(q[1], 30, D.CREAM, F7)); v.add_child(lab(q[0], 18, D.DIM))
 	for e in d.log.slice(0, 24):
 		var h := hb(12); body.add_child(h); h.add_child(lab("Day %d" % int(e[0]), 20, D.DIM)); var l := lab(str(e[1]), 21); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(lab(("+" if e[2] > 0 else "") + money(e[2]), 22, D.GREEN if e[2] > 0 else D.CREAM, F7))
 	if d.log.is_empty(): body.add_child(lab("Nothing yet. Deliver a load and it shows up here.", 21, D.DIM))
 func _advisor() -> void:
 	var h := hb(20); body.add_child(h); var t := TextureRect.new(); t.texture = load("res://ui/advisor.jpg"); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.custom_minimum_size = Vector2(290, 400); h.add_child(t); var v := vb(8); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(v); v.add_child(lab("Amos Whitlock", 30, D.CREAM, F7)); v.add_child(lab("Tap a question and he will tell you.", 21, D.DIM))
 	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(g)
-	for q in [["t_money", "How do I make money?"], ["t_prices", "Why do prices change?"], ["t_loan", "Should I borrow?"], ["t_hill", "How do I climb hills?"], ["t_fire", "How does the fire work?"], ["t_boiler", "What about the water?"], ["t_reverser", "What is the reverser?"], ["t_brake", "How do I stop?"], ["t_repair", "When do I repair?"], ["t_staff", "Can I hire people?"], ["t_people", "Can I carry people?"]]:
+	for q in [["t_money", "How do I make money?"], ["t_prices", "Why do prices change?"], ["t_loan", "Should I borrow?"], ["t_hill", "How do I climb hills?"], ["t_fire", "How does the fire work?"], ["t_boiler", "What about the water?"], ["t_reverser", "What is the reverser?"], ["t_brake", "How do I stop?"], ["t_parts", "What wears out?"], ["t_repair", "When do I repair?"], ["t_curves", "How fast in bends?"], ["t_insure", "Do I need insurance?"], ["t_staff", "Can I hire people?"], ["t_people", "Can I carry people?"]]:
 		var b := btn(q[1], func(): game.say(q[0], true)); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y = 54; b.add_theme_font_size_override("font_size", 21); g.add_child(b)
 
 # ---------- pop-ups
 func sheet(k: String, t: String, w := 640.0) -> VBoxContainer:
-	_open(k, .55); var p := PanelContainer.new(); p.custom_minimum_size = Vector2(w, 0); root.add_child(p); var v := vb(12); p.add_child(v); var h := hb(); v.add_child(h); var l := lab(t, 36, D.CREAM, FS); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); p.resized.connect(func(): p.position = Vector2((root.size.x - p.size.x) * .5, maxf(12, (root.size.y - p.size.y) * .5))); return v
+	_open(k, .55); var p := PanelContainer.new(); p.custom_minimum_size = Vector2(w, 0); root.add_child(p); var v := vb(12); p.add_child(v); var h := hb(); v.add_child(h); var l := lab(t, 36, D.CREAM, FS); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); p.resized.connect(func(): p.position = Vector2((root.size.x - p.size.x) * .5, maxf(12, (root.size.y - p.size.y) * .5))); _fit(p); return v
+func _fit(p: Control) -> void:      # wrapped text measures too tall at first, so settle the panel once it knows its width
+	for i in 3: await get_tree().process_frame; if is_instance_valid(p): p.size = Vector2(p.size.x, 0)
 func phone() -> void:
 	var v := sheet("phone", "Emergency call", 720); v.add_child(wrapl(lab("Help costs money and time. If you cannot pay, it goes on the loan, so you are never stuck for good.", 21, D.DIM)))
 	for q in game.rescues():
@@ -137,3 +160,13 @@ func result(L: Array, total: float, note: String) -> void:
 	for e in L: var h := hb(); v.add_child(h); var l := lab(e[0], 24); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(lab(("+" if e[1] > 0 else "") + money(e[1]), 25, D.GREEN if e[1] > 0 else D.CREAM, F7))
 	v.add_child(HSeparator.new()); var h := hb(); v.add_child(h); var l := lab("You keep", 28, D.CREAM, F7); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(lab(money(total), 36, D.GREEN if total >= 0 else D.RED, F7)); v.add_child(btn("To the office", func(): game.enter_office(), true))
 func crash(t: String, m: String, b: String, cb: Callable) -> void: var v := sheet("crash", t, 620); v.add_child(wrapl(lab(m, 23, D.DIM))); v.add_child(btn(b, func(): close(); cb.call(), true))
+
+func wreck(t: String, note: String, L: Array, total: bool) -> void:
+	var d: Dictionary = game.st.d; var v := sheet("crash", t, 700); v.add_child(wrapl(lab(note, 23, D.DIM)))
+	var sum := 0.0
+	for e in L: sum += e[1]; var h := hb(); v.add_child(h); var l := lab(e[0], 23); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(lab(("+" if e[1] > 0 else "") + money(e[1]), 24, D.GREEN if e[1] > 0 else D.CREAM, F7))
+	v.add_child(HSeparator.new()); var s := hb(); v.add_child(s); var sl := lab("It cost you", 26, D.CREAM, F7); sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.add_child(sl); s.add_child(lab(money(sum), 32, D.RED, F7))
+	if total:
+		v.add_child(lab("You have %s and owe %s." % [money(d.cash), money(d.loan)], 21, D.DIM)); var can: bool = d.cash + maxf(0.0, d.credit - d.loan) >= 1500.0
+		v.add_child(btn("Buy a second-hand engine, $1,500", func(): game.after_wreck("used"), true, can)); v.add_child(btn("Drive for wages until you can afford one", func(): game.after_wreck("wages"), not can))
+	else: v.add_child(btn("Back to %s" % game.station(d.at).name, func(): game.after_wreck(), true))

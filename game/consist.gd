@@ -9,6 +9,7 @@ var track                    # object with grade_at(s), length
 var jolt := 0.0
 var clank := 0.0
 var max_force := 0.0
+var drag := 0.0
 
 func setup(kinds: Array, s_front: float, d: int, specs: Dictionary) -> void:
 	veh.clear(); dir = d; var s := s_front; var i := 0
@@ -16,7 +17,7 @@ func setup(kinds: Array, s_front: float, d: int, specs: Dictionary) -> void:
 		var q: Dictionary = specs[k.kind]
 		if i == 0: s -= dir * float(q.front)
 		else: s -= dir * (float(veh[i - 1].rear) + float(q.front))
-		veh.append({kind = k.kind, mass = float(q.tare) + float(k.get("load", 0.0)), load = float(k.get("load", 0.0)), s = s, v = 0.0, front = float(q.front), rear = float(q.rear), ext = 0.0, sag = 0.0})
+		veh.append({kind = k.kind, mass = float(q.tare) + float(k.get("load", 0.0)), load = float(k.get("load", 0.0)), s = s, v = 0.0, front = float(q.front), rear = float(q.rear), ext = 0.0, sag = 0.0, g = k.get("g", "")})
 		i += 1
 
 func speed() -> float: return veh[0].v if veh.size() else 0.0
@@ -50,7 +51,7 @@ func step(dt: float, te: float, brake: float, brake_k: float, hand := false) -> 
 		for i in n:
 			var q: Dictionary = veh[i]; var v: float = q.v; var m: float = q.mass; var t := m / 1000.0
 			var res: float = t * (16.0 + 0.22 * absf(v) + track.curve_at(q.s) * 7000.0 * 9.81 / 10.0) + (2.6 if i == 0 else 0.55) * v * v
-			if i == 0: res += 900.0
+			if i == 0: res += 900.0 + drag
 			res += brake * m * 9.81 * (0.115 if i > 0 else 0.095) * brake_k * lerpf(1.18, 0.9, clampf(absf(v) / 18.0, 0.0, 1.0))
 			if hand: res += m * 0.6
 			if absf(v) < 0.02 and absf(f[i]) <= res * 1.15 and absf(f[i]) < 1.0e9:

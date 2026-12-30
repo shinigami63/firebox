@@ -78,20 +78,36 @@ def boxcar():
     for dy in(-.2,0,.2): p.box((0,dy,z+H+.56),(L+.1,.17,.03),'plank',.004)
     p.quad([(1.6,-W-.06,z+1.3),(4.6,-W-.06,z+1.3),(4.6,-W-.06,z+2.0),(1.6,-W-.06,z+2.0)],'sign'); p.quad([(-1.6,W+.06,z+1.3),(-4.6,W+.06,z+1.3),(-4.6,W+.06,z+2.0),(-1.6,W+.06,z+2.0)],'sign')
     finish([p],O+'boxcar.glb',samples=32)
-def flat():
+def flatm(): flat(True)
+def flat(mach=False):
     reset(); p=Part('body'); L=11.0; frame(p,L); truck(p,-3.8); truck(p,3.8); z=1.2
     for i in range(40): p.box((-L/2+L*(i+.5)/40,0,z),(L/40-.012,2.8,.07),'plank',.005)
     for i in range(5):
         x=-L/2+.7+i*(L-1.4)/4
         for sd in(-1,1): p.box((x,sd*1.38,z+.65),(.1,.1,1.45),'plank',.01); p.box((x,sd*1.43,z-.08),(.18,.05,.22),'iron',.01)
-    ld=Part('load')
-    rows=[(6,0),(5,1),(6,2),(4,3)]; 
-    for n,k in rows:
-        for j in range(n):
-            r=random.uniform(.19,.235); y=(j-(n-1)/2)*.455+random.uniform(-.01,.01); zz=z+.06+.23+k*.39; a=random.uniform(-.15,.15); ld.lathe([(0,0),(0,r*.93),(.02,r),(9.6,r*.92),(9.62,r*.86),(9.62,0)],(-4.8+a,y,zz),(1,random.uniform(-.004,.004),0),'wood',12)
-            for e in(-4.8+a-.004,-4.8+a+9.624): ld.lathe([(0,0),(0,r*.84)],(e,y,zz),(1,0,0),'cream',12)
-    for x in(-2.6,2.6): ld.tube([(x,-1.36,z+.1),(x,-1.36,z+1.25),(x,-.95,z+1.78),(x,.95,z+1.78),(x,1.36,z+1.25),(x,1.36,z+.1)],.02,'iron',6)
-    finish([p,ld],O+'flat.glb',samples=32)
+    if not mach:
+        ld=Part('load')
+        rows=[(6,0),(5,1),(6,2),(4,3)]; 
+        for n,k in rows:
+            for j in range(n):
+                r=random.uniform(.19,.235); y=(j-(n-1)/2)*.455+random.uniform(-.01,.01); zz=z+.06+.23+k*.39; a=random.uniform(-.15,.15); ld.lathe([(0,0),(0,r*.93),(.02,r),(9.6,r*.92),(9.62,r*.86),(9.62,0)],(-4.8+a,y,zz),(1,random.uniform(-.004,.004),0),'wood',12)
+                for e in(-4.8+a-.004,-4.8+a+9.624): ld.lathe([(0,0),(0,r*.84)],(e,y,zz),(1,0,0),'cream',12)
+        for x in(-2.6,2.6): ld.tube([(x,-1.36,z+.1),(x,-1.36,z+1.25),(x,-.95,z+1.78),(x,.95,z+1.78),(x,1.36,z+1.25),(x,1.36,z+.1)],.02,'iron',6)
+        finish([p,ld],O+'flat.glb',samples=32); return
+    # machinery: crates, a boiler shell and a tarpaulined press, chained down
+    m=Part('load')
+    def crate(x,y,sx,sy,sz):
+        m.box((x,y,z+.06+sz/2),(sx-.06,sy-.06,sz-.04),'plank',.01)
+        for a in(-1,1):
+            for b in(-1,1): m.box((x+a*(sx/2-.05),y+b*(sy/2-.05),z+.06+sz/2),(.1,.1,sz),'wood',.008)
+            for h in(.06,sz-.06): m.box((x,y+a*(sy/2-.02),z+.06+h),(sx,.05,.1),'wood',.006); m.box((x+a*(sx/2-.02),y,z+.06+h),(.05,sy,.1),'wood',.006)
+            d=math.hypot(sx-.2,sz-.2); m.box((x,y+a*(sy/2-.015),z+.06+sz/2),(d,.04,.09),'wood',.004,M.Rotation(-math.atan2(sz-.2,sx-.2),4,'Y'))
+    crate(-4.0,0,2.3,2.1,1.5); crate(-4.3,.2,1.3,1.4,.9) if False else None; crate(4.1,-.45,1.7,1.4,1.2); crate(4.3,.75,1.1,.8,.8)
+    m.lathe([(-1.5,0),(-1.5,.62),(-1.42,.68),(1.42,.68),(1.5,.62),(1.5,0)],(-.9,0,z+.92),(1,0,0),'iron',28); [m.lathe([(-.03,.69),(-.03,.71),(.03,.71),(.03,.69)],(-.9+q,0,z+.92),(1,0,0),'black',28) for q in(-1.1,0,1.1)]; [m.box((-.9+q,0,z+.17),(.25,1.5,.3),'wood',.02) for q in(-1.0,1.0)]
+    m.lathe([(0,.16),(.35,.16),(.37,.22),(.42,.22)],(-.4,0,z+1.58),(0,0,1),'iron',16)
+    m.poly([(1.35,-.75,z+.06),(1.35,.75,z+.06),(1.45,.7,z+1.15),(1.5,.35,z+1.55),(1.5,-.3,z+1.6),(1.45,-.7,z+1.1)],(1.35,0,0),'canvas'); [m.tube([(1.6+q,-.82,z+.05),(1.62+q,-.72,z+1.14),(1.6+q,-.3,z+1.63),(1.6+q,.36,z+1.58),(1.6+q,.73,z+1.16),(1.6+q,.8,z+.05)],.018,'cream',6) for q in(0,.75)]
+    for x in(-4.6,-3.4,-1.9,.1,3.8): m.tube([(x,-1.36,z+.05),(x,-.75,z+1.3 if abs(x)<2 else z+1.45),(x,.75,z+1.3 if abs(x)<2 else z+1.45),(x,1.36,z+.05)],.014,'dark',5)
+    finish([p,m],O+'flatm.glb',samples=32)
 def hopper():
     reset(); p=Part('body'); L=9.4; frame(p,L); truck(p,-3.2); truck(p,3.2); W=1.45; zt=3.25
     # sloped steel hopper
@@ -133,7 +149,10 @@ def coach():
         x=-6+12*i/7
         for sd in(-1,1): p.box((x,sd*.9,z+.5),(.5,.8,.12),'red',.03); p.box((x-.25,sd*.9,z+.85),(.1,.8,.75),'red',.03)
     finish([p],O+'coach.glb',samples=24)
-for f in(tender,boxcar,flat,hopper,coach): f()
+ONLY=[a for a in sys.argv[1:] if a in globals()]
+for f in(tender,boxcar,flat,flatm,hopper,coach):
+    if not ONLY or f.__name__ in ONLY: f()
+if ONLY: preview('/tmp/c1.png',(7,-9,4.2),(0,0,1.6),lens=30); sys.exit()
 if len(sys.argv)>1:
     reset()
     x=0

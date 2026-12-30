@@ -12,7 +12,23 @@ var max_psi := 160.0
 var grate := 1.0             # firebox size multiplier
 var cyl := 1.0               # cylinder efficiency
 var brake_k := 1.0
-var condition := 1.0         # 0..1
+# every part wears on its own, 0..1
+const PARTS := {"boiler": "Boiler", "pipes": "Steam pipes", "valves": "Valves", "bearings": "Bearings", "wheels": "Wheels", "brakes": "Brakes"}
+var parts: Dictionary = {"boiler": 1.0, "pipes": 1.0, "valves": 1.0, "bearings": 1.0, "wheels": 1.0, "brakes": 1.0}
+var oil := 1.0               # oil left in the boxes
+var hot := 0.0               # bearing heat, seizes at 1
+var strain := 0.0            # boiler close to bursting at 1
+var leak := 0.0              # steam lost, kg/s
+var drag := 0.0              # extra resistance from hot bearings, N
+var fault := ""
+var condition: float:
+	get:
+		var a := 0.0; var lo := 1.0
+		for k in parts: a += parts[k]; lo = minf(lo, parts[k])
+		return a / 6.0 * .75 + lo * .25
+func wear(k: String, a: float) -> void: parts[k] = clampf(parts[k] - a, .03, 1.0)
+func wear_all(a: float) -> void: for k in parts: wear(k, a)
+func brake_power() -> float: return brake_k * lerpf(.42, 1.0, parts.brakes)
 var water_cap := 12000.0
 var coal_cap := 5000.0
 
@@ -70,9 +86,10 @@ func step(dt: float, v: float, wet: float, frozen := 0.0) -> void:
 	var tgt := clampf(depth * (0.45 + 0.6 * draft) - fresh * 0.0022 - door * 0.10, 0.0, 1.0)
 	heat = move_toward(heat, tgt, dt * 0.035)
 	# --- boiler: coal heat to steam, pressure from the energy balance
-	var q := burn * 28.0e6 * lerpf(0.45, 0.70, heat) * lerpf(0.82, 1.0, condition)
+	var q: float = burn * 28.0e6 * lerpf(0.45, 0.70, heat) * lerpf(0.76, 1.0, parts.boiler)
 	var gen := q / 2.05e6
-	var cond_loss := 0.012 + psi * 0.00006 * (1.0 + frozen)
+	leak = pow(1.0 - parts.pipes, 2.0) * 0.6 * clampf(psi / 150.0, 0.0, 1.3)
+	var cond_loss := 0.012 + psi * 0.00006 * (1.0 + frozen) + leak
 	safety = psi > max_psi + (0.0 if not safety else -4.0)
 	var relief := 1.6 if safety else 0.0
 	var inj := 0.0
@@ -91,21 +108,21 @@ func step(dt: float, v: float, wet: float, frozen := 0.0) -> void:
 	var rps := w / (TAU * WHEEL)
 	var open := pow(clampf(regulator, 0.0, 1.0), 1.4)
 	var flow_drop := clampf(steam_use / maxf(0.05, open * 4.6), 0.0, 0.9)
-	var ctgt := psi * (0.0 if regulator < 0.02 or broken else clampf(open * 3.2, 0.0, 1.0)) * (1.0 - 0.45 * flow_drop)
+	var ctgt: float = psi * (0.0 if regulator < 0.02 or broken else clampf(open * 3.2, 0.0, 1.0)) * (1.0 - 0.45 * flow_drop) * lerpf(.86, 1.0, parts.pipes)
 	chest = lerpf(chest, ctgt, clampf(dt * (3.0 if ctgt > chest else 1.6), 0.0, 1.0))
 	var expn := cut * (1.0 - log(maxf(cut, 0.05))) if cut > 0.04 else 0.0
 	var back := 2.0 + w * w * 0.045 * cut
 	var mep := maxf(0.0, chest * minf(expn, 0.97) - back) if cut > 0.04 else 0.0
 	if chest < 3.0: mep = 0.0
-	var torque_var := 1.0 + 0.13 * cos(4.0 * phase) * clampf(1.0 - rps * 0.4, 0.0, 1.0)
-	var pull := 0.85 * mep * 6895.0 * BORE * BORE * STROKE / (WHEEL * 2.0) * cyl * lerpf(0.78, 1.0, condition) * torque_var
+	var torque_var: float = 1.0 + (1.0 - parts.valves) * .22 * sin(2.0 * phase + .6) + 0.13 * cos(4.0 * phase) * clampf(1.0 - rps * 0.4, 0.0, 1.0)
+	var pull: float = 0.85 * mep * 6895.0 * BORE * BORE * STROKE / (WHEEL * 2.0) * cyl * lerpf(0.74, 1.0, parts.valves) * torque_var
 	var rho := 0.45 + chest * 0.0325
 	steam_use = 4.0 * PI * 0.25 * BORE * BORE * STROKE * cut * rho * rps * 1.22 if chest > 3.0 and cut > 0.04 else 0.0
 	exhaust = clampf(mep / 95.0, 0.0, 1.0) * clampf(0.35 + cut, 0.0, 1.0)
 	# --- adhesion
 	var mu := lerpf(0.27, 0.17, wet)
 	if sand and sand_left > 0.0: mu += 0.09; sand_left = maxf(0.0, sand_left - dt / 240.0)
-	var lim := ADH_MASS * 9.81 * mu
+	var lim: float = ADH_MASS * 9.81 * mu * lerpf(.86, 1.0, parts.wheels)
 	if slip > 0.05: lim *= 0.72
 	grip = clampf(1.0 - pull / maxf(lim, 1.0), 0.0, 1.0)
 	if pull > lim or slip > 0.05:
@@ -115,5 +132,17 @@ func step(dt: float, v: float, wet: float, frozen := 0.0) -> void:
 		slip = 0.0; te = pull * dir
 	var wheel_v := v + slip * dir
 	phase = fposmod(phase + wheel_v / WHEEL * dt, TAU)
+	# --- wear, by use
+	var av := absf(v); var km := av * dt / 1000.0
+	oil = maxf(0.0, oil - km / 42.0)
+	wear("bearings", km * (.0026 if oil > .12 else .016)); wear("valves", km * (.0020 + .0022 * clampf(cut - .4, 0.0, .5))); wear("pipes", km * .0026 * (psi / 140.0)); wear("boiler", km * .0022 + (dt * .0007 if water < .12 and fire > 60.0 else 0.0)); wear("wheels", km * .0018 + slip * dt * .0004 + maxf(0.0, brake_cyl - .85) * minf(av, 10.0) * dt * .0009); wear("brakes", brake_cyl * av * dt * .000045)
+	var ht: float = clampf((.62 - parts.bearings) * 1.5 * clampf(av / 13.0, 0.0, 1.5) + (.75 * clampf(av / 11.0, 0.0, 1.3) if oil < .06 else 0.0), 0.0, 1.15)
+	hot = move_toward(hot, ht, dt * (.012 if ht > hot else .03)); drag = hot * hot * 11000.0 * clampf(av, 0.0, 1.0)
+	if hot >= 1.0 and not broken: broken = true; fault = "bearing"; parts.bearings = .05
+	# a tired boiler can burst: too much pressure, or cold water on a red-hot plate
+	var sr := 0.0
+	if parts.boiler < .34: sr = (.34 - parts.boiler) * .16 * clampf((psi - max_psi * .72) / (max_psi * .25), 0.0, 1.2)
+	if parts.boiler < .5 and water < .07 and fire > 70.0 and inj > 0.0: sr += .09
+	strain = clampf(strain + (sr if sr > 0.0 else -.05) * dt, 0.0, 1.0)
 	# --- brakes: air pressure builds and bleeds
 	brake_cyl = move_toward(brake_cyl, brake, dt * (0.55 if brake > brake_cyl else 0.8))

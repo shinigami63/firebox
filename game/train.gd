@@ -39,11 +39,15 @@ var tunnel := 0.0
 var hidden_kinds := []
 var smoke_dark := 0.0
 var cocks_open := 0.0
+var wreck := false          # the crash moves the vehicles, not the track
+var wisp: GPUParticles3D
+var hotsmoke: GPUParticles3D
 
 func setup(w) -> void:
 	world = w; track = w.track; con.track = track
 	smoke = _puffs(150, 4.2, 1.0); wsteam = _puffs(26, .9, .35); safe = _puffs(40, 1.5, .5)
 	for i in 2: cocks.append(_puffs(30, 1.1, .45))
+	wisp = _puffs(22, 1.0, .28); hotsmoke = _puffs(26, 1.8, .22)
 	fire_light = OmniLight3D.new(); fire_light.light_color = Color(1, .42, .12); fire_light.omni_range = 5.5; fire_light.omni_attenuation = 1.3; fire_light.light_specular = .2; add_child(fire_light)
 	head = SpotLight3D.new(); head.light_color = Color(1, .86, .62); head.spot_range = 150; head.spot_angle = 17; head.spot_attenuation = .7; head.light_energy = 0; add_child(head)
 
@@ -58,7 +62,7 @@ func make(kinds: Array, s: float, d: int) -> void:
 	for n in nodes: n.queue_free()
 	nodes.clear(); con.setup(kinds, s, d, SPEC)
 	for q in con.veh:
-		var m := Kit.model(q.kind); add_child(m); nodes.append(m)
+		var m := Kit.model("flatm" if q.g == "tools" and q.kind == "flat" else q.kind); add_child(m); nodes.append(m)
 		if q.kind == "boxcar": Kit.sign_text(m, "F.B. & CO", Color(.92, .9, .84), Color(.26, .045, .03))
 		var ld := m.find_child("load", true, false); if ld: ld.visible = q.load > 0.0
 	L.clear(); base.clear()
@@ -85,11 +89,12 @@ func place() -> void:
 		var tn: float = world.in_tunnel(q.s); if absf(tn - float(q.get("tn", -1.0))) > .02: q.tn = tn; Kit.param(nodes[i], "amb", lerpf(1.0, .05, tn)); for m in nodes[i].find_children("*", "MeshInstance3D", true, false): m.layers = 1 if tn < .6 else 2
 
 func physics(dt: float, wet: float, helper := 0.0) -> void:
-	var v := con.speed(); steam.step(dt, v, wet, 1.0 if world.season() == 3 else 0.0); con.step(dt, steam.te + helper, steam.brake_cyl, steam.brake_k)
+	var v := con.speed(); steam.step(dt, v, wet, 1.0 if world.season() == 3 else 0.0); con.drag = steam.drag; con.step(dt, steam.te + helper, steam.brake_cyl, steam.brake_power())
 
 func animate(dt: float) -> void:
 	if nodes.is_empty(): return
-	place(); var ph := steam.phase; var v := con.speed()
+	if not wreck: place()
+	var ph := steam.phase; var v := con.speed()
 	for i in 4: L["drv%d" % i].rotation.z = -ph
 	L["pilotw"].rotation.z = -fposmod(con.veh[0].s * con.dir / .42, TAU)
 	for sd in ["L", "R"]:
@@ -120,6 +125,8 @@ func animate(dt: float) -> void:
 	var sc := Color(.93, .93, .95).lerp(Color(.13, .125, .12), clampf(smoke_dark * .85 + steam.draft * .12 + .12, 0, .9)); pm.color = Color(sc.r * lum.r, sc.g * lum.g, sc.b * lum.b, clampf(.32 + ex2 * .5 + smoke_dark * .3, 0, .92)); smoke.visible = tunnel < .4 and not has_meta("nosmoke") or (has_meta("nosmoke") and not get_meta("nosmoke") and tunnel < .4); smoke.emitting = steam.fire > 5.0
 	cocks_open = move_toward(cocks_open, 1.0 if steam.chest > 12.0 and absf(v) < 2.2 and absf(steam.reverser) > .05 else 0.0, dt * 2.0)
 	for i in 2: _jet(cocks[i], t * Vector3(4.5, .45, (1.1 if i == 0 else -1.1)), (t.basis * Vector3(.5, -.1, 1.0 if i == 0 else -1.0)).normalized(), 5.0 * cocks_open + .1, cocks_open > .1, lum, fw)
+	_jet(wisp, t * Vector3(3.6, 1.6, 1.0), (t.basis * Vector3(.3, .5, 1.0)).normalized(), 1.5 + steam.leak * 14.0, steam.leak > .05 and steam.psi > 25.0, lum, fw)
+	hotsmoke.emitting = steam.hot > .35 and not wreck; if hotsmoke.emitting: hotsmoke.global_position = t * Vector3(-1.4, .75, 1.05); var hm: ParticleProcessMaterial = hotsmoke.process_material; hm.direction = (Vector3.UP * 1.4 + fw * .5).normalized(); hm.initial_velocity_min = 1.0 + v * .4; hm.initial_velocity_max = 1.6 + v * .5; hm.color = Color(.30 * lum.r, .29 * lum.g, .28 * lum.b, clampf(steam.hot, 0, .8))
 	_jet(safe, t * Vector3(-.55, 3.9, 0), Vector3.UP, 13.0, steam.safety, lum, fw); _jet(wsteam, t * Vector3(-1.05, 4.1, 0), Vector3.UP, 8.0, whistle and steam.psi > 20, lum, fw)
 	# lights
 	var ft := Time.get_ticks_msec() * .001; var fl := 1.0 + .07 * sin(ft * 5.1) + .05 * sin(ft * 8.7 + 1.3); RenderingServer.global_shader_parameter_set("g_door", smoothstep(0.0, 1.0, door_open) * fl); fire_light.global_position = t * Vector3(-3.15, 2.1, 0); fire_light.light_energy = steam.heat * smoothstep(0.0, 1.0, door_open) * 1.1 * fl; fire_light.visible = door_open > .02
