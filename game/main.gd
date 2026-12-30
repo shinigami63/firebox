@@ -151,7 +151,9 @@ func greet(id: String) -> void:
 		"amos": l = "a_hello"
 	if st.d.last_done == "contract" and id == "master": l = "m_done"; st.d.last_done = ""; new = false
 	elif st.d.last_done == "late" and id == "master": l = "m_late"; st.d.last_done = ""; new = false
-	if new: say(P.first, true); if l != P.first and id in ["master", "mech"]: vq.append(l)
+	if new:
+		say(P.first, true)
+		if l != P.first and id in ["master", "mech"]: vq.append(l)
 	else: say(l, true)
 func contract_check() -> void:
 	var c = st.d.contract; if c == null or int(st.d.day) <= int(c.due): return

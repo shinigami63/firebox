@@ -106,6 +106,10 @@ func update(dt: float) -> void:
 		if f.walk_to.is_empty(): f.play(("talk" if k in ["master", "mech", "amos"] else "talk2") if tk else ("idle2" if with == k else {"clerk": "idle2", "lady": "idle2"}.get(k, "idle")), .6)
 		if with == k and not PEOPLE[k].get("inside", false) and k != "": var to := pos - Vector2(f.position.x, f.position.z); f.rotation.y = lerp_angle(f.rotation.y, atan2(to.x, to.y), minf(1.0, dt * 3.0))
 	_near()
+func room_of(p: Vector2) -> int:      # 0 outside, 1 booking hall, 2 office, 3 bank
+	if p.y < 8.5: return 0
+	return 2 if p.x < -9.9 else (3 if p.x > -2.1 else 1)
+func same_room(k: String) -> bool: return room_of(Vector2(folk[k].position.x, folk[k].position.z)) == room_of(pos)
 func _nearest(p: Vector2) -> Vector2:
 	var best := p; var bd := 1e9
 	for f in FLOOR: var q := Vector2(clampf(p.x, f[0] + .05, f[2] - .05), clampf(p.y, f[1] + .05, f[3] - .05)); if q.distance_to(p) < bd: bd = q.distance_to(p); best = q
@@ -114,7 +118,7 @@ func _near() -> void:
 	act = ""; act_id = ""; if with != "": return
 	var fw := Vector2(-sin(yaw), -cos(yaw)); var bd := 2.9
 	for k in folk:
-		if PEOPLE[k].name == "": continue
+		if PEOPLE[k].name == "" or not same_room(k): continue
 		var v := Vector2(folk[k].position.x, folk[k].position.z) - pos; var d := v.length(); if d < bd and fw.dot(v / maxf(d, .01)) > .45: bd = d; act = "Talk to %s" % PEOPLE[k].name; act_id = k
 	var c := cab_point(); if act == "" and pos.distance_to(c) < 2.4 and game.st.d.job != null: act = "Climb aboard"; act_id = "cab"
 func do_act() -> void:

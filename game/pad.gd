@@ -57,7 +57,7 @@ func _draw() -> void:
 	# names over people nearby, and an arrow to where you should go next
 	var cam := get_viewport().get_camera_3d(); var sc := get_viewport_rect().size / Vector2(cam.get_viewport().get_visible_rect().size)
 	for k in foot.folk:
-		var f = foot.folk[k]; if foot.label(k) == "" or not f.visible: continue
+		var f = foot.folk[k]; if foot.label(k) == "" or not f.visible or not foot.same_room(k): continue
 		var p: Vector3 = f.global_position + Vector3(0, f.h + .22, 0); var ds := cam.global_position.distance_to(p); if ds > 9.0 or cam.is_position_behind(p): continue
 		var s: Vector2 = cam.unproject_position(p) * sc; var al := clampf((9.0 - ds) / 3.0, 0, 1); txt(s, foot.label(k), 22, Color(D.CREAM, al), 1); txt(s + Vector2(0, 20), foot.PEOPLE[k].role, 17, Color(D.BRASS, al), 1, F5)
 	var tg: Vector3 = foot.base * (Vector3(foot.cab_point().x, 2.6, 1.6) if d.job != null else (Vector3(-7.6, 3.6, 8.3) if foot.pos.y < 8.4 else Vector3(-6, 2.8, 13.6)))
