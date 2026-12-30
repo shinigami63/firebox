@@ -1,5 +1,23 @@
 # Roadmap
 
+## The story: a climb
+1. Fireman or hired driver for another company: wages, orders, learning the trade, a name
+2. Owner of one tired engine, from savings and a small loan
+3. Own company: staff, wagons, contracts, offices
+4. Railway owner: building lines, buying into rivals
+- Ruin is not the end: the bank takes what it is owed and you go back to driving for wages, keeping skills, contacts and part of your reputation.
+- Consequences are real: a neglected boiler can explode; staff can be hurt or die, families are paid, there is an inquiry, good people stay away. Warnings always come first. Survival depends on speed and on what you did.
+- Amos and the people you meet teach by voice, each thing when it is first needed.
+
+## Money and power
+- Loans by track record, income and assets, which also set the interest
+- Investors with shares, dividends and votes; property and profit tax
+- Shares in rivals, control past half
+- Tolls for running on other companies' lines, and theirs for running on yours; state lines are cheaper, not free
+
+## Traffic
+- Single track with passing sidings, a timetable, and changes by telegraph. Departure slots, waiting for an express, losing a slot when late.
+
 ## Next: after the first version
 - **A real derailment:** wheels leave the rail, the engine ploughs into the gravel and leans or tips, wagons fold up, the load spills, dust and steam. Severity follows speed. Crane, workshop time, insurance, scrap value, rented engine.
 - **Parts that wear separately:** boiler tubes, steam pipes, brakes, wheels, bearings, valves. Each fault sounds and drives differently, and always warns first.
