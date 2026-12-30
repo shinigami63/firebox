@@ -15,6 +15,8 @@
 
 ## Wagons, upkeep and money
 - Wagon types by load: box, flat, hopper, stock, tank, coach. Bought or rented by the day; a standing wagon still costs.
+- Four ways to have a wagon: borrow from another railway by the day (no money up front, delays cost), lease by the season (cheaper per day, paid even when idle), buy (best profit, but repairs, storage and empty trips are yours), or haul the customer's own (nothing to maintain, lower pay, due back on time).
+- Customers get 48 hours to load or unload, then they pay for the delay.
 - Wagons live in yards and sidings. Leave some to be loaded, swap full for empty, look for a load both ways.
 - Upkeep in three levels, as it was done: daily by hand (oil, ash, checks), engine shed (wash-out, brakes, small repairs), main workshop (overhaul, weeks away). Wagons wear too.
 - Supplies bought per town at local prices: coal, water, oil, sand, spare parts.
@@ -35,6 +37,6 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - Headquarters: a rented desk that grows into an office with a clerk, a bookkeeper and a route planner. Ledger, wall map and telegraph open the management screens.
 - Meetings in person: contracts to negotiate (price, tonnage, deadline), land and buildings to buy
 - Own wallet, separate from the company: wage or a share of the profit
-- Hunger, tiredness, health. General store, restaurant, food in the cab. Bunkhouse, hotel, own house, own private carriage coupled to the train.
+- Hunger, tiredness, health. General store, restaurant, food in the cab. Station bunk (nearly free, poor rest), boarding house or hotel, rented living wagon (extra weight, parking fee), own house, own private carriage coupled to the train.
 - Towns on foot, hired horse or carriage for places further out, a motor car later. A paper map to unfold instead of a minimap.
 - A few people done properly rather than many stiff ones. Small towns and villages around 1900.
