@@ -1,7 +1,15 @@
 extends Node
 # Drives itself so the running game can be recorded and checked. Only with a marker file.
 func _ready() -> void:
-	var g = get_parent(); g.set_meta("demo", 1); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true); await get_tree().create_timer(1.0).timeout; g.st.path = "user://test_save.json"; print("DEMO begin"); g.start(true); await get_tree().create_timer(5.0).timeout; g.hush(); g.st.d.trips = 1; g.accept(g.st.d.jobs[2]); await get_tree().create_timer(2.0).timeout
+	var g = get_parent(); g.set_meta("demo", 1); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true); await get_tree().create_timer(1.0).timeout; g.st.path = "user://test_save.json"; print("DEMO begin"); g.start(true); await get_tree().create_timer(5.0).timeout; g.hush(); g.st.d.trips = 1
+	# walk along the platform, into the building, talk to everyone, back to the engine
+	var F = g.foot; print("DEMO foot"); var way := [Vector2(12, 3.4), Vector2(0, 5.4), Vector2(-7.6, 7.4), Vector2(-7.6, 9.8), Vector2(-6.2, 11.2)]
+	for w in way:
+		while F.pos.distance_to(w) > .3:
+			var v: Vector2 = (w - F.pos).normalized(); F.yaw = lerp_angle(F.yaw, atan2(-v.x, -v.y), .10); F.stick = Vector2(0, -1); await get_tree().process_frame
+	F.stick = Vector2.ZERO; F.talk("clerk"); await get_tree().create_timer(9.0).timeout; F.leave(); await get_tree().create_timer(.6).timeout
+	F.pos = Vector2(-10.6, 10.6); F.yaw = PI * .75; await get_tree().create_timer(1.5).timeout; F.pos = Vector2(-12.2, 12.0); F.talk("master"); await get_tree().create_timer(9.0).timeout; F.leave(); F.pos = Vector2(.3, 11.2); F.talk("banker"); await get_tree().create_timer(7.0).timeout; F.leave()
+	F.pos = F.cab_point() + Vector2(4.5, 3.0); F.talk("mech"); await get_tree().create_timer(7.0).timeout; F.leave(); g.accept(g.st.d.jobs[2]); await get_tree().create_timer(2.5).timeout; g.board(); await get_tree().create_timer(2.5).timeout; g.hush(); print("DEMO drive")
 	var s = g.tr.steam; g.orbit = Vector2(2.4, .2); s.brake = 0; s.brake_cyl = 0; s.reverser = .8; s.regulator = .8; s.psi = 145; print("DEMO [start"); g.hud.look = Vector2.ZERO
 	# a plain drive: nothing is switched off, no jumps except one change of place
 	for vv in [[0, 0.0, 5.0], [2, 0.0, 5.0], [0, -1.2, 4.0], [3, 0.0, 4.0]]: g.view = vv[0]; g.yaw = vv[1]; await get_tree().create_timer(vv[2]).timeout

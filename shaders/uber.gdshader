@@ -12,6 +12,8 @@ instance uniform float wetdust = 1.0;
 instance uniform vec3 org = vec3(0.0); // where this part sits on its vehicle
 instance uniform float cab = 0.0;     // 1 for the engine: lights the inside of the cab
 global uniform vec4 g_amb; global uniform vec3 g_fwd;
+instance uniform float room = 0.0;    // 1 for the inside of a building: soft light from windows and lamps
+global uniform vec4 g_room; global uniform vec3 g_roomd;
 instance uniform float amb = 1.0;     // 1 outside, near 0 inside the tunnel
 global uniform float g_snow; global uniform float g_night; global uniform float g_wet; global uniform float g_fire; global uniform float g_door;
 varying vec3 op; varying vec3 on; varying flat int id; varying float upn; varying vec3 wp;
@@ -63,5 +65,6 @@ void fragment(){
 			vec3 env = g_amb.rgb * (0.10 + refl * 2.1) * mix(0.05, 1.0, amb) + vec3(1.0, 0.62, 0.3) * dk * (0.05 + 1.6 * smoothstep(0.80, 0.97, dot(rv, normalize(lv)))) + vec3(1.0, 0.36, 0.09) * g_fire * (0.03 + g_door * 2.0) * smoothstep(0.55, 0.95, dot(rv, normalize(fv)));
 			float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0); float gloss = (1.0 - r) * (1.0 - r);
 			e += k * mix(0.45, 1.0, ao) * (c * (day * 1.45 + lamp + emb) * (1.0 - m.x * 0.88) + env * mix(vec3(0.05 + 0.4 * fr) * gloss, c * 1.05, m.x)); } }
+	if(room > 0.5){ vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); e += c * g_room.rgb * (0.50 + 0.42 * max(0.0, dot(nw, g_roomd)) + 0.16 * max(0.0, -dot(nw, g_roomd)) + 0.14 * nw.y) * mix(0.30, 1.12, ao); }
 	EMISSION = e;
 }

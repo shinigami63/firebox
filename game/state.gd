@@ -21,7 +21,7 @@ const UP := [
 var path := "user://save.json"      # tests use their own file, never the player's
 var d := {}
 func fresh() -> void:
-	d = {v = 1, cash = 600.0, loan = 2400.0, credit = 3900.0, day = 1, hour = 7.6, at = "millbrook", rep = 10.0, parts = {"boiler": .80, "pipes": .64, "valves": .68, "bearings": .72, "wheels": .82, "brakes": .80}, oil = .7, own = true, insured = false, tom_back = 0, loadkm = 0.0, coal = 2400.0, water = 8500.0, sand = 1.0, ups = [], coaches = 0, fireman = false, livery = 0, market = {}, trips = 0, km = 0.0, earned = 0.0, tut = 0, said = {}, log = [], job = null, jobs = [], hist = [], quality = 1, stats = {best = 0.0}}
+	d = {v = 1, cash = 600.0, loan = 2400.0, credit = 3900.0, day = 1, hour = 7.6, at = "millbrook", rep = 10.0, parts = {"boiler": .80, "pipes": .64, "valves": .68, "bearings": .72, "wheels": .82, "brakes": .80}, oil = .7, own = true, insured = false, tom_back = 0, loadkm = 0.0, coal = 2400.0, water = 8500.0, sand = 1.0, ups = [], coaches = 0, fireman = false, livery = 0, market = {}, trips = 0, km = 0.0, earned = 0.0, tut = 0, said = {}, log = [], job = null, jobs = [], contract = null, offer = null, met = {}, last_done = "", hist = [], quality = 1, stats = {best = 0.0}}
 	for g in GOODS: d.market[g] = {"millbrook": 1.0, "pinegate": 1.0, "highcrag": 1.0}
 func has_save() -> bool: return FileAccess.file_exists(path)
 func load_() -> bool:
@@ -67,6 +67,17 @@ func make_jobs(st: Array, seedv := -1) -> void:
 	if int(d.coaches) > 0:
 		var to: Dictionary = others[r.randi() % others.size()]; d.jobs.insert(0, _job("people", here, to, r))
 	d.jobs.sort_custom(func(a, b): return a.cars * a.t < b.cars * b.t)
+	var c = d.get("contract")
+	if c != null and c.from == d.at:       # the next load of a signed contract waits here, at the agreed price
+		for q in others: if q.id == c.to: var j := _job(c.g, here, q, r); j.cars = c.cars; j.pay = c.pay; j.bonus = 0.0; j.contract = true; j.mins = int(j.mins * 1.25); d.jobs.push_front(j)
+func make_offer(st: Array) -> void:      # a shipper wants a run of loads
+	var r := RandomNumberGenerator.new(); r.randomize(); var here := {}; var others := []
+	for q in st: if q.id == d.at: here = q
+	for q in st: if q.id != d.at: others.append(q)
+	var pool := []; for g in GOODS: if GOODS[g].from.has(d.at) and not g in ["people", "mail"]: pool.append(g)
+	var g: String = pool[r.randi() % pool.size()]; var to: Dictionary = others[r.randi() % others.size()]; var j := _job(g, here, to, r); var lim := float(pull_limit()); var tare := 13.0
+	j.cars = clampi(int(lim * .82 / (j.t + tare)), 1, 5) if j.up else clampi(int(j.cars), 2, 6); var n := r.randi_range(3, 4 + int(d.rep / 25.0)); var one: float = (45.0 + GOODS[g].rate * j.t * j.cars * j.km * .56) * (1.18 if j.up else 1.0)
+	d.offer = {g = g, from = here.id, to = to.id, toname = to.name, fromname = here.name, cars = j.cars, n = n, done = 0, pay = roundf(one * r.randf_range(1.0, 1.12) / 5.0) * 5.0, days = n + r.randi_range(1, 2), adv = 0.0, patience = 3, day = int(d.day), asked = {}}
 func _job(g: String, a: Dictionary, b: Dictionary, r: RandomNumberGenerator) -> Dictionary:
 	var up: bool = b.s > a.s; var km: float = absf(b.s - a.s) / 1000.0; var top := 2 + int(d.rep / 18.0) + (0 if up else 1); var cars := r.randi_range(2, clampi(top + 1, 3, 7)); if g == "mail": cars = 1
 	if g == "people": cars = int(d.coaches)

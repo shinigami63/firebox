@@ -1,5 +1,12 @@
 # Changes
 
+## 0.3.0
+- On foot: step down onto the platform, walk into the station, the station master's office and the bank
+- People to talk to, with voices: Ada Finch (jobs), Harlan Reed (contracts), Mr Pruitt (bank), Sully (repairs), Amos
+- Haggle for a better price, at a risk. Negotiate and sign contracts for a run of loads
+- Stronger injector and blower, arrows that show whether water and pressure are rising or falling
+- A choked fire can be raked out, and Amos warns about it. A warning when she rolls back
+
 ## 0.2.0
 - Six parts of the engine wear separately, each with its own signs, and your driving decides how fast
 - Real derailments and boiler explosions, with the bill, insurance and an injured crew

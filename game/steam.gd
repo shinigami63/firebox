@@ -67,7 +67,11 @@ var exhaust := 0.0           # 0..1 strength of each chuff
 var grip := 1.0
 var used_coal := 0.0
 var used_water := 0.0
+var water_rate := 0.0        # smoothed change per minute, for the arrows on the dials
+var psi_rate := 0.0
 
+func choked() -> bool: return fire + fresh > 330.0 or fresh > 85.0
+func rake() -> void: fresh = 0.0; fire = minf(fire, 215.0); heat = maxf(heat, .22)      # pull the choking coal out through the ash pan
 func shovel(kg := 12.0) -> bool:
 	if tender_coal < kg or fire + fresh > 420.0: return false
 	tender_coal -= kg; used_coal += kg; fresh += kg
@@ -75,7 +79,7 @@ func shovel(kg := 12.0) -> bool:
 
 func step(dt: float, v: float, wet: float, frozen := 0.0) -> void:
 	# --- fire
-	draft = clampf(steam_use / 1.9, 0.0, 1.15) + (0.30 if blower else 0.0) + 0.06
+	draft = clampf(steam_use / 1.9, 0.0, 1.15) + (0.62 * (1.0 - clampf(steam_use / 1.2, 0.0, 1.0)) if blower else 0.0) + 0.06
 	fresh = maxf(fresh, 0.0)
 	var catch_ := minf(fresh, (0.55 + heat * 1.1) * dt * (0.5 + draft))
 	fresh -= catch_; fire += catch_
@@ -94,13 +98,14 @@ func step(dt: float, v: float, wet: float, frozen := 0.0) -> void:
 	var relief := 1.6 if safety else 0.0
 	var inj := 0.0
 	if injector and tender_water > 1.0 and water < 1.0 and psi > 30.0:
-		inj = minf(2.3, tender_water / dt); tender_water -= inj * dt; used_water += inj * dt
+		inj = minf(2.9, tender_water / dt); tender_water -= inj * dt; used_water += inj * dt
 		water += inj * dt / 2600.0
 	var boiling := gen + relief * 0.1
 	water -= (steam_use + relief + cond_loss) * dt / 2600.0
 	water = clampf(water, 0.0, 1.0)
 	psi += (gen - steam_use - relief - cond_loss - inj * 0.27) * dt / 3.6
 	psi = clampf(psi, 0.0, max_psi + 8.0)
+	water_rate = lerpf(water_rate, (inj - steam_use - relief - cond_loss) * 60.0 / 2600.0, minf(1.0, dt * .8)); psi_rate = lerpf(psi_rate, (gen - steam_use - relief - cond_loss - inj * 0.27) * 60.0 / 3.6, minf(1.0, dt * .5))
 	if water <= 0.02 and fire > 40.0 and not plug_blown: plug_blown = true
 	# --- cylinders
 	var cut := absf(reverser); var dir := signf(reverser)

@@ -22,3 +22,6 @@ Godot 4.8. Every model is made by the scripts in `tools/`.
 - Sound recordings: [Freesound](https://freesound.org) (CC0 recordings only)
 - Voice: Kokoro text to speech (Apache 2.0)
 - Fonts: SIL Open Font License
+
+## People
+Bodies come from the MakeHuman base mesh (CC0). Movement is from the CMU motion capture database (free to use). Clothes, hair and textures are made by tools/ppl.

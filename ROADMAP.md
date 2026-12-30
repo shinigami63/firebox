@@ -24,6 +24,16 @@
 - **On foot:** step off the engine, walk the platform and the cab, one station and the bank to enter.
 - **Passengers, and several engines coupled together. The first hired driver.**
 
+## Workshop: every part has a trade-off (agreed 30 Dec)
+No part is simply better; it suits a kind of work. The first engine is workable when driven well, but clearly limited.
+- Water: basic injector (cheap, struggles at full power), bigger injector (fast, knocks pressure down), exhaust injector (saves coal, only works while pulling), feedwater heater (big savings on long runs; dear, heavy, can break)
+- Air: strong blower (quick steam standing, more coal), narrow blast pipe (fierce fire on climbs, back pressure at speed), wide blast pipe (free running, weak on hills)
+- Wheels small for pull, big for speed. Bigger boiler: more power, too heavy for some bridges and light track. Higher pressure: stronger, faster wear, more dangerous when neglected.
+
+## Contracts
+- Now: a run of loads for a shipper, negotiated with the station master (owners only): fixed price, deadline, advance, completion bonus, penalty
+- Later: exclusive hauling for a mine or mill, the mail contract (steady money, strict times), and deals as the buyer (coal at a fixed lower price for a promised amount)
+
 ## The company
 - Map and fleet, several trains, hired crews, planned routes, classes and ticket prices
 - Workshop: historical engines from America, Europe and Russia as starting points, own engines and wagons from parts

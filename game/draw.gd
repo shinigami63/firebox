@@ -41,4 +41,7 @@ static func icon(c: CanvasItem, n: String, p: Vector2, r: float, col: Color) -> 
 		"down": fill.call([[0, .6], [.6, -.3], [-.6, -.3]])
 		"flat": fill.call([[-.5, -.13], [.5, -.13], [.5, .13], [-.5, .13]])
 		"talk": fill.call([[-.8, -.6], [.8, -.6], [.8, .35], [-.1, .35], [-.5, .78], [-.45, .35], [-.8, .35]])
+		"list":
+			for k in 3: line.call([[-.35, -.55 + k * .55], [.8, -.55 + k * .55]]); c.draw_circle(p + Vector2(-.7, -.55 + k * .55) * r, r * .11, col)
+		"book": fill.call([[-.85, -.6], [-.08, -.45], [-.08, .72], [-.85, .55]]); fill.call([[.85, -.6], [.08, -.45], [.08, .72], [.85, .55]])
 		"close": line.call([[-.5, -.5], [.5, .5]]); line.call([[.5, -.5], [-.5, .5]])

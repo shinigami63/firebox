@@ -10,6 +10,8 @@ var sub: Label
 var face: TextureRect
 var bubble: PanelContainer
 var kind := ""
+var solo := ""               # who we are talking to; empty shows the full office
+var tst: Label
 var shade: ColorRect
 var F5: Font = load("res://fonts/b5.woff2")
 var F7: Font = load("res://fonts/b7.woff2")
@@ -30,6 +32,8 @@ func _ready() -> void:
 	face = TextureRect.new(); var at := AtlasTexture.new(); at.atlas = load("res://ui/advisor.jpg"); at.region = Rect2(270, 60, 400, 400); face.texture = at; face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; face.custom_minimum_size = Vector2(84, 84); h.add_child(face)
 	sub = Label.new(); sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sub.custom_minimum_size = Vector2(560, 0); sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sub.add_theme_font_size_override("font_size", 22); h.add_child(sub); bubble.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: game.hush())
 func caption(t: String) -> void:
+	if t == "": bubble.visible = false; sub.text = ""; return
+	var pre: String = game.saying.get_slice("_", 0) if game else ""; var at := AtlasTexture.new(); at.atlas = load("res://ui/%s.jpg" % {"c": "p_clerk", "m": "p_master", "b": "p_banker", "k": "p_mech"}.get(pre, "advisor")); at.region = Rect2(0, 0, at.atlas.get_width(), at.atlas.get_height()) if pre in ["c", "m", "b", "k"] else Rect2(270, 60, 400, 400); face.texture = at
 	bubble.visible = t != ""; sub.text = t; bubble.reset_size(); await get_tree().process_frame; bubble.reset_size(); var W := root.size.x; var off := kind == "office"; var side := kind in ["crash", "result"]; sub.custom_minimum_size.x = W * .36 - 190 if off else (240.0 if side else 560.0); bubble.reset_size(); await get_tree().process_frame; bubble.reset_size(); bubble.position = Vector2(40 if off else 22, root.size.y - bubble.size.y - 16) if off or side else Vector2((W - bubble.size.x) * .5, 92 if kind == "" else root.size.y - bubble.size.y - 14)
 func lab(t: String, fs := 23, c := D.CREAM, f: Font = null) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_size_override("font_size", fs); l.add_theme_color_override("font_color", c); if f: l.add_theme_font_override("font", f)
@@ -73,25 +77,48 @@ func confirm(t: String, m: String, yes: String, cb: Callable) -> void:
 func office(t := "") -> void:
 	if t != "": tab = t
 	_open("office"); var d: Dictionary = game.st.d; var P := PanelContainer.new(); P.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); P.offset_left = root.size.x * .36; P.offset_top = 14; P.offset_right = -46; P.offset_bottom = -14; root.add_child(P); var v := vb(12); P.add_child(v)
-	var top := hb(18); v.add_child(top); var nm := lab(game.station(d.at).name, 36, D.CREAM, FS); nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(nm)
+	var top := hb(18); v.add_child(top); var nv := vb(-4); nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(nv); nv.add_child(lab(game.station(d.at).name if solo == "" else game.foot.PEOPLE[solo].name, 36, D.CREAM, FS)); if solo != "": nv.add_child(lab(game.foot.PEOPLE[solo].role, 20, D.BRASS))
 	var c := lab(money(d.cash), 34, D.GREEN if d.cash >= 0 else D.RED, F7); top.add_child(c); top.add_child(lab("Day %d, %s" % [int(d.day), game.st.SEASONS[game.st.season()]], 22, D.DIM))
-	var tabs := hb(8); v.add_child(tabs)
-	for q in [["jobs", "Jobs"], ["garage", "Garage"], ["bank", "Bank"], ["books", "Books"], ["advisor", "Advisor"]]:
-		var b := btn(q[1], func(): office(q[0]), tab == q[0]); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y = 52; tabs.add_child(b)
+	if game.foot.on: var lv := btn("Leave" if solo != "" else "Close", func(): game.foot.leave()); lv.custom_minimum_size = Vector2(108, 52); top.add_child(lv)
+	var tabs := hb(8); if solo == "": v.add_child(tabs)
+	for q in [["jobs", "Jobs"], ["contracts", "Contracts"], ["garage", "Garage"], ["bank", "Bank"], ["books", "Books"], ["advisor", "Advisor"]]:
+		var b := btn(q[1], func(): office(q[0]), tab == q[0]); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y = 52; b.add_theme_font_size_override("font_size", 21); tabs.add_child(b)
 	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = 12; v.add_child(sc); body = vb(10); body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(body)
 	call("_" + tab)
 func _jobs() -> void:
 	var d: Dictionary = game.st.d; var lim: int = game.st.pull_limit()
 	body.add_child(lab(("Your engine can haul about %d tonnes up the mountain." % lim) if d.own else ("You drive for wages. The company's engine hauls about %d tonnes uphill." % lim), 21, D.DIM))
 	if d.own and game.tr.steam.condition < .5: body.add_child(lab("She needs work. Look in the garage before you take a heavy job.", 21, D.EMBER))
+	if d.job != null: body.add_child(wrapl(lab("Your train for %s is made up and waiting at the platform." % d.job.toname, 23, D.CREAM))); body.add_child(btn("Go to the cab", func(): close(); game.board(), true)); return
 	for j in d.jobs:
 		var G: Dictionary = game.st.GOODS[j.g]; var tare: float = game.tare(G.car); var tn: float = j.cars * (j.t + tare); var hard: bool = j.up and tn > lim; var no: bool = j.g == "people" and int(d.coaches) < 1
 		var r := row(); body.add_child(r); var h := hb(16); r.add_child(h); var a := vb(2); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a)
-		var l1 := hb(10); a.add_child(l1); l1.add_child(lab("%s to %s" % [G.name, j.toname], 27, D.CREAM, F7)); var ar: int = game.st.arrow(j.g, j.to); l1.add_child(ic(["down", "flat", "up"][ar + 1], 22, [D.RED, D.DIM, D.GREEN][ar + 1]))
+		var l1 := hb(10); a.add_child(l1); l1.add_child(lab("%s to %s" % [G.name, j.toname], 27, D.CREAM, F7)); if j.get("contract", false): l1.add_child(lab("Contract", 19, D.BRASS, F7))
+		var ar: int = game.st.arrow(j.g, j.to); l1.add_child(ic(["down", "flat", "up"][ar + 1], 22, [D.RED, D.DIM, D.GREEN][ar + 1]))
 		a.add_child(lab("%d %s   %d t   %.1f km %s   bonus %s inside %d min" % [j.cars, "wagon" if j.cars == 1 and j.g != "people" else ("coaches" if j.g == "people" else "wagons"), int(tn), j.km, "uphill" if j.up else "downhill", money(j.bonus), j.mins], 20, D.DIM))
 		a.add_child(lab(("Too heavy for this engine right now. You will need the helper engine." if hard else game.st.why(j.g, j.to)), 19, D.EMBER if hard else Color(D.CREAM, .5)))
+		if solo == "clerk" and not no and not j.get("contract", false): var hg := btn("Asked" if j.get("asked", false) else "Ask for more", func(): game.haggle(j), false, not j.get("asked", false)); hg.add_theme_font_size_override("font_size", 19); hg.custom_minimum_size = Vector2(118, 58); h.add_child(hg)
 		var b := btn(money(j.pay), func(): game.accept(j), true, not no); b.custom_minimum_size = Vector2(130, 74); b.add_theme_font_size_override("font_size", 28); h.add_child(b)
 	var w := hb(10); body.add_child(w); w.add_child(btn("Wait for new jobs (6 hours)", func(): game.wait_jobs())); if d.own: w.add_child(btn("Fill coal and water  " + money(game.fill_cost()), func(): game.fill_up(), false, game.fill_cost() > 1))
+func _contracts() -> void:
+	var d: Dictionary = game.st.d; var o = d.get("contract")
+	if not d.own: body.add_child(wrapl(lab("Contracts are for people who own their engine. Good, on-time work as a driver raises your name until you can buy one.", 22, D.DIM))); return
+	if o != null:
+		var r := row(); body.add_child(r); var v := vb(6); r.add_child(v); v.add_child(lab("%d loads of %s to %s" % [int(o.n), game.st.GOODS[o.g].name.to_lower(), o.toname], 28, D.CREAM, F7)); var pb := ProgressBar.new(); pb.max_value = float(o.n); pb.value = float(o.done); pb.show_percentage = false; pb.custom_minimum_size = Vector2(0, 16); pb.add_theme_stylebox_override("fill", box(D.BRASS, 8, 0, D.BRASS, 0)); pb.add_theme_stylebox_override("background", box(Color(0, 0, 0, .4), 8, 0, D.BRASS, 0)); v.add_child(pb)
+		v.add_child(lab("%d delivered. %d wagons each time, %s a load. Due by the end of day %d." % [int(o.done), int(o.cars), money(o.pay), int(o.due)], 21, D.DIM)); v.add_child(wrapl(lab("The loads leave from %s. Pick the one marked Contract at the ticket counter there." % o.fromname, 21, D.DIM))); return
+	o = d.get("offer")
+	if o == null or int(o.patience) < 0: body.add_child(wrapl(lab("Nothing on his desk today. New offers come in every day, and better ones to people who deliver on time.", 22, D.DIM))); return
+	var r := row(); body.add_child(r); var v := vb(8); r.add_child(v); v.add_child(lab("%d loads of %s to %s" % [int(o.n), game.st.GOODS[o.g].name.to_lower(), o.toname], 28, D.CREAM, F7)); v.add_child(lab("%d wagons each time, %d tonnes with the wagons" % [int(o.cars), int(o.cars * (game.st.GOODS[o.g].t + game.tare(game.st.GOODS[o.g].car)))], 21, D.DIM))
+	var g := hb(34); v.add_child(g)
+	for q in [["Each load", money(o.pay)], ["All together", money(o.pay * o.n)], ["Finish within", "%d days" % int(o.days)], ["Paid up front", money(o.adv) if o.adv > 0 else "Nothing"]]: var c := vb(0); g.add_child(c); c.add_child(lab(q[1], 28, D.CREAM, F7)); c.add_child(lab(q[0], 18, D.DIM))
+	v.add_child(wrapl(lab("Deliver them all and he adds 15%. Miss the date and you pay a quarter of what's missing, and your name suffers.", 20, D.DIM)))
+	var m := int(o.patience); body.add_child(lab(["He won't move any further.", "He's losing patience.", "He's listening.", "He's in good humour."][clampi(m, 0, 3)], 21, [D.RED, D.EMBER, D.BRASS, D.GREEN][clampi(m, 0, 3)]))
+	var h := hb(8); body.add_child(h)
+	for q in [["price", "Better price"], ["time", "More time"], ["adv", "Money up front"]]: var b := btn(q[1], func(): game.ask(q[0]), false, int(o.asked.get(q[0], 0)) < 2 and not (q[0] == "adv" and o.adv > 0)); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 21); h.add_child(b)
+	body.add_child(btn("Sign the contract", func(): game.sign_contract(), true))
+func toast(t: String) -> void:
+	if tst == null: tst = Label.new(); tst.theme = th; tst.add_theme_font_override("font", F7); tst.add_theme_font_size_override("font_size", 25); tst.add_theme_stylebox_override("normal", box(Color(.09, .08, .07, .94), 14, 1, D.LINE, 14)); add_child(tst)
+	tst.text = t; tst.modulate.a = 1.0; tst.reset_size(); tst.position = Vector2((root.size.x - tst.size.x) * .5, 150); var tw := create_tween(); tw.tween_interval(2.6); tw.tween_property(tst, "modulate:a", 0.0, .5)
 func _garage() -> void:
 	var d: Dictionary = game.st.d; var s = game.tr.steam
 	if not d.own:

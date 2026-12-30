@@ -1,20 +1,24 @@
 extends Node
 # Plays whole trips without drawing: a simple driver that uses only the player's controls.
-var g; var ev := {}
+var g; var ev := {}; var tm := [0, 0, 0]
 func drive(j) -> Dictionary:
-	g.accept(j); for i in 60: await get_tree().physics_frame
+	g.accept(j); await get_tree().create_timer(3.0).timeout
+	if g.mode == "foot": g.board(); await get_tree().create_timer(3.0).timeout
+	for i in 60: await get_tree().physics_frame
 	var s = g.tr.steam; var t := 0.0; var minp := 999.0; var mxv := 0.0; var shov := 0; var st0 = g.st.d.cash; s.brake = 0; s.reverser = .8
 	while g.mode == "drive" and t < 3200:
 		if g.derailed: break
-		for k in 15: g._physics_process(1 / 30.0); g.tr.animate(1 / 30.0); g.sound.update(1 / 30.0); if g.tr.shovel_t > 0: g.tr.shovel_t -= 1 / 30.0
+		for k in 15:
+			var a0 = Time.get_ticks_usec(); g._physics_process(1 / 30.0); var a1 = Time.get_ticks_usec(); g.tr.animate(1 / 30.0); var a2 = Time.get_ticks_usec(); g.sound.update(1 / 30.0); var a3 = Time.get_ticks_usec(); tm[0] += a1 - a0; tm[1] += a2 - a1; tm[2] += a3 - a2
+			if g.tr.shovel_t > 0: g.tr.shovel_t -= 1 / 30.0
 		t += .5; var v = g.tr.con.speed(); var nx = g.next_station(); var lim = g.limit_at(g.tr.s_front()) / 3.6 - .8; var dist = nx.dist - 6.0; var stopv = sqrt(maxf(0, 2 * .28 * dist)); var tgt = minf(lim, stopv); var gr = g.world.track.grade_at(g.tr.s_front() + 60 * g.tr.dir()) * g.tr.dir()
 		for a in [150, 350, 600]: tgt = minf(tgt, sqrt(pow(g.limit_at(g.tr.s_front() + a * g.tr.dir()) / 3.6, 2) + 2 * .2 * a))
 		s.regulator = clampf((tgt - v) * .6 + clampf(gr * 25, 0, .8), 0, 1) if v < tgt else 0.0; s.reverser = clampf(.78 - v * .05, .28, .78); s.brake = clampf((v - tgt - .4) * .5, 0, 1) if v > tgt + .4 else 0.0; if dist < 4: s.regulator = 0; s.brake = 1
 		s.sand = v < 3 and gr > .008; if s.fire + s.fresh < 235 and s.fresh < 24: if g.tr.shovel(): shov += 1
 		s.injector = s.water < .62; s.blower = s.psi < 90
-		minp = minf(minp, s.psi); mxv = maxf(mxv, v); if g.saying != "": ev[g.saying] = 1; g.hush()
+		minp = minf(minp, s.psi); mxv = maxf(mxv, v); if g.saying != "": ev[g.saying] = int(ev.get(g.saying, 0)) + 1; g.hush()
 		if g.action_id == "arrive": g._press("action")
-		if int(t) % 200 == 0 and fmod(t, 1) == 0: print("    t ", t, " s ", int(g.tr.s_front()), " v ", snappedf(v, .1), " psi ", int(s.psi), " ms ", Time.get_ticks_msec()); await get_tree().process_frame
+		if int(t) % 200 == 0 and fmod(t, 1) == 0: print("    t ", t, " s ", int(g.tr.s_front()), " v ", snappedf(v, .1), " psi ", int(s.psi), " ms ", Time.get_ticks_msec(), " ", ev); await get_tree().process_frame
 	return {min = snappedf(t / 60, .1), arrived = g.mode == "result", minpsi = int(minp), maxkmh = int(mxv * 3.6), shovels = shov, cash = int(g.st.d.cash - st0), late = j.mins * 60 < t, s = int(g.tr.s_front()), rough = snappedf(g.rough, .01), kind = g.ui.kind}
 func _ready():
 	g = load("res://game/main.tscn").instantiate(); add_child(g)
@@ -23,7 +27,7 @@ func _ready():
 	for n in 5:
 		var jobs = g.st.d.jobs; var j = jobs[mini(n % 3, jobs.size() - 1)]; var tn = j.cars * (j.t + g.tare(g.st.GOODS[j.g].car)); if j.up and tn > g.st.pull_limit(): j = jobs[0]; tn = j.cars * (j.t + g.tare(g.st.GOODS[j.g].car))
 		var r = await drive(j); print("%s %s>%s %d cars %dt pay %d limit %dmin -> %s" % [j.g, j.from, j.to, j.cars, tn, j.pay, j.mins, r]); if not r.arrived: break
-		g.enter_office(); g.fill_up(); if g.st.d.cash > 300 and not g.st.d.fireman and n > 2: g.buy("fireman", 120)
+		g.enter_office(); g.ui.close(); g.fill_up(); if g.st.d.cash > 300 and not g.st.d.fireman and n > 2: g.buy("fireman", 120)
 		if g.st.d.cash > 700 and not g.st.has("tubes"): g.buy("tubes", 650)
 		if g.st.d.own and g.repair_cost() < g.st.d.cash * .5: g.repair()
 		if g.st.d.own: g.oil_round()

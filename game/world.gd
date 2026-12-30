@@ -227,7 +227,7 @@ func _lit(n: Node3D) -> void: Kit.param(n, "lit", 1.0)
 func _props() -> void:
 	# station platform sits on the right-hand side going up the line (+Z local); sidings are on the other side
 	for q in info.stations:
-		var t := _level(at_track(q.s)); var m := _place("station", t); _lit(m); Kit.sign_text(m, String(q.name).to_upper())
+		var t := _level(at_track(q.s)); var m := _place("station", t); _lit(m); var ins: MeshInstance3D = m.find_child("inside", true, false); ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 90.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; Kit.sign_text(m, String(q.name).to_upper())
 		var w := _place("watertower", _level(at_track(q.s + 92.0)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)); spouts[q.id] = w.find_child("spout", true, false)
 		_place("coalstage", _level(at_track(q.s - 82.0)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
 		for sd in [-1, 1]:
@@ -322,6 +322,7 @@ func set_time(h: float, force := false) -> void:
 	if force or absf(hour - sky_h) > .08: sky_h = hour; sky_mat.set_shader_parameter("stamp", hour)
 	var fc := {"day": Color(.50, .57, .68), "over": Color(.62, .60, .60), "gold": Color(.78, .55, .40), "dusk": Color(.42, .36, .42)}; var c: Color = fc[a[1]].lerp(fc[b[1]], f); c = c.lerp(Color(.55, .58, .62), rain).lerp(Color(.035, .05, .085), night); env.fog_light_color = c; env.fog_light_energy = lerpf(lerpf(a[5], b[5], f), 1.0, smoothstep(.15, .95, night)); env.fog_density = lerpf(.00040, .0016, rain); env.tonemap_exposure = lerpf(1.0, 1.25, night)
 	RenderingServer.global_shader_parameter_set("g_night", clampf(night * 1.15, 0, 1)); RenderingServer.global_shader_parameter_set("g_wet", rain); var su := sc * (se * .62); var am := c.lerp(Color(.42, .52, .68), .35 * (1.0 - night)) * lerpf(.62, 2.0, pow(night, .7)) * env.fog_light_energy; RenderingServer.global_shader_parameter_set("g_sun", su); RenderingServer.global_shader_parameter_set("g_amb", am); var gl := am * lerpf(1.15, 2.6, pow(night, .6)); gl.a = 1.0; env.ambient_light_color = gl; env.ambient_light_energy = 1.0; RenderingServer.global_shader_parameter_set("g_sund", to_sun)
+	var dl := lerpf(1.0, .05, night) * lerpf(.45, 1.0, clampf(se / 2.4, 0, 1)); RenderingServer.global_shader_parameter_set("g_room", Vector4(.66 * dl + .60 * (1.0 - dl), .60 * dl + .39 * (1.0 - dl), .50 * dl + .20 * (1.0 - dl), 1.0))
 	var se2 := season(); RenderingServer.global_shader_parameter_set("g_autumn", 1.0 if se2 == 2 else 0.0); RenderingServer.global_shader_parameter_set("g_snow", .85 if se2 == 3 else 0.0)
 
 func set_quality(q: int) -> void:

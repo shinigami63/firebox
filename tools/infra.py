@@ -21,15 +21,117 @@ def station():
     for sd in(-1,1): p.poly([(sd*PL/2,y0-7,.55),(sd*PL/2,y0-.05,.55),(sd*(PL/2+6),y0-.05,-.5),(sd*(PL/2+6),y0-7,-.5)],(0,0,-.3),'stone')
     # main building
     cx,cy=-6,y0-10.2; w,d,h=18,7.2,4.0; z=.55
-    p.box((cx,cy,z-.4),(w+.4,d+.4,.9),'stone',.03); p.box((cx,cy,z+h/2),(w,d,h),'brick'); 
+    p.box((cx,cy,z-.47),(w+.4,d+.4,.92),'stone',.03); I=Part('inside'); fy,by=cy+d/2,cy-d/2; X0,X1=cx-w/2,cx+w/2
+    def wall(ax,c,a0,a1,holes,mats,sg):       # a real wall with openings: brick outside, panelling and plaster inside. sg = which way is outside
+        hs=sorted(holes); lay=[(p,mats[0],.20,sg*-.10,0,h)] if mats[0] else []; lay+=[(I,'cream',.08,-sg*.24 if mats[0] else -.04,0,h)]+([] if mats[0] else [(I,'cream',.08,.04,0,h)])
+        for q,m,t,off,z0,z1 in lay:
+            def seg(u0,u1,v0,v1):
+                if u1-u0<.01 or v1-v0<.01: return
+                n=max(1,round((u1-u0)/1.1)); k=max(1,round((v1-v0)/1.1)) if q is I else 1
+                for i in range(n if q is I else 1):
+                    N=n if q is I else 1
+                    for j in range(k): uu0=u0+(u1-u0)*i/N; uu1=u0+(u1-u0)*(i+1)/N; vv0=v0+(v1-v0)*j/k; vv1=v0+(v1-v0)*(j+1)/k; C=((uu0+uu1)/2,c+off,z+(vv0+vv1)/2); D=(uu1-uu0,t,vv1-vv0); q.box(C if ax=='x' else (C[1],C[0],C[2]),D if ax=='x' else (D[1],D[0],D[2]),m)
+            u=a0
+            for hx,hw,z_0,z_1 in hs: seg(u,hx-hw/2,z0,z1); seg(hx-hw/2,hx+hw/2,z0,z_0); seg(hx-hw/2,hx+hw/2,z_1,z1); u=hx+hw/2
+            seg(u,a1,z0,z1)
+        for off,s2 in ([(-sg*.29,-sg)] if mats[0] else [(-.09,-1),(.09,1)]):     # wainscot and rails
+            u=a0
+            for hx,hw,z_0,z_1 in hs+[(a1,0,0,0)]:
+                e=hx-hw/2 if z_0<.5 or hw==0 else None
+                if e is None: continue
+                if e-u>.05:
+                    for zz,hh,tt,mm in((.52,1.0,.03,'wood'),(1.05,.09,.06,'dark'),(.09,.18,.05,'dark')): C=((u+e)/2,c+off,z+zz); D=(e-u,tt,hh); I.box(C if ax=='x' else (C[1],C[0],C[2]),D if ax=='x' else (D[1],D[0],D[2]),mm)
+                    for k in range(int((e-u)/.42)+1): C=(min(u+.05+k*.42,e-.03),c+off+s2*.012,z+.55); D=(.05,.03,.9); I.box(C if ax=='x' else (C[1],C[0],C[2]),D if ax=='x' else (D[1],D[0],D[2]),'wood')
+                u=hx+hw/2
+    def owin(ax,x,c,sg,W=1.15,H=1.9,zc=1.9):    # window you can look through, both ways
+        def B(q,x_,o,zz,dw,dt,dh,m):
+            lo,hi=sorted((o-dt/2,o+dt/2)); sp=-.05*sg       # the half inside the room belongs to the room, so it takes the room's light
+            for a,b in ((lo,min(hi,sp)),(max(lo,sp),hi)):
+                if b-a<.004: continue
+                q2=I if ((a+b)/2-sp)*sg<0 else q; C=(x_,c+(a+b)/2,z+zz); D=(dw,b-a,dh); q2.box(C if ax=='x' else (C[1],C[0],C[2]),D if ax=='x' else (D[1],D[0],D[2]),m)
+        for q in(-1,1): B(p,x+q*W/2,-sg*.10,zc,.10,.34,H+.18,'cream'); B(p,x,-sg*.10,zc+q*H/2,W+.22,.36,.10,'cream')
+        B(p,x,-sg*.02,zc,.05,.06,H,'cream'); B(p,x,-sg*.02,zc,W,.06,.05,'cream'); B(p,x,sg*.06,zc-H/2-.08,W+.3,.24,.07,'cream')
+        Q=[(x-W/2,c-sg*.03,z+zc-H/2),(x+W/2,c-sg*.03,z+zc-H/2),(x+W/2,c-sg*.03,z+zc+H/2),(x-W/2,c-sg*.03,z+zc+H/2)]; Q=[q if ax=='x' else (q[1],q[0],q[2]) for q in Q]; p.quad(Q,'pane')
+    W_=(1.15,.95,2.85); xs=[cx+x for x in(-7.2,-4.4,-1.6,1.6,4.4,7.2)]
+    wall('x',fy,X0,X1,[(x,*W_) if i not in(2,3) else (x,1.34,0,2.42) for i,x in enumerate(xs)],('brick',),1); wall('x',by,X0,X1,[(x,*W_) for x in xs],('brick',),-1)
+    for i,x in enumerate(xs):
+        for c,sg in((fy,1),(by,-1)):
+            if i in(2,3) and sg>0:
+                for q in(-1,1): p.box((x+q*.70,c+.02,z+1.2),(.12,.12,2.4),'cream'); I.box((x+q*.70,c-.17,z+1.2),(.12,.26,2.4),'cream')
+                p.box((x,c+.02,z+2.46),(1.6,.14,.14),'cream'); I.box((x,c-.17,z+2.46),(1.6,.26,.14),'cream'); hx=x-.62 if i==2 else x+.62; sx=-1 if i==2 else 1     # door leaf standing open inside
+                I.box((hx+sx*.03,c-.30-.60,z+1.19),(.05,1.2,2.36),'wood',.01); [I.box((hx+sx*.03,c-.30-.60,z+q_),(.07,.85,h_),'plank') for q_,h_ in((.55,.7),(1.55,1.0))]; I.lathe([(0,.012),(.03,.03),(.06,.028),(.075,0)],(hx+sx*.0,c-.30-1.1,z+1.05),(-sx,0,0),'brass',10)
+            else: owin('x',x,c,sg)
     for sd in(-1,1):
-        p.poly([(cx+sd*w/2,cy-d/2,z+h),(cx+sd*w/2,cy+d/2,z+h),(cx+sd*w/2,cy,z+h+2.6)],(-sd*.25,0,0),'brick'); win(p,cy,cx+sd*w/2,z+2.0,1.1,1.8,sd,axis='x'); 
+        wall('y',X0 if sd<0 else X1,by,fy,[(cy,*W_)],('brick',),sd); owin('y',cy,X0 if sd<0 else X1,sd)
+        p.poly([(cx+sd*(w/2-.2),cy-d/2,z+h),(cx+sd*(w/2-.2),cy+d/2,z+h),(cx+sd*(w/2-.2),cy,z+h+2.6)],(sd*.2,0,0),'brick')
         for q in(-1,1): p.box((cx+sd*(w/2-.02),cy+q*(d/2-.05),z+h/2),(.5,.4,h),'stone',.02)
+    PX=(-9.9,-2.1)
+    for x in PX:
+        wall('y',x,by+.28,fy-.28,[(-10.2,1.3,0,2.5)],(None,),1)
+        for q in(-1,1): I.box((x,-10.2+q*.68,z+1.25),(.24,.10,2.5),'wood',.01)
+        I.box((x,-10.2,z+2.55),(.28,1.56,.14),'wood',.01)
+    # floor boards, ceiling, beams
+    for i in range(20):
+        for j in range(8): I.box((X0+.28+(i+.5)*(w-.56)/20,by+.28+(j+.5)*(d-.56)/8,z-.012),((w-.56)/20,(d-.56)/8,.03),'plank')
+    for i in range(18):
+        for j in range(7): I.box((X0+(i+.5)*w/18,by+(j+.5)*d/7,z+h-.36),(w/18,d/7,.04),'white')
+    p.box((cx,cy,z+h-.1),(w-.3,d-.3,.1),'wood')
+    for i in range(7): I.box((X0+1.2+i*2.6,cy,z+h-.46),(.16,d-.6,.2),'wood',.015)
+    lamps=[]
+    def lamp(x,y,zz=2.62): I.cyl((x,y,z+zz+.3),(x,y,z+h-.38),.012,'brass',6); I.lathe([(0,.05),(.06,.09),(.13,.10),(.18,.05)],(x,y,z+zz-.06),(0,0,1),'brass',14); I.lathe([(.18,.045),(.24,.075),(.34,.05),(.42,.04)],(x,y,z+zz-.06),(0,0,1),'lamp',14); I.lathe([(.30,.24),(.38,.10),(.42,.05)],(x,y,z+zz),(0,0,1),'cream',20)
+    for x,y in((-6,-11.3),(-12.4,-11.6),(.3,-11.2)): lamp(x,y)
+    def counter(x0,x1,y,dp=.62,top='wood'):
+        I.box(((x0+x1)/2,y,z+.52),(x1-x0,dp-.12,1.04),'wood'); I.box(((x0+x1)/2,y,z+1.07),(x1-x0+.06,dp,.06),'dark',.012); n=max(2,int((x1-x0)/.75))
+        for i in range(n): xx=x0+(i+.5)*(x1-x0)/n; I.box((xx,y+dp/2-.05,z+.55),((x1-x0)/n-.16,.03,.70),'plank'); I.box((xx-(x1-x0)/n/2+.04,y+dp/2-.04,z+.52),(.07,.05,1.0),'dark')
+        I.box(((x0+x1)/2,y+dp/2-.03,z+.06),(x1-x0,.05,.12),'dark')
+    def papers(x,y,zz,n=3):
+        for i in range(n): I.box((x+random.uniform(-.05,.05),y+random.uniform(-.04,.04),z+zz+.004*i),(.21,.29,.003),'cream',0,M.Rotation(random.uniform(-.4,.4),4,'Z'))
+    def bottle(x,y,zz): I.lathe([(0,.026),(.045,.026),(.05,.012),(.066,.014)],(x,y,z+zz),(0,0,1),'black',10); I.cyl((x,y,z+zz+.05),(x+.05,y+.02,z+zz+.24),.004,'white',5)
+    def book(x,y,zz,W=.30,D=.38,H=.05,m='red',r=0): I.box((x,y,z+zz+H/2),(W,D,H),m,.004,M.Rotation(r,4,'Z')); I.box((x+.006,y,z+zz+H/2),(W-.005,D-.03,H-.016),'cream',0,M.Rotation(r,4,'Z'))
+    def chair(x,y,r=0):
+        R=M.Rotation(r,4,'Z'); C=V((x,y,z)); T=lambda a,b,m,t=.02: I.cyl(C+R@V(a),C+R@V(b),t,m,8)
+        for a in(-1,1):
+            for b_ in(-1,1): T((a*.17,b_*.17,.0),(a*.15,b_*.15,.45),'dark')
+            T((a*.17,-.18,.45),(a*.19,-.24,.98),'dark')
+        I.box(C+R@V((0,0,.46)),(.44,.44,.045),'wood',.015,R); I.box(C+R@V((0,-.235,.94)),(.44,.03,.13),'wood',.01,R); [T((a*.09,-.20,.47),(a*.10,-.235,.9),'wood',.012) for a in(-1,0,1)]
+    def clock(x,y,zz,s_=1,r=.19): I.lathe([(0,r+.05),(.05,r+.05),(.07,r+.02),(.055,r)],(x,y,z+zz),(0,s_,0),'wood',28); I.lathe([(.05,r),(.052,0)],(x,y,z+zz),(0,s_,0),'white',28); I.box((x,y+s_*.06,z+zz+.05),(.014,.008,.13),'black'); I.box((x+.04,y+s_*.06,z+zz-.02),(.10,.008,.014),'black',0,M.Rotation(.5,4,'Y')); [I.box((x+math.cos(t*math.pi/6)*(r-.025),y+s_*.056,z+zz+math.sin(t*math.pi/6)*(r-.025)),(.012,.004,.022),'black',0,M.Rotation(-t*math.pi/6+math.pi/2,4,'Y')) for t in range(12)]
+    def frame(x,y,zz,W,H,s_=1,ax='x',m='cream',lines=0):
+        def B(u,o,vz,a,t,b_,mm): I.box((x+u,y+s_*o,z+zz+vz) if ax=='x' else (x+s_*o,y+u,z+zz+vz),(a,t,b_) if ax=='x' else (t,a,b_),mm)
+        B(0,.015,0,W,.02,H,m); [B(q*W/2,.02,0,.05,.045,H+.05,'wood') for q in(-1,1)]; [B(0,.02,q*H/2,W+.05,.045,.05,'wood') for q in(-1,1)]
+        for k in range(lines): B(random.uniform(-.06,.0)*W,.027,H*.40-k*H*.8/max(lines,1),W*random.uniform(.55,.8),.003,.012,'dark')
+    # booking hall: tickets and telegraph
+    counter(-8.9,-3.1,-13.0)
+    for q in(-1,1):       # brass grille either side of the open window
+        for i in range(9): x=-6+q*(.75+i*.24); I.cyl((x,-13.0,z+1.1),(x,-13.0,z+1.95),.009,'brass',6)
+        I.box((-6+q*1.72,-13.0,z+1.97),(2.0,.05,.05),'wood',.01); I.cyl((-6+q*.72,-13.0,z+1.1),(-6+q*.72,-13.0,z+2.0),.02,'wood',8)
+    papers(-6.9,-12.95,1.105); papers(-4.9,-13.05,1.105,4); bottle(-6.55,-13.1,1.10); book(-5.2,-13.1,1.10,r=.2); I.lathe([(0,.055),(.01,.055),(.05,.035),(.06,.008),(.075,.008)],(-6.35,-12.85,z+1.10),(0,0,1),'brass',16)
+    I.box((-7.6,-13.05,z+1.115),(.22,.12,.03),'wood',.005); I.cyl((-7.68,-13.05,z+1.15),(-7.54,-13.05,z+1.155),.008,'brass',6); I.cyl((-7.54,-13.05,z+1.15),(-7.54,-13.05,z+1.18),.018,'black',10); I.lathe([(0,.03),(.05,.03)],(-7.72,-13.05,z+1.13),(0,0,1),'brass',12)
+    I.box((-6,-15.18,z+1.55),(1.5,.24,1.5),'wood'); [I.box((-6.6+i*.24,-15.05,z+.94+j*.24),(.20,.05,.19),'dark') for i in range(6) for j in range(6)]; [I.box((-6.6+random.randrange(6)*.24,-15.01,z+.90+random.randrange(6)*.24),(.15,.04,.09),'cream') for i in range(20)]
+    clock(-6,-15.33,2.95); frame(-8.98,-15.33,1.9,.0,.0) if False else None
+    frame(-9.80,-12.1,1.95,1.15,1.35,1,'y',lines=16); frame(-2.20,-12.2,1.95,.85,1.15,-1,'y','plank',lines=8)
+    for y in(-11.9,): 
+        for sx,x in((1,-9.52),(-1,-2.48)): [I.box((x-sx*.02+sx*.11*k,y-0,z+.45),(.10,1.7,.035),'wood') for k in range(4)]; [I.box((x-sx*.10,y,z+.62+.13*k),(.03,1.7,.10),'wood') for k in range(3)]; [I.box((x+sx*.13,y+q,z+.22),(.44,.05,.44),'iron') for q in(-.75,.75)]
+    I.lathe([(0,.26),(.04,.27),(.06,.20),(.12,.22),(.55,.25),(.80,.20),(.86,.22),(.90,.22),(.95,.08),(1.0,.0)],(-9.35,-9.35,z),(0,0,1),'iron',18); I.cyl((-9.35,-9.35,z+.9),(-9.35,-9.35,z+h-.3),.07,'iron',12); I.box((-9.35+.24,-9.35,z+.38),(.03,.17,.15),'black',.01); I.box((-9.35+.25,-9.35,z+.38),(.03,.09,.05),'glow')
+    # station master's office
+    I.box((-12.4,-13.1,z+.76),(1.9,.95,.05),'wood',.012); [I.box((-12.4+q*.66,-13.1,z+.37),(.5,.85,.74),'wood',.01) for q in(-1,1)]; [I.box((-12.4+q*.66,-12.665,z+.16+.23*k),(.42,.02,.19),'plank',.005) for q in(-1,1) for k in range(3)]; I.box((-12.4,-13.1,z+.79),(1.2,.6,.006),'leaf')
+    papers(-12.2,-13.0,.80,4); book(-13.0,-13.1,.79,r=.15); bottle(-11.85,-13.25,.79); I.lathe([(0,.07),(.02,.07),(.03,.015),(.30,.012)],(-11.6,-13.2,z+.79),(0,0,1),'brass',14); I.lathe([(.26,.13),(.36,.06),(.38,.0)],(-11.6,-13.2,z+.79),(0,0,1),'leaf',18); I.lathe([(.25,.05),(.27,.0)],(-11.6,-13.2,z+.79),(0,0,1),'lamp',12)
+    chair(-12.9,-11.4,math.pi+.2); chair(-14.2,-14.6,1.1); frame(-14.70,-10.7,1.95,1.7,1.25,1,'y',lines=0)
+    for k in range(26): u=k/25; I.box((-14.665,-11.4+1.4*u,z+1.6+.75*u+.10*math.sin(u*9)),(.006,.07,.022),'dark')
+    for u in(.05,.35,.96): I.box((-14.66,-11.4+1.4*u,z+1.6+.75*u+.10*math.sin(u*9)),(.012,.06,.06),'red')
+    I.box((-10.15,-13.4,z+1.0),(.36,1.5,2.0),'wood'); [I.box((-10.35,-13.4,z+.18+k*.4),(.06,1.42,.03),'wood') for k in range(5)]
+    for k in range(4):
+        y=-14.05
+        while y<-12.8: t=random.uniform(.03,.06); hh=random.uniform(.22,.31); I.box((-10.40,y,z+.2+k*.4+hh/2),(.16,t-.004,hh),random.choice(['red','leaf','dark','canvas','black']),.002); y+=t+.002
+    clock(-13.9,-15.33,2.35,1,.15); I.cyl((-10.3,-9.0,z),(-10.3,-9.0,z+1.75),.022,'dark',10); [I.tube([(-10.3,-9.0,z+1.6),(-10.3+math.cos(a)*.12,-9.0+math.sin(a)*.12,z+1.62),(-10.3+math.cos(a)*.17,-9.0+math.sin(a)*.17,z+1.72)],.010,'brass',5) for a in(0,1.57,3.14,4.71)]; I.lathe([(0,.2),(.03,.2),(.04,.03)],(-10.3,-9.0,z),(0,0,1),'iron',14)
+    # the bank's window
+    counter(-1.95,2.55,-12.5)
+    for q in(-1,1):
+        for i in range(8): x=.3+q*(.62+i*.21); I.cyl((x,-12.5,z+1.1),(x,-12.5,z+1.9),.008,'brass',6)
+        I.box((.3+q*1.36,-12.5,z+1.93),(1.56,.05,.06),'dark',.01); I.cyl((.3+q*.58,-12.5,z+1.1),(.3+q*.58,-12.5,z+1.96),.018,'brass',8)
+    book(-.35,-12.55,1.10,.34,.44,.05,'leaf',.1); papers(.85,-12.5,1.105); bottle(.62,-12.6,1.10); [I.lathe([(0,.016),(.004*n,.016)],(1.15+k*.045,-12.45,z+1.10),(0,0,1),'brass',10) for k,n in enumerate((5,8,4,11))]
+    I.box((1.75,-14.75,z+.72),(1.0,.85,1.35),'black',.03); I.box((1.75,-14.30,z+.74),(.84,.05,1.16),'iron',.02); I.lathe([(0,.10),(.03,.10),(.04,.03),(.07,.03)],(1.6,-14.27,z+.85),(0,1,0),'brass',20); [I.cyl((1.95,-14.22,z+.75),(1.95+math.cos(a)*.10,-14.22,z+.75+math.sin(a)*.10),.010,'brass',6) for a in(.5,2.6,4.7)]; [I.box((2.20,-14.29,z+.35+k*.78),(.05,.05,.14),'steel',.01) for k in(0,1)]
+    clock(-.5,-15.33,2.55,1,.17); frame(2.70,-10.8,1.9,.7,.9,-1,'y',lines=7); frame(-1.98,-13.9,1.9,.6,.8,1,'y','plank',lines=0); chair(-1.2,-14.7,.5)
     gable(p,cx-w/2,cx+w/2,d,z+h,2.6,.7,'roof',cy=cy)
-    for i,x in enumerate((-7.2,-4.4,-1.6,1.6,4.4,7.2)):
-        for sd in(-1,1):
-            if i in(2,3) and sd>0: door(p,cx+x,cy+sd*d/2,z,sd,w=1.3,h=2.4)
-            else: win(p,cx+x,cy+sd*d/2,z+1.9,1.15,1.9,sd)
     for x in(-5,5): p.box((cx+x,cy-.3,z+h+2.9),(.9,.7,2.0),'brick',.02); p.box((cx+x,cy-.3,z+h+3.95),(1.1,.9,.18),'stone',.02); [p.cyl((cx+x+q,cy-.3,z+h+4),(cx+x+q,cy-.3,z+h+4.5),.13,'brick',10,.1) for q in(-.22,.22)]
     # platform canopy with iron columns
     cz=z+3.35; yc=y0-4.0
@@ -49,7 +151,7 @@ def station():
         yb=y0-6.2; [p.box((cx*0+x,yb+.12*k,z+.45),(1.8,.1,.04),'wood') for k in range(4)]; [p.box((x,yb-.06,z+.62+.13*k),(1.8,.03,.1),'wood') for k in range(3)]; [p.box((x+q,yb+.15,z+.24),(.06,.45,.46),'iron') for q in(-.75,.75)]
     for k in range(14): s=random.uniform(.5,.95); p.box((24+random.uniform(-3,4),y0-4.4+random.uniform(-1.2,1),z+s/2),(s,s*.8,s),'plank',.02,M.Rotation(random.uniform(-.4,.4),4,'Z'))
     for k in range(7): p.lathe([(0,.24),(.1,.27),(.4,.3),(.7,.27),(.8,.24),(.8,0)],(32+random.uniform(-1.5,1.5),y0-4.3+random.uniform(-1,1),z),(0,0,1),'wood',12)
-    return finish([p],O+'station.glb',samples=24,dist=3)
+    return finish([p,I],O+'station.glb',samples=24,dist=3)
 def watertower():
     reset(); p=Part('body')      # stands at -Y... spout reaches to y=0
     cx,cy=0,4.6

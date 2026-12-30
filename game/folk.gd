@@ -1,0 +1,74 @@
+class_name Folk
+extends Node3D
+# One animated person: motion-captured clips, blinking, a moving mouth while talking, and a head that turns to whoever is near.
+static var clips: AnimationLibrary
+static var mats := {}
+var who := ""
+var sk: Skeleton3D
+var mesh: MeshInstance3D
+var ap: AnimationPlayer
+var look_at_pt = null            # Vector3 or null
+var look := Vector2.ZERO
+var lw := 0.0
+var talking := false
+var mouth := 0.0
+var blink_t := 1.0
+var cur := ""
+var h := 1.7
+var walk_to: Array = []          # points to walk through, one after the other
+var walk_done: Callable
+var speed := 1.35
+var ih := -1; var ineck := -1
+var bs := {}
+var far := false
+static func make(n: String, clip := "idle") -> Folk:
+	var f := Folk.new(); f.who = n; var g: Node3D = load("res://people/%s.glb" % n).instantiate(); f.add_child(g)
+	f.sk = g.find_children("*", "Skeleton3D", true, false)[0]; f.mesh = g.find_children("*", "MeshInstance3D", true, false)[0]
+	if not mats.has(n):
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/person.gdshader"); m.set_shader_parameter("tex", load("res://people/%s.png" % n)); m.set_shader_parameter("nrm", load("res://people/%s_n.png" % n)); mats[n] = m
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://people/%s.json" % n)); f.h = info.height
+	f.mesh.material_override = mats[n]; f.mesh.extra_cull_margin = .4
+	if clips == null: _load_clips()
+	f.ap = AnimationPlayer.new(); g.add_child(f.ap); f.ap.root_node = f.ap.get_path_to(g) if false else NodePath(".."); f.ap.add_animation_library("", clips); f.ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	f.ih = f.sk.find_bone("head"); f.ineck = f.sk.find_bone("neck")
+	for k in ["open", "smile", "blink", "brow", "round"]: f.bs[k] = f.mesh.find_blend_shape_by_name(k)
+	f.play(clip); f.ap.advance(randf() * 9.0); f.blink_t = randf() * 4.0; return f
+static func _load_clips() -> void:
+	var c: Node = load("res://people/clips.glb").instantiate(); var a: AnimationPlayer = c.find_children("*", "AnimationPlayer", true, false)[0]; clips = AnimationLibrary.new()
+	for l in a.get_animation_library_list():
+		for n in a.get_animation_library(l).get_animation_list(): var an: Animation = a.get_animation_library(l).get_animation(n).duplicate(); an.loop_mode = Animation.LOOP_LINEAR; clips.add_animation(String(n).get_slice("_rig", 0), an)
+	c.free()
+func play(c: String, blend := .45) -> void:
+	if cur == c or not ap.has_animation(c): return
+	cur = c; ap.play(c, blend); ap.speed_scale = speed / 1.46 if c == "walk" else 1.0
+func set_amb(v: float) -> void: mesh.set_instance_shader_parameter("amb", v); mesh.set_instance_shader_parameter("room", 1.0 if v < .9 else 0.0)
+func shape(k: String, v: float) -> void: if bs[k] >= 0: mesh.set_blend_shape_value(bs[k], v)
+func go(pts: Array, done := Callable()) -> void: walk_to = pts.duplicate(); walk_done = done
+func _process(dt: float) -> void:
+	if not is_visible_in_tree(): return
+	if not walk_to.is_empty():
+		var d: Vector3 = walk_to[0] - position; d.y = 0; var l := d.length()
+		if l < .08:
+			walk_to.pop_front()
+			if walk_to.is_empty(): play("idle"); if walk_done.is_valid(): walk_done.call()
+		else:
+			rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), minf(1.0, dt * 6.0)); position += d / l * minf(l, speed * dt); play("walk", .25)
+	ap.advance(dt)
+	# head and eyes follow, within what a neck can do
+	var want := Vector2.ZERO
+	if look_at_pt != null:
+		var q: Vector3 = global_transform.affine_inverse() * (look_at_pt as Vector3) - Vector3(0, h - .12, 0); var yw := atan2(q.x, q.z)
+		if absf(yw) < 1.9 and q.length() < 9.0: want = Vector2(clampf(yw, -1.05, 1.05), clampf(-atan2(q.y, Vector2(q.x, q.z).length()), -.45, .45))
+	look = look.lerp(want, minf(1.0, dt * 3.5)); lw = move_toward(lw, .85 if want != Vector2.ZERO or (look_at_pt != null and walk_to.is_empty()) else 0.0, dt * 1.6)
+	if lw > .01:       # neck and head turn toward the target; the captured motion keeps a little of its own life
+		var gb := (sk.global_transform.basis.orthonormalized().inverse() * global_transform.basis.orthonormalized())
+		for e in [[ineck, .45], [ih, 1.0]]:
+			var pg := sk.get_bone_global_pose(sk.get_bone_parent(e[0])).basis.orthonormalized(); var now := pg * Basis(sk.get_bone_pose_rotation(e[0])); var tg := gb * Basis(Vector3.UP, look.x * e[1]) * Basis(Vector3.RIGHT, look.y * e[1]) * gb.inverse() * sk.get_bone_global_rest(e[0]).basis.orthonormalized()
+			sk.set_bone_pose_rotation(e[0], (pg.inverse() * Basis(now.get_rotation_quaternion().slerp(tg.get_rotation_quaternion(), lw))).get_rotation_quaternion())
+	# face
+	blink_t -= dt; var b := 0.0
+	if blink_t < .16: b = 1.0 - absf(blink_t - .08) / .08
+	if blink_t <= 0.0: blink_t = randf_range(1.8, 5.5)
+	shape("blink", clampf(b, 0, 1)); var m := 0.0
+	if talking: m = clampf((AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index("Voice"), 0) + 34.0) / 26.0, 0.0, 1.0)
+	mouth = lerpf(mouth, m, minf(1.0, dt * 16.0)); shape("open", mouth * .75); shape("round", clampf(sin(Time.get_ticks_msec() * .009) * mouth, 0, .5)); shape("brow", clampf(sin(Time.get_ticks_msec() * .0021 + h) - .55, 0, 1) * (.9 if talking else .3)); shape("smile", .25 if look_at_pt != null else .0)

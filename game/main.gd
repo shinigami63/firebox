@@ -47,6 +47,7 @@ var lean := 0.0
 var shake := 0.0
 var save_t := 0.0
 var notch_t := 0.0
+var foot                     # walking around at a station
 var alive := 0.0
 var derailed := false
 var idle_t := 0.0
@@ -65,7 +66,7 @@ func _ready() -> void:
 	cam = Camera3D.new(); cam.far = 9500; cam.near = .08; cam.fov = 62; add_child(cam); cam.make_current()
 	voice = AudioStreamPlayer.new(); voice.bus = "Voice"; add_child(voice); voice.finished.connect(_voice_done)
 	var hl := CanvasLayer.new(); hl.layer = 2; add_child(hl); hud = Hud.new(); hud.tr = tr; hud.world = world; hud.game = self; hl.add_child(hud); hud.pressed.connect(_press); hud.visible = false
-	ui = Ui.new(); ui.game = self; add_child(ui); quality(int(st.d.quality)); st.apply(tr.steam); tr.livery = LIVERY[int(st.d.livery)]; _stand(); world.update(1.0, tr.loco_tf().origin, 9999); await get_tree().process_frame; await get_tree().process_frame
+	ui = Ui.new(); ui.game = self; add_child(ui); foot = load("res://game/foot.gd").new(); add_child(foot); foot.setup(self); quality(int(st.d.quality)); st.apply(tr.steam); tr.livery = LIVERY[int(st.d.livery)]; _stand(); world.update(1.0, tr.loco_tf().origin, 9999); await get_tree().process_frame; await get_tree().process_frame
 	await _warm(); splash.done(); to_title(false); ui.root.modulate.a = 0.0; var tw := create_tween(); tw.tween_interval(.6); tw.tween_property(ui.root, "modulate:a", 1.0, .5); _probe()
 func _warm() -> void:
 	splash.set_p("Raising steam", .92); var keep := world.hour; tr.steam.psi = 165.0; tr.steam.chest = 60.0; tr.whistle = true; tr.steam.safety = true; hud.visible = true; mode = "warm"
@@ -75,6 +76,12 @@ func _warm() -> void:
 		for a in [0.0, 2.1, 4.2]:
 			var t: Transform3D = world.at_track(spots[i][0], Vector3(0, 4.0, 3.2)); cam.global_transform = Transform3D(t.basis * Basis(Vector3.UP, a), t.origin); world.update(1.0, t.origin, 9999); tr.animate(.03); tr.place(); await get_tree().process_frame; await get_tree().process_frame
 		splash.set_p("Raising steam", .92 + .08 * i / spots.size())
+	# people and rooms too, so nobody appears with a hitch the first time
+	foot.base = world._level(world.at_track(world.info.stations[0].s)); foot._people()
+	for v in [[Vector3(-6, 2.2, 10.0), Vector3(-6, 1.8, 14)], [Vector3(-12.4, 2.2, 10.5), Vector3(-12.4, 1.8, 14.3)], [Vector3(0, 2.2, 10.0), Vector3(.3, 1.8, 14)], [Vector3(9, 2.2, 4.0), Vector3(11, 1.6, 6.3)], [Vector3(-9, 2.2, 5.0), Vector3(-11, 1.6, 7)]]:
+		cam.global_transform = foot.base * Transform3D(Basis(), v[0]).looking_at(v[1], Vector3.UP); for f in foot.folk.values(): f.visible = true
+		world.update(1.0, cam.global_position, 9999); await get_tree().process_frame; await get_tree().process_frame
+	foot.end()
 	tr.whistle = false; tr.steam.safety = false; tr.steam.chest = 0.0; hud.visible = false; tr.steam.psi = 118.0; world.set_time(keep, true); mode = "load"
 func _probe() -> void:
 	if FileAccess.file_exists("/storage/emulated/0/Android/data/com.shinigami63.firebox/files/demo.txt"): add_child(load("res://game/demo.gd").new())
@@ -111,7 +118,7 @@ func _fade(cb: Callable, t := .45) -> void:
 	fade.visible = true; var tw := create_tween(); tw.tween_property(fade, "color:a", 1.0, t); await tw.finished; await cb.call(); world.update(1.0, tr.loco_tf().origin, 9999); await get_tree().process_frame; await get_tree().process_frame; var t2 := create_tween(); t2.tween_property(fade, "color:a", 0.0, t); t2.tween_callback(func(): fade.visible = false)
 func to_title(save := true) -> void:
 	if save: _keep()
-	mode = "title"; hud.visible = false; hush(); var tt := tr.loco_tf(); var cdir := tt.basis * Vector3(.55, 0, -1); world.az_over = atan2(cdir.z, cdir.x) + .35; world.set_time(17.6, true); ui.title(st.has_save()); _idle_steam()
+	foot.end(); ui.solo = ""; mode = "title"; hud.visible = false; hush(); var tt := tr.loco_tf(); var cdir := tt.basis * Vector3(.55, 0, -1); world.az_over = atan2(cdir.z, cdir.x) + .35; world.set_time(17.6, true); ui.title(st.has_save()); _idle_steam()
 func _idle_steam() -> void: var s := tr.steam; s.regulator = 0; s.brake = 1; s.brake_cyl = 1; s.injector = false; s.blower = false; s.sand = false; tr.whistle = false; tr.bell_on = false
 func start(new: bool, hired := false) -> void:
 	world.az_over = 99.0; world.set_time(float(st.d.hour), true)
@@ -121,15 +128,56 @@ func start(new: bool, hired := false) -> void:
 	if new: st.make_jobs(world.info.stations, 4); st.save(); world.day = 1; world.set_time(float(st.d.hour), true); st.apply(tr.steam); tr.steam.fire = 150; tr.steam.psi = 118; tr.livery = LIVERY[0]
 	said.clear()
 	if st.d.job != null and st.d.has("run"): _fade(_resume)
-	else: _fade(func(): _stand(); enter_office(); if int(st.d.trips) == 0: say("welcome" if st.d.own else "v_hired", true); vq.append("pickjob"))
+	elif st.d.job != null: _fade(func(): _stand(st.d.job); enter_office())
+	else: _fade(func(): _stand(); enter_office(); if int(st.d.trips) == 0 and not st.d.met.has("clerk"): say("welcome" if st.d.own else "v_hired", true); vq.append("a_foot"); st.d.met["foot"] = 1)
 func _resume() -> void:
 	var r: Dictionary = st.d.run; _stand(st.d.job); var off: float = r.s - tr.s_front(); for q in tr.con.veh: q.s += off
 	for k in ["psi", "water", "fire", "heat", "tender_water", "tender_coal", "sand_left"]: tr.steam.set(k, float(r.get(k, tr.steam.get(k))))
 	tr.steam.broken = bool(r.get("broken", false)); tr.steam.hot = float(r.get("hot", 0.0)); tr.steam.plug_blown = bool(r.get("plug_blown", false)); rough = float(r.get("rough", 0.0)); tr.place(); _drive()
-func enter_office() -> void:
-	mode = "office"; hud.visible = false; _idle_steam(); if st.d.jobs.is_empty(): st.make_jobs(world.info.stations)
+func hud_say(t: String) -> void: ui.toast(t)
+func enter_office() -> void:         # you step down onto the platform
+	mode = "foot"; hud.visible = false; _idle_steam(); ui.solo = ""; ui.tab = "jobs"; if st.d.jobs.is_empty(): st.make_jobs(world.info.stations)
 	if st.d.own and st.d.loan > st.d.credit * 1.35 + 600.0 and st.d.cash < 50.0: _hired(); if vq.size() and saying == "": _voice_done()
-	_keep(); ui.office("jobs" if ui.tab == "advisor" else "")
+	contract_check(); if st.d.offer == null or int(st.d.offer.day) != int(st.d.day) or st.d.offer.from != st.d.at: st.make_offer(world.info.stations)
+	_keep(); ui.close(); foot.begin(); if int(st.d.trips) > 0 and not st.d.met.has("foot"): st.d.met["foot"] = 1; say("a_foot")
+func greet(id: String) -> void:
+	var P: Dictionary = foot.PEOPLE[id]; var new: bool = not st.d.met.has(id); st.d.met[id] = 1; var l := ""; var night: bool = world.hour > 21.5 or world.hour < 5.0
+	match id:
+		"clerk": l = "c_night" if night else ("c_hello" if randf() < .5 else "c_hello2")
+		"master": l = "m_hired" if not st.d.own else ("m_open" if st.d.contract != null else ("m_offer" if st.d.offer != null and int(st.d.offer.patience) > 0 else "m_none"))
+		"banker": l = "b_debt" if st.d.loan > st.d.credit * .7 and st.d.loan > 900 else "b_hello"
+		"mech": var c: float = tr.steam.condition; var w := 1.0; for k in tr.steam.parts: w = minf(w, tr.steam.parts[k]); l = "k_bad" if w < .36 else ("k_ok" if c < .82 else "k_good")
+		"amos": l = "a_hello"
+	if st.d.last_done == "contract" and id == "master": l = "m_done"; st.d.last_done = ""; new = false
+	elif st.d.last_done == "late" and id == "master": l = "m_late"; st.d.last_done = ""; new = false
+	if new: say(P.first, true); if l != P.first and id in ["master", "mech"]: vq.append(l)
+	else: say(l, true)
+func contract_check() -> void:
+	var c = st.d.contract; if c == null or int(st.d.day) <= int(c.due): return
+	var left: int = int(c.n) - int(c.done); var pen := roundf(c.pay * left * .25 / 5.0) * 5.0; st.charge(pen, "Contract broken: %d loads missing" % left); st.d.rep = maxf(0, st.d.rep - 8.0); st.d.contract = null; st.d.last_done = "late"; ui.toast("Contract broken. Penalty $%d" % int(pen))
+func haggle(j: Dictionary) -> void:        # push a shipper for a better price, at a risk
+	if j.get("asked", false): return
+	j.asked = true; st.d.pushed = int(st.d.get("pushed", 0)) + 1; var x := randf(); var win: float = .42 + st.d.rep / 220.0 - int(st.d.pushed) * .07
+	if x < win: var up := randf_range(1.07, 1.16); j.pay = roundf(j.pay * up / 5.0) * 5.0; j.up_by = up; say("c_yes", true); sound.ui("coin", -10)
+	elif x > .90 - int(st.d.pushed) * .05: st.d.jobs.erase(j); say("c_lost", true)
+	else: say("c_no", true)
+	_keep(); ui.office()
+func ask(what: String) -> void:            # negotiating a contract with the station master
+	var o: Dictionary = st.d.offer; if o.asked.has(what) and int(o.asked[what]) > 1: return
+	var k := int(o.asked.get(what, 0)); o.asked[what] = k + 1; o.patience = int(o.patience) - 1; var win: float = .50 + st.d.rep / 200.0 - k * .25
+	if int(o.patience) < 0: st.d.offer.patience = -1; say("m_gone", true); _keep(); ui.office(); return
+	if randf() < win:
+		match what:
+			"price": o.pay = roundf(o.pay * randf_range(1.06, 1.12) / 5.0) * 5.0; say("m_price", true)
+			"time": o.days = int(o.days) + (2 if randf() < .35 else 1); say("m_time", true)
+			"adv": o.adv = roundf(o.pay * o.n * .15 / 5.0) * 5.0; say("m_adv", true)
+	else: say("m_last" if int(o.patience) <= 0 else "m_no", true)
+	_keep(); ui.office()
+func sign_contract() -> void:
+	var o: Dictionary = st.d.offer; o.due = int(st.d.day) + int(o.days); st.d.contract = o; st.d.offer = null; if o.adv > 0: st.money(o.adv, "Contract advance"); sound.ui("coin", -6)
+	st.make_jobs(world.info.stations); say("m_sign", true); _keep(); ui.office()
+func board() -> void:                # up into the cab and away
+	hush(); _fade(func(): foot.end(); var s := tr.steam; s.used_coal = 0; s.used_water = 0; s.psi = maxf(s.psi, 112.0); s.fire = clampf(s.fire + s.fresh, 120.0, 200.0); s.fresh = 0.0; s.water = clampf(s.water, .62, .8); s.heat = maxf(s.heat, .5); s.brake = 1.0; s.brake_cyl = 1.0; s.reverser = 0.0; s.regulator = 0.0; _drive())
 func _keep() -> void:
 	if tr.nodes.is_empty(): return
 	var s := tr.steam; st.d.parts = s.parts.duplicate(); st.d.oil = s.oil; st.d.coal = s.tender_coal; st.d.water = s.tender_water; st.d.sand = s.sand_left; st.d.hour = world.hour; st.d.day = world.day
@@ -137,8 +185,9 @@ func _keep() -> void:
 	st.save()
 func accept(j: Dictionary) -> void:
 	if not st.d.own: var S := tr.steam; S.tender_coal = S.coal_cap; S.tender_water = S.water_cap; S.sand_left = 1.0; S.oil = 1.0; for q in S.parts: S.parts[q] = maxf(S.parts[q], .74)
-	hush(); ui.close(); var k := j.duplicate(); k.left = float(j.mins); st.d.job = k; st.d.jobs = []; st.d.erase("run"); rough = 0.0; derailed = false
-	_fade(func(): _stand(k); var s := tr.steam; s.used_coal = 0; s.used_water = 0; s.psi = maxf(s.psi, 112.0); s.fire = clampf(s.fire + s.fresh, 120.0, 200.0); s.fresh = 0.0; s.water = clampf(s.water, .62, .8); s.heat = maxf(s.heat, .5); s.brake = 1.0; s.brake_cyl = 1.0; s.reverser = 0.0; s.regulator = 0.0; _drive())
+	hush(); ui.solo = ""; ui.close(); var k := j.duplicate(); k.left = float(j.mins); st.d.job = k; st.d.jobs = []; st.d.erase("run"); rough = 0.0; derailed = false; st.d.pushed = 0
+	if not foot.on: _fade(func(): _stand(k); board()); return
+	foot.with = ""; foot.ease = 0.0; _fade(func(): _stand(k); _idle_steam(); foot._place_mech(); foot.yaw = 0.0 if foot.pos.y > 8.6 else foot.yaw; say("c_go", true); _keep(), .35)
 func _drive() -> void:
 	mode = "drive"; hud.visible = true; view = 0; yaw = 0; pitch = 0; stall_t = 0; helper_t = 0; ui.close(); _keep(); if int(st.d.trips) == 0: say("cab", true)
 	hud.say("%s for %s" % [st.GOODS[st.d.job.g].name, st.d.job.toname], 4.0)
@@ -151,7 +200,11 @@ func arrive() -> void:
 	if st.d.fireman and int(st.d.tom_back) <= int(st.d.day): st.charge(24, "Tom's wages"); L.append(["Tom's wages", -24.0])
 	s.wear("wheels", rough * .02); s.wear("bearings", rough * .01); st.deliver(j); st.d.trips = int(st.d.trips) + 1; st.d.km += j.km; st.d.rep = clampf(st.d.rep + (3.0 if not late and ok else (1.2 if ok else .2)), 0, 100); st.d.credit = 3000.0 + st.d.rep * 90.0 if st.d.own else 500.0 + st.d.rep * 28.0
 	var total := 0.0; for e in L: total += e[1]
-	st.d.job = null; st.d.erase("run"); st.make_jobs(world.info.stations); tr.repaint(); sound.ui("coin", -4.0); _keep(); ui.result(L, total, "%d kg of coal and %d litres of water used. Refill from the office, on the Jobs page." % [int(s.used_coal), int(s.used_water)])
+	if j.get("contract", false) and st.d.contract != null:
+		var c: Dictionary = st.d.contract; c.done = int(c.done) + 1
+		if int(c.done) >= int(c.n): var ex: float = roundf(c.pay * c.n * .15 / 5.0) * 5.0; st.money(ex, "Contract completed"); L.append(["Contract completed", ex]); total += ex; st.d.rep = clampf(st.d.rep + 6.0, 0, 100); st.d.contract = null; st.d.last_done = "contract"
+		else: L.append(["Contract: %d of %d loads" % [int(c.done), int(c.n)], 0.0])
+	st.d.job = null; st.d.erase("run"); st.make_jobs(world.info.stations); tr.repaint(); sound.ui("coin", -4.0); _keep(); ui.result(L, total, "%d kg of coal and %d litres of water used." % [int(s.used_coal), int(s.used_water)])
 	say("late" if late else ("rough" if not ok else "arrive"), true); if int(st.d.trips) == 1: vq.append("t_money")
 func give_up() -> void: ui.close(); _fade(func(): st.d.rep = maxf(0, st.d.rep - 6); st.d.job = null; st.d.erase("run"); st.make_jobs(world.info.stations); _stand(); enter_office())
 
@@ -238,10 +291,15 @@ func _press(id: String) -> void:
 		"shovel": if tr.shovel(): sound.one("shovel%d" % (randi() % 3), tr.loco_tf() * Vector3(-3.6, 2, 0), -3.0)
 		"action":
 			if action_id == "arrive": arrive()
+			elif action_id == "rake": s_rake()
 			elif action_id in ["water", "coal"]: serving = action_id; sound.ui("clack2", -8.0)
+func s_rake() -> void: tr.steam.rake(); tr.shovel_t = 0.0; sound.one("shovel0", tr.loco_tf() * Vector3(-3.6, 2, 0), 0.0, .7); sound.one("hiss_short", tr.loco_tf() * Vector3(-3.0, 1, 0), -4.0); hud.say("Fire raked out. Blower on, and build it up slowly", 3.0)
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_CLOSE_REQUEST: if tr and mode != "load": _keep()
-	if w == NOTIFICATION_WM_GO_BACK_REQUEST and ui: if mode == "drive": (ui.close() if modal else ui.pause())
+	if w == NOTIFICATION_WM_GO_BACK_REQUEST and ui and mode in ["drive", "foot"]:
+		if mode == "foot" and foot.with != "": foot.leave()
+		elif modal: ui.close()
+		else: ui.pause()
 
 # ---------- every frame
 func _physics_process(dt: float) -> void:
@@ -303,6 +361,10 @@ func _rules(dt: float) -> void:
 		elif absf(v) < 4: hud.say("Stop here", .3)
 	if off > 76.0 and off < 400.0 and v > 0.2 and s.tender_water > s.water_cap * .6: say("overrun")
 	_service(dt, v)
+	if s.choked() and action == "": action = "Rake out the fire"; action_id = "rake"
+	if v < -.35 and s.reverser > .1 and s.brake_cyl < .3 and world.track.grade_at(p) * d > .004: say("v_rollback"); hud.nudge_b = true
+	else: hud.nudge_b = false
+	if helper_t > 0.0 and s.regulator <= .05 and s.brake < .1: hud.say("Open the throttle a little and the helper will push", .4)
 	hud.nudge = []
 	if st.d.get("tips", true):
 		if (s.water < .46 and not s.injector) or (s.water > .84 and s.injector): hud.nudge.append("injector")
@@ -313,9 +375,11 @@ func _rules(dt: float) -> void:
 	if s.plug_blown:
 		if not said.has("plug"): say("plug", true)
 	elif s.water < .16: say("water_crit")
+	elif s.water < .5 and s.injector and s.water_rate < -.008 and absf(s.reverser) > .4 and v > 3.0: say("v_thirsty")
 	elif s.water < .36 and not s.injector: say("water")
 	elif s.water > .93 and s.injector: say("water_high")
 	elif s.slip > .8: say("slip")
+	elif s.choked() and s.psi < s.max_psi - 25: say("v_choked")
 	elif s.fresh > 75: say("smother")
 	elif s.fire + s.fresh < 70: say("fire_low")
 	elif s.safety: say("safety")
@@ -430,7 +494,9 @@ func buy_engine() -> void:
 func _process(dt: float) -> void:
 	if mode == "load" or mode == "warm" or tr == null or tr.nodes.is_empty(): return
 	dt = minf(dt, .1); tr.animate(dt); if tr.shovel_t > 0: tr.shovel_t -= dt
-	if mode == "crash" and crash: crash.camera(cam, dt, shake); RenderingServer.global_shader_parameter_set("g_clear", 1.0)
+	foot.update(dt)
+	if mode == "foot": foot.camera(cam, dt); RenderingServer.global_shader_parameter_set("g_clear", 0.0)
+	elif mode == "crash" and crash: crash.camera(cam, dt, shake); RenderingServer.global_shader_parameter_set("g_clear", 1.0)
 	else: _camera(dt)
 	world.update(dt, cam.global_position); sound.cab = mode == "drive" and view == 0; sound.update(dt); shake = move_toward(shake, 0.0, dt * 2.2)
 	alive += dt; if alive > 8.0 and alive < 900.0: alive = 1000.0; load("res://boot.gd").confirm()

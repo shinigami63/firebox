@@ -38,6 +38,8 @@ func one(n: String, at: Vector3, db := 0.0, pitch := 1.0) -> void:
 	var p: AudioStreamPlayer3D = pool[pi_]; pi_ = (pi_ + 1) % pool.size(); p.stream = snd(n); p.global_position = at; p.volume_db = db; p.pitch_scale = pitch * randf_range(.97, 1.03); p.play()
 func ui(n: String, db := -6.0) -> void:
 	var p := AudioStreamPlayer.new(); p.stream = snd(n); p.bus = "UI"; p.volume_db = db; add_child(p); p.play(); p.finished.connect(p.queue_free)
+func foot(kind: String) -> void:
+	var p := AudioStreamPlayer.new(); p.stream = snd("step%d" % (randi() % 6)); p.bus = "World"; p.volume_db = -13.0; p.pitch_scale = randf_range(.92, 1.08) * (1.0 if kind == "wood" else 1.25); add_child(p); p.play(); p.finished.connect(p.queue_free)
 func lv(p, lin: float, dt: float) -> void:
 	var c := db_to_linear(p.volume_db); p.volume_db = linear_to_db(maxf(lerpf(c, lin, clampf(dt * 7.0, 0, 1)), .00005))
 func update(dt: float) -> void:

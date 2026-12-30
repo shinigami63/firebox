@@ -11,9 +11,9 @@ func _ready():
 	g = load("res://game/main.tscn").instantiate(); add_child(g)
 	while g.mode != "title": await get_tree().process_frame
 	g.st.path = "user://test_save.json"; g.st.fresh(); g.st.make_jobs(g.world.info.stations, 4); g.set_physics_process(false); var s = g.tr.steam
-	g.accept(g.st.d.jobs[1]); await wait(); await get_tree().create_timer(1.5).timeout
+	g.accept(g.st.d.jobs[1]); await wait(); await get_tree().create_timer(3.5).timeout; ok("in the cab", g.mode == "drive")
 	# out of fire and water
-	s.fire = 0; s.fresh = 0; s.heat = .02; s.psi = 10; s.tender_coal = 0; s.tender_water = 0; s.water = .2; s.brake = 1; step(20); ok("no steam: engine says trouble", g.trouble); var c0 = g.st.d.cash; await call_("supply"); step(5); print("   coal %d water %d psi %d cost %d" % [s.tender_coal, s.tender_water, s.psi, c0 - g.st.d.cash]); ok("supply crew refills", s.tender_coal > 300 and s.tender_water > 2000 and s.psi > 60)
+	g.hush(); s.fire = 0; s.fresh = 0; s.heat = .02; s.psi = 10; s.tender_coal = 0; s.tender_water = 0; s.water = .2; s.brake = 1; step(20); ok("no steam: engine says trouble", g.trouble); var c0 = g.st.d.cash; await call_("supply"); step(5); print("   coal %d water %d psi %d cost %d" % [s.tender_coal, s.tender_water, s.psi, c0 - g.st.d.cash]); ok("supply crew refills", s.tender_coal > 300 and s.tender_water > 2000 and s.psi > 60)
 	# boiler run dry
 	s.water = .001; s.fire = 220; s.heat = .9; s.injector = false; s.psi = 140; s.regulator = 0; step(60); ok("dry boiler blows the plug", s.plug_blown); g._keep(); await call_("mechanic"); step(3); await get_tree().create_timer(3.0).timeout; print("   mode ", g.mode, " modal ", g.modal, " kind ", g.ui.kind, " fade ", g.fade.visible); print("   plug ", s.plug_blown, " psi ", s.psi, " water ", s.water, " fire ", s.fire, " broken ", s.broken); ok("mechanic fixes it", not s.plug_blown and s.psi > 50)
 	# stuck on the hill
@@ -37,9 +37,18 @@ func _ready():
 	var bi = AudioServer.get_bus_index("World"); var dd = AudioServer.get_bus_volume_db(bi); g.hush(); for k in 120: g.sound.update(1 / 30.0)
 	print("   talking %.1f dB, silent %.1f dB" % [dd, AudioServer.get_bus_volume_db(bi)]); ok("train quieter under the voice", dd < -10 and AudioServer.get_bus_volume_db(bi) > -1)
 	# give up
-	g.give_up(); await get_tree().create_timer(2.5).timeout; ok("give up returns to the office", g.mode == "office" and g.st.d.job == null and g.st.d.jobs.size() > 0)
+	g.give_up(); await get_tree().create_timer(2.5).timeout; ok("give up returns to the office", g.mode == "foot" and g.st.d.job == null and g.st.d.jobs.size() > 0)
 	# every screen opens
 	for m in [["office", "jobs"], ["office", "garage"], ["office", "bank"], ["office", "books"], ["office", "advisor"]]: g.ui.office(m[1]); await wait(3); ok("screen " + m[1], g.ui.root.get_child_count() > 0)
 	# hired: no garage bills, then a ruined owner drives for wages
 	g.st.d.loan = 9000.0; g.st.d.cash = 0.0; g.enter_office(); ok("ruin makes you a hired driver", not g.st.d.own); for m in ["jobs", "garage", "bank", "books", "advisor"]: g.ui.office(m); await wait(3); ok("hired screen " + m, g.ui.root.get_child_count() > 0)
+	# contract: negotiate, sign, deliver it all
+	g.st.fresh(); g.st.d.rep = 40.0; g.world.day = 1; g.enter_office(); await wait(5); ok("standing on the platform", g.foot.on and g.st.d.offer != null)
+	var o = g.st.d.offer; var p0c = o.pay; g.ask("price"); g.ask("time"); g.ask("adv"); print("   price %d -> %d, days %d, advance %d, patience %d" % [p0c, g.st.d.offer.pay, g.st.d.offer.days, g.st.d.offer.adv, g.st.d.offer.patience]); g.sign_contract(); var c = g.st.d.contract; ok("contract signed", c != null and g.st.d.jobs[0].get("contract", false))
+	var rep0 = g.st.d.rep
+	for k in int(c.n): g.st.d.at = c.from; g.st.make_jobs(g.world.info.stations); g.st.d.job = g.st.d.jobs[0].duplicate(); g.st.d.job.left = 5.0; g.rough = 0.0; g.arrive(); g.ui.close()
+	ok("contract completed and paid", g.st.d.contract == null and g.st.d.rep > rep0 + 5 and g.st.d.last_done == "contract")
+	g.st.make_offer(g.world.info.stations); g.sign_contract(); g.st.d.day = int(g.st.d.contract.due) + 1; var cc = g.st.d.cash - g.st.d.loan; g.contract_check(); ok("missed contract costs money", g.st.d.contract == null and g.st.d.cash - g.st.d.loan < cc)
+	for k in 6: g.st.make_jobs(g.world.info.stations); var jj = g.st.d.jobs[0]; g.haggle(jj)
+	ok("haggling keeps the job list valid", g.st.d.jobs.size() >= 3)
 	print("END"); get_tree().quit()
