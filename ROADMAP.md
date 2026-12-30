@@ -13,6 +13,14 @@
 - Stockpiles, shares, investing
 - Own lines with tolls for rivals. Cost follows the land: earthworks by volume, tunnels by length and rock, bridges by length and height, forest and town land. A steep line is cheap to build and costs coal and helper engines forever.
 
+## Wagons, upkeep and money
+- Wagon types by load: box, flat, hopper, stock, tank, coach. Bought or rented by the day; a standing wagon still costs.
+- Wagons live in yards and sidings. Leave some to be loaded, swap full for empty, look for a load both ways.
+- Upkeep in three levels, as it was done: daily by hand (oil, ash, checks), engine shed (wash-out, brakes, small repairs), main workshop (overhaul, weeks away). Wagons wear too.
+- Supplies bought per town at local prices: coal, water, oil, sand, spare parts.
+- Books per trip, engine, wagon and route; weekly cash flow with coming payments.
+- Headquarters plus rented offices in other towns that bring local contracts and store supplies.
+
 ## The country
 About 200 km of line, loaded quietly around the train with nothing popping in. One region at a time, plains and desert first.
 - Green river valley: farms, orchards, small towns (the start)

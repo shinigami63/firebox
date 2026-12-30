@@ -197,11 +197,17 @@ func rescues() -> Array:
 func rescue(q: Dictionary) -> void:
 	ui.close(); st.charge(q.cost, "Emergency: " + q.name.to_lower()); say("rescue", true); var s := tr.steam
 	_fade(func():
-		if q.id == "helper": helper_t = 1.0; helper_f = 0.0; _late(6)
-		elif q.id == "supply": s.tender_coal = minf(s.coal_cap, s.tender_coal + 500); s.tender_water = minf(s.water_cap, s.tender_water + 3000); s.water = maxf(s.water, .55); if s.fire < 80: s.fire = 150.0; s.heat = .45; s.psi = maxf(s.psi, 85.0)
-		else: s.broken = false; s.condition = maxf(s.condition, .5); if s.plug_blown: s.plug_blown = false; s.water = .6; s.fire = 150.0; s.heat = .45; s.psi = 85.0
+		match q.id:
+			"helper": helper_t = 1.0; helper_f = 0.0; _late(6)
+			"supply":
+				s.tender_coal = minf(s.coal_cap, s.tender_coal + 500); s.tender_water = minf(s.water_cap, s.tender_water + 3000); s.water = maxf(s.water, .55)
+				if s.fire < 80: _relight()
+			"mechanic":
+				s.broken = false; s.condition = maxf(s.condition, .5)
+				if s.plug_blown: s.plug_blown = false; s.water = .6; _relight()
 		if q.id != "helper": _late(10)
 		sound.one("whistle_full", tr.nodes[-1].global_position - tr.loco_tf().basis.x * 30.0, -4, 1.12))
+func _relight() -> void: var s := tr.steam; s.fire = 150.0; s.heat = .45; s.psi = maxf(minf(s.psi, 110.0), 85.0)
 func _late(m: float) -> void: st.d.job.left = maxf(0, st.d.job.left - m); world.set_time(world.hour + m / 60.0)
 
 # ---------- input
@@ -257,8 +263,8 @@ func _rules(dt: float) -> void:
 	if town_t > 3.0 and fine_t <= 0.0: fine_t = 40.0; var f: float = 15.0 + roundf((kmh - hud.cur_limit) * .8); st.charge(f, "Fine: speeding through town"); st.d.rep = maxf(0, st.d.rep - 1.5); hud.say("Fined $%d. %d km/h through town, the limit is %d" % [int(f), int(kmh), hud.cur_limit], 4.0); sound.ui("coin", -8.0)
 	hud.next_limit = 0
 	for a in [100.0, 200.0, 300.0, 400.0]: var nl := limit_at(clampf(p + a * d, 0, T)); if nl < hud.cur_limit: hud.next_limit = nl; hud.next_dist = a; break
-	if kmh > hud.cur_limit + 6: over_t += dt; if over_t > 1.5: say("fast"); s.condition = maxf(.2, s.condition - dt * .00012)
-	else: over_t = 0.0
+	over_t = over_t + dt if kmh > hud.cur_limit + 6 else 0.0
+	if over_t > 1.5: say("fast"); s.condition = maxf(.2, s.condition - dt * .00012)
 	if s.slip > 1.0: s.condition = maxf(.2, s.condition - dt * .0004)
 	if tr.con.clank > .9: rough += tr.con.clank * .12; shake = maxf(shake, tr.con.clank * .4)
 	elif tr.con.clank > .35: shake = maxf(shake, tr.con.clank * .15)
@@ -272,7 +278,8 @@ func _rules(dt: float) -> void:
 	if off > 76.0 and off < 400.0 and v > 0.2: say("overrun")
 	# advice
 	var g: float = world.track.grade_at(p) * d; var ahead: float = world.track.grade_at(clampf(p + 450.0 * d, 0, T)) * d; trouble = s.broken or s.plug_blown or stall_t > 8.0 or (s.fire < 15 and s.psi < 60)
-	if s.plug_blown: if not said.has("plug"): say("plug", true)
+	if s.plug_blown:
+		if not said.has("plug"): say("plug", true)
 	elif s.water < .16: say("water_crit")
 	elif s.water < .36 and not s.injector: say("water")
 	elif s.water > .93 and s.injector: say("water_high")
