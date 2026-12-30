@@ -122,14 +122,14 @@ func start(new: bool) -> void:
 func _resume() -> void:
 	var r: Dictionary = st.d.run; _stand(st.d.job); var off: float = r.s - tr.s_front(); for q in tr.con.veh: q.s += off
 	for k in ["psi", "water", "fire", "heat", "tender_water", "tender_coal", "sand_left"]: tr.steam.set(k, float(r.get(k, tr.steam.get(k))))
-	tr.place(); _drive()
+	tr.steam.broken = bool(r.get("broken", false)); tr.steam.plug_blown = bool(r.get("plug_blown", false)); rough = float(r.get("rough", 0.0)); tr.place(); _drive()
 func enter_office() -> void:
 	mode = "office"; hud.visible = false; _idle_steam(); if st.d.jobs.is_empty(): st.make_jobs(world.info.stations)
 	_keep(); ui.office("jobs" if ui.tab == "advisor" else "")
 func _keep() -> void:
 	if tr.nodes.is_empty(): return
 	var s := tr.steam; st.d.cond = s.condition; st.d.coal = s.tender_coal; st.d.water = s.tender_water; st.d.sand = s.sand_left; st.d.hour = world.hour; st.d.day = world.day
-	if mode == "drive" and st.d.job != null: st.d.run = {s = tr.s_front(), psi = s.psi, water = s.water, fire = s.fire, heat = s.heat, tender_water = s.tender_water, tender_coal = s.tender_coal, sand_left = s.sand_left}
+	if mode == "drive" and st.d.job != null: st.d.run = {s = tr.s_front(), psi = s.psi, water = s.water, fire = s.fire, heat = s.heat, tender_water = s.tender_water, tender_coal = s.tender_coal, sand_left = s.sand_left, broken = s.broken, plug_blown = s.plug_blown, rough = rough}
 	st.save()
 func accept(j: Dictionary) -> void:
 	hush(); ui.close(); var k := j.duplicate(); k.left = float(j.mins); st.d.job = k; st.d.jobs = []; st.d.erase("run"); rough = 0.0; derailed = false

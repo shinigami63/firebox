@@ -41,7 +41,7 @@ void fragment(){
 	if(id == 0 || id == 4 || id == 1) r = max(r, 0.40);
 	float ao = COLOR.r;
 	float sn = smoothstep(0.55, 0.8, upn + (g - 0.5) * 0.3) * g_snow * step(0.75, ao) * wetdust;
-	c = mix(c, vec3(0.82, 0.86, 0.92), sn); r = mix(r, 0.9, sn);
+	c = mix(c, vec3(0.60, 0.65, 0.73), sn); r = mix(r, 0.9, sn);
 	r = mix(r, r * 0.45, g_wet * 0.8 * step(0.0, upn));
 	if(bump > 0.0){ vec3 dpx = dFdx(VERTEX), dpy = dFdy(VERTEX); float hx = dFdx(bump), hy = dFdy(bump); vec3 r1 = cross(dpy, NORMAL), r2 = cross(NORMAL, dpx); float det = dot(dpx, r1); vec3 gr = sign(det) * (hx * r1 + hy * r2); float k = (id == 5 || id == 15 ? 0.012 : 0.035) * clamp(1.0 - length(VERTEX) / 22.0, 0.0, 1.0); NORMAL = normalize(abs(det) * NORMAL - k * gr); }
 	ALBEDO = c * mix(0.62, 1.0, ao); ROUGHNESS = r; AO = ao * amb * mix(0.66, 1.0, upn * 0.5 + 0.5); AO_LIGHT_AFFECT = 0.25 * step(0.9, amb); SPECULAR = (id == 0 || id == 4 || id == 1 ? 0.2 : 0.5) * mix(0.25, 1.0, amb);

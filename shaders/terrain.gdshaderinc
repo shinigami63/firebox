@@ -33,8 +33,8 @@ void fragment(){
 	float rk = smoothstep(0.25, 0.7, s.b + (a.r - 0.1) * 0.8);
 	if(rk > 0.01){ vec2 ru = abs(N.x) > abs(N.z) ? wp.zy : wp.xy; vec3 r1 = texture(tex, vec3(ru * 0.085, 2.0)).rgb; vec3 r2 = texture(tex, vec3(ru * 0.016, 2.0)).rgb; vec3 r3 = texture(tex, vec3(ru * 0.0047, 2.0)).rgb; float cr = pow(r2.g / 0.14, 1.5) * pow(r3.g / 0.14, 1.2); c = mix(c, mix(r1, vec3(0.15, 0.135, 0.12), far * 0.7) * mix(0.8 + r2 * 1.6, vec3(cr), 0.35 + 0.5 * far), rk); vec3 rn = mix(texture(nrock, ru * 0.085).xyz, texture(nrock, ru * 0.016).xyz, 0.3 + 0.6 * far) * 2.0 - 1.0; dn = mix(dn, rn, rk); ns = mix(ns, 1.1, rk); rough = mix(rough, 0.82, rk); }
 	float sn = clamp(g_snow * 1.6 + smoothstep(330.0, 440.0, wp.y + mac * 260.0) , 0.0, 1.0); sn *= smoothstep(0.52, 0.8, N.y + (a.g - 0.12) * 0.8);
-	c = mix(c, vec3(0.80, 0.85, 0.92), sn);
+	c = mix(c, vec3(0.56, 0.61, 0.70) * (0.80 + 1.1 * mac + 1.0 * (a2.g - 0.12)), sn);
 	c *= mix(1.0, 0.62, g_wet); rough = mix(rough, 0.45, g_wet * 0.6);
-	N.xz += dn.xy * ns * (1.0 - far * 0.8 * (1.0 - rk)) * (1.0 - sn * 0.7); N = normalize(N);
+	N.xz += dn.xy * ns * (1.0 - far * 0.8 * (1.0 - rk)) * (1.0 - sn * 0.25); N = normalize(N);
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz); float ao = n3.b; ALBEDO = c * mix(0.55, 1.0, ao); ROUGHNESS = rough; SPECULAR = 0.0; AO = ao; AO_LIGHT_AFFECT = 0.2;
 }

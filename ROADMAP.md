@@ -12,7 +12,16 @@
 - Engine sound from its parts: wheel size sets the beat, cylinders the depth, three cylinders a different rhythm, each its own whistle. Custom engines follow the same rules.
 - Stockpiles, shares, investing
 - Own lines with tolls for rivals. Cost follows the land: earthworks by volume, tunnels by length and rock, bridges by length and height, forest and town land. A steep line is cheap to build and costs coal and helper engines forever.
-- Longer lines and more kinds of country: journeys of 30 to 50 minutes in stages
+
+## The country
+About 200 km of line, loaded quietly around the train with nothing popping in. One region at a time, plains and desert first.
+- Green river valley: farms, orchards, small towns (the start)
+- Forest: logging camps, sawmills, steep twisting lines
+- High mountains: coal and ore, long tunnels, tall bridges, snow on the pass
+- Open plains: ranches, grain towns, straight track, big skies
+- Desert and canyons: red rock, wooden trestles, oil wells, scarce water
+- The coast: a port city with docks and factories
+- Regions trade with each other: coal, timber, cattle, grain, oil, goods. Journeys from 2 to 50 minutes in stages.
 
 ## A life
 - Headquarters: a rented desk that grows into an office with a clerk, a bookkeeper and a route planner. Ledger, wall map and telegraph open the management screens.
