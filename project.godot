@@ -1,0 +1,60 @@
+config_version=5
+
+[application]
+config/name="Firebox"
+config/version="0.1.0"
+run/main_scene="res://boot.tscn"
+config/features=PackedStringArray("4.8", "Mobile")
+config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.055, 0.05, 0.045, 1)
+boot_splash/show_image=false
+config/quit_on_go_back=false
+
+[audio]
+buses/default_bus_layout="res://bus.tres"
+
+[display]
+
+window/frame_pacing/android/enable_frame_pacing=true
+window/frame_pacing/android/swappy_mode=0
+window/size/viewport_width=1600
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+window/energy_saving/keep_screen_on=true
+
+[input_devices]
+pointing/emulate_touch_from_mouse=true
+pointing/emulate_mouse_from_touch=true
+
+[physics]
+common/physics_ticks_per_second=30
+
+[rendering]
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/size.mobile=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=0
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=0
+reflections/sky_reflections/ggx_samples.mobile=8
+reflections/sky_reflections/roughness_layers=6
+environment/defaults/default_clear_color=Color(0.055, 0.05, 0.045, 1)
+
+[shader_globals]
+g_snow={"type":"float","value":0.0}
+g_autumn={"type":"float","value":0.0}
+g_night={"type":"float","value":0.0}
+g_wet={"type":"float","value":0.0}
+g_fire={"type":"float","value":0.0}
+g_sun={"type":"color","value":Color(1.6, 1.5, 1.3, 1)}
+g_amb={"type":"color","value":Color(0.5, 0.55, 0.65, 1)}
+g_door={"type":"float","value":0.0}
+g_fwd={"type":"vec3","value":Vector3(1, 0, 0)}
+g_sky={"type":"vec4","value":Vector4(0, 1, 0, 0)}
+g_over={"type":"float","value":0.0}
+g_clear={"type":"float","value":0.0}
+g_cam={"type":"vec3","value":Vector3(0, 0, 0)}
+g_sund={"type":"vec3","value":Vector3(0.5, 0.6, 0.5)}

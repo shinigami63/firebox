@@ -1,0 +1,139 @@
+extends CanvasLayer
+# Office, garage, bank, advisor, phone, pause and result screens.
+const D = preload("res://game/draw.gd")
+var game
+var root: Control
+var body: VBoxContainer
+var th: Theme
+var tab := "jobs"
+var sub: Label
+var face: TextureRect
+var bubble: PanelContainer
+var kind := ""
+var shade: ColorRect
+var F5: Font = load("res://fonts/b5.woff2")
+var F7: Font = load("res://fonts/b7.woff2")
+var FS: Font = load("res://fonts/slab.woff2")
+class Icon extends Control:
+	var n := ""; var c := Color.WHITE
+	func _draw() -> void: preload("res://game/draw.gd").icon(self, n, size * .5, minf(size.x, size.y) * .46, c)
+func box(c: Color, r := 12, bw := 0, bc := Color.TRANSPARENT, pad := 14) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.set_border_width_all(bw); s.border_color = bc; s.set_content_margin_all(pad); return s
+func _ready() -> void:
+	layer = 5; th = Theme.new(); th.default_font = F5; th.default_font_size = 23
+	th.set_stylebox("normal", "Button", box(Color(.20, .175, .15), 12, 1, D.LINE, 14)); th.set_stylebox("hover", "Button", box(Color(.23, .2, .17), 12, 1, D.LINE, 14)); th.set_stylebox("pressed", "Button", box(D.BRASS, 12, 0, D.LINE, 14)); th.set_stylebox("disabled", "Button", box(Color(.13, .118, .105), 12, 1, Color(1, 1, 1, .06), 14)); th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	th.set_color("font_color", "Button", D.CREAM); th.set_color("font_pressed_color", "Button", D.INK); th.set_color("font_disabled_color", "Button", Color(D.CREAM, .38)); th.set_font("font", "Button", F7); th.set_color("font_color", "Label", D.CREAM); th.set_stylebox("panel", "PanelContainer", box(Color(.125, .112, .10, .97), 16, 1, D.LINE, 18))
+	root = Control.new(); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.theme = th; root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root)
+	# advisor caption, shown over everything
+	bubble = PanelContainer.new(); bubble.theme = th; bubble.mouse_filter = Control.MOUSE_FILTER_STOP; bubble.add_theme_stylebox_override("panel", box(Color(.085, .075, .065, .95), 16, 1, D.LINE, 12)); add_child(bubble); bubble.visible = false
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); bubble.add_child(h)
+	face = TextureRect.new(); var at := AtlasTexture.new(); at.atlas = load("res://ui/advisor.jpg"); at.region = Rect2(270, 60, 400, 400); face.texture = at; face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; face.custom_minimum_size = Vector2(84, 84); h.add_child(face)
+	sub = Label.new(); sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sub.custom_minimum_size = Vector2(560, 0); sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sub.add_theme_font_size_override("font_size", 22); h.add_child(sub); bubble.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: game.hush())
+func caption(t: String) -> void:
+	bubble.visible = t != ""; sub.text = t; bubble.reset_size(); await get_tree().process_frame; bubble.reset_size(); var W := root.size.x; var off := kind == "office"; sub.custom_minimum_size.x = W * .36 - 190 if off else 560.0; bubble.reset_size(); await get_tree().process_frame; bubble.reset_size(); bubble.position = Vector2(40, root.size.y - bubble.size.y - 16) if off else Vector2((W - bubble.size.x) * .5, 92 if kind == "" else root.size.y - bubble.size.y - 14)
+func lab(t: String, fs := 23, c := D.CREAM, f: Font = null) -> Label:
+	var l := Label.new(); l.text = t; l.add_theme_font_size_override("font_size", fs); l.add_theme_color_override("font_color", c); if f: l.add_theme_font_override("font", f)
+	return l
+func wrapl(l: Label) -> Label: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; return l
+func btn(t: String, cb: Callable, primary := false, on := true) -> Button:
+	var b := Button.new(); b.text = t; b.custom_minimum_size = Vector2(0, 58); b.disabled = not on; if primary and on: b.add_theme_stylebox_override("normal", box(D.BRASS, 12)); b.add_theme_stylebox_override("hover", box(D.BRASS.lightened(.08), 12)); b.add_theme_color_override("font_color", D.INK); b.add_theme_color_override("font_hover_color", D.INK)
+	b.pressed.connect(func(): game.sound.ui("clack0", -14.0); Input.vibrate_handheld(10); cb.call()); return b
+func ic(n: String, s: float, c := D.CREAM) -> Control: var i := Icon.new(); i.n = n; i.c = c; i.custom_minimum_size = Vector2(s, s); i.mouse_filter = Control.MOUSE_FILTER_IGNORE; return i
+func close() -> void:
+	kind = ""; game.modal = false
+	for c in root.get_children(): c.queue_free()
+func _open(k: String, dim := .0) -> void:
+	close(); kind = k; game.modal = true; if dim > 0: var c := ColorRect.new(); c.color = Color(.03, .025, .02, dim); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.add_child(c)
+func money(v: float) -> String: 
+	var s := str(int(absf(roundf(v)))); var o := ""; for i in s.length(): o += ("," if i > 0 and (s.length() - i) % 3 == 0 else "") + s[i]
+	return ("-$" if v < 0 else "$") + o
+func hb(sep := 12) -> HBoxContainer: var h := HBoxContainer.new(); h.add_theme_constant_override("separation", sep); return h
+func vb(sep := 10) -> VBoxContainer: var h := VBoxContainer.new(); h.add_theme_constant_override("separation", sep); return h
+func row() -> PanelContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", box(Color(.17, .15, .13), 12, 1, D.LINE, 14)); p.mouse_filter = Control.MOUSE_FILTER_PASS; return p
+
+# ---------- title
+func title(has_save: bool) -> void:
+	_open("title"); var gr := GradientTexture2D.new(); var g := Gradient.new(); g.set_color(0, Color(.04, .035, .03, .82)); g.set_color(1, Color(.04, .035, .03, 0)); gr.gradient = g; var bg := TextureRect.new(); bg.texture = gr; bg.stretch_mode = TextureRect.STRETCH_SCALE; bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; root.add_child(bg); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); bg.anchor_right = .62; bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := vb(12); v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT); v.position = Vector2(80, -210); v.custom_minimum_size = Vector2(420, 0); root.add_child(v)
+	v.add_child(lab("Firebox", 118, D.CREAM, FS)); v.add_child(lab("Drive the engine. Run the railway.", 28, D.CREAM)); var sp := Control.new(); sp.custom_minimum_size = Vector2(0, 18); v.add_child(sp)
+	if has_save: v.add_child(btn("Continue", func(): game.start(false), true))
+	v.add_child(btn("New company", func(): (confirm("Start a new company?", "Your current railway will be replaced.", "Start again", func(): game.start(true)) if has_save else game.start(true)), not has_save))
+	var ver := lab(game.version_text(), 18, D.DIM); v.add_child(ver)
+func confirm(t: String, m: String, yes: String, cb: Callable) -> void:
+	var c := ColorRect.new(); c.color = Color(0, 0, 0, .6); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.add_child(c); var p := PanelContainer.new(); p.custom_minimum_size = Vector2(520, 0); c.add_child(p); var v := vb(14); p.add_child(v); v.add_child(lab(t, 32, D.CREAM, F7)); v.add_child(wrapl(lab(m, 23, D.DIM))); var h := hb(); v.add_child(h)
+	var a := btn("Cancel", func(): c.queue_free()); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); var b := btn(yes, func(): c.queue_free(); cb.call(), true); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b); await get_tree().process_frame; p.position = (root.size - p.size) * .5
+
+# ---------- office
+func office(t := "") -> void:
+	if t != "": tab = t
+	_open("office"); var d: Dictionary = game.st.d; var P := PanelContainer.new(); P.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); P.offset_left = root.size.x * .36; P.offset_top = 14; P.offset_right = -46; P.offset_bottom = -14; root.add_child(P); var v := vb(12); P.add_child(v)
+	var top := hb(18); v.add_child(top); var nm := lab(game.station(d.at).name, 36, D.CREAM, FS); nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(nm)
+	var c := lab(money(d.cash), 34, D.GREEN if d.cash >= 0 else D.RED, F7); top.add_child(c); top.add_child(lab("Day %d, %s" % [int(d.day), game.st.SEASONS[game.st.season()]], 22, D.DIM))
+	var tabs := hb(8); v.add_child(tabs)
+	for q in [["jobs", "Jobs"], ["garage", "Garage"], ["bank", "Bank"], ["books", "Books"], ["advisor", "Advisor"]]:
+		var b := btn(q[1], func(): office(q[0]), tab == q[0]); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y = 52; tabs.add_child(b)
+	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = 12; v.add_child(sc); body = vb(10); body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(body)
+	call("_" + tab)
+func _jobs() -> void:
+	var d: Dictionary = game.st.d; var lim: int = game.st.pull_limit()
+	var info := hb(10); info.add_child(lab("Your engine can haul about %d tonnes up the mountain." % lim, 21, D.DIM)); body.add_child(info)
+	for j in d.jobs:
+		var G: Dictionary = game.st.GOODS[j.g]; var tare: float = game.tare(G.car); var tn: float = j.cars * (j.t + tare); var hard: bool = j.up and tn > lim; var no: bool = j.g == "people" and int(d.coaches) < 1
+		var r := row(); body.add_child(r); var h := hb(16); r.add_child(h); var a := vb(2); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a)
+		var l1 := hb(10); a.add_child(l1); l1.add_child(lab("%s to %s" % [G.name, j.toname], 27, D.CREAM, F7)); var ar: int = game.st.arrow(j.g, j.to); l1.add_child(ic(["down", "flat", "up"][ar + 1], 22, [D.RED, D.DIM, D.GREEN][ar + 1]))
+		a.add_child(lab("%d %s   %d t   %.1f km %s   bonus %s inside %d min" % [j.cars, "wagon" if j.cars == 1 and j.g != "people" else ("coaches" if j.g == "people" else "wagons"), int(tn), j.km, "uphill" if j.up else "downhill", money(j.bonus), j.mins], 20, D.DIM))
+		a.add_child(lab(("Too heavy for this engine right now. You will need the helper engine." if hard else game.st.why(j.g, j.to)), 19, D.EMBER if hard else Color(D.CREAM, .5)))
+		var b := btn(money(j.pay), func(): game.accept(j), true, not no); b.custom_minimum_size = Vector2(130, 74); b.add_theme_font_size_override("font_size", 28); h.add_child(b)
+	var w := hb(10); body.add_child(w); w.add_child(btn("Wait for new jobs (6 hours)", func(): game.wait_jobs())); w.add_child(btn("Fill coal and water  " + money(game.fill_cost()), func(): game.fill_up(), false, game.fill_cost() > 1))
+func _garage() -> void:
+	var d: Dictionary = game.st.d; var r := row(); body.add_child(r); var h := hb(16); r.add_child(h); var a := vb(2); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); a.add_child(lab("Condition %d%%" % int(d.cond * 100), 27, D.CREAM if d.cond > .5 else D.EMBER, F7)); a.add_child(lab("Worn engines leak steam, burn more coal and break down.", 20, D.DIM)); var rc: float = game.repair_cost()
+	h.add_child(btn("Repair " + money(rc), func(): game.repair(), true, rc > 4 and d.cash >= rc))
+	if not d.fireman: _buy("Hire Tom, a fireman", "He shovels coal and minds the water for you. $24 a trip.", 120, func(): game.buy("fireman", 120))
+	else: body.add_child(lab("Tom the fireman is on the crew. $24 a trip.", 21, D.GREEN))
+	for u in game.st.UP:
+		if game.st.has(u.id): continue
+		if u.has("need") and not game.st.has(u.need): continue
+		_buy(u.name, u.what, u.cost, func(): game.buy(u.id, u.cost))
+	if int(d.coaches) < 4: _buy("Passenger coach (%d owned)" % int(d.coaches), "Opens passenger jobs. They pay well for a smooth, on-time trip.", 980, func(): game.buy("coach", 980))
+	var p := row(); body.add_child(p); var ph := hb(12); p.add_child(ph); var pl := lab("Paint", 27, D.CREAM, F7); pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ph.add_child(pl)
+	for i in game.LIVERY.size():
+		var b := Button.new(); b.custom_minimum_size = Vector2(62, 54); var col: Color = game.LIVERY[i]; b.add_theme_stylebox_override("normal", box(col.linear_to_srgb().lightened(.08), 10, 4 if int(d.livery) == i else 1, D.CREAM if int(d.livery) == i else D.LINE)); b.pressed.connect(func(): game.paint(i)); ph.add_child(b)
+	if game.st.d.ups.size() > 0: var o := []; for u in game.st.UP: if game.st.has(u.id): o.append(u.name)
+	body.add_child(wrapl(lab("Coming in the next updates: a second engine to couple on, hired drivers, more lines and the full engine workshop.", 19, Color(D.CREAM, .45))))
+func _buy(n: String, w: String, c: float, cb: Callable) -> void:
+	var r := row(); body.add_child(r); var h := hb(16); r.add_child(h); var a := vb(2); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); a.add_child(lab(n, 27, D.CREAM, F7)); a.add_child(wrapl(lab(w, 20, D.DIM))); h.add_child(btn(money(c), cb, true, game.st.d.cash >= c))
+func _bank() -> void:
+	var d: Dictionary = game.st.d; var r := row(); body.add_child(r); var v := vb(6); r.add_child(v); v.add_child(lab("You owe %s" % money(d.loan), 34, D.CREAM, F7)); v.add_child(lab("Interest %s a day. Your credit limit is %s." % [money(d.loan * .012), money(d.credit)], 21, D.DIM)); v.add_child(wrapl(lab("The limit grows as you deliver on time and pay back what you owe.", 20, D.DIM)))
+	var h := hb(10); body.add_child(h)
+	for q in [250.0, 1000.0]: h.add_child(btn("Pay back " + money(q), func(): game.loan(-q), true, d.cash >= q and d.loan >= q))
+	h.add_child(btn("Pay all", func(): game.loan(-d.loan), false, d.loan > 0 and d.cash >= d.loan))
+	var g := hb(10); body.add_child(g); for q in [500.0, 1500.0]: g.add_child(btn("Borrow " + money(q), func(): game.loan(q), false, d.loan + q <= d.credit))
+func _books() -> void:
+	var d: Dictionary = game.st.d; var r := row(); body.add_child(r); var g := hb(34); r.add_child(g)
+	for q in [["Company worth", money(d.cash - d.loan + 3500 + d.ups.size() * 400 + int(d.coaches) * 700)], ["Trips", str(int(d.trips))], ["Distance", "%d km" % int(d.km)], ["Total earned", money(d.earned)], ["Reputation", "%d%%" % int(d.rep)]]: var v := vb(0); g.add_child(v); v.add_child(lab(q[1], 30, D.CREAM, F7)); v.add_child(lab(q[0], 18, D.DIM))
+	for e in d.log.slice(0, 24):
+		var h := hb(12); body.add_child(h); h.add_child(lab("Day %d" % int(e[0]), 20, D.DIM)); var l := lab(str(e[1]), 21); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(lab(("+" if e[2] > 0 else "") + money(e[2]), 22, D.GREEN if e[2] > 0 else D.CREAM, F7))
+	if d.log.is_empty(): body.add_child(lab("Nothing yet. Deliver a load and it shows up here.", 21, D.DIM))
+func _advisor() -> void:
+	var h := hb(20); body.add_child(h); var t := TextureRect.new(); t.texture = load("res://ui/advisor.jpg"); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.custom_minimum_size = Vector2(290, 400); h.add_child(t); var v := vb(8); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(v); v.add_child(lab("Amos Whitlock", 30, D.CREAM, F7)); v.add_child(lab("Tap a question and he will tell you.", 21, D.DIM))
+	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(g)
+	for q in [["t_money", "How do I make money?"], ["t_prices", "Why do prices change?"], ["t_loan", "Should I borrow?"], ["t_hill", "How do I climb hills?"], ["t_fire", "How does the fire work?"], ["t_boiler", "What about the water?"], ["t_reverser", "What is the reverser?"], ["t_brake", "How do I stop?"], ["t_repair", "When do I repair?"], ["t_staff", "Can I hire people?"], ["t_people", "Can I carry people?"]]:
+		var b := btn(q[1], func(): game.say(q[0], true)); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y = 54; b.add_theme_font_size_override("font_size", 21); g.add_child(b)
+
+# ---------- pop-ups
+func sheet(k: String, t: String, w := 640.0) -> VBoxContainer:
+	_open(k, .55); var p := PanelContainer.new(); p.custom_minimum_size = Vector2(w, 0); root.add_child(p); var v := vb(12); p.add_child(v); var h := hb(); v.add_child(h); var l := lab(t, 36, D.CREAM, FS); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); p.resized.connect(func(): p.position = Vector2((root.size.x - p.size.x) * .5, maxf(12, (root.size.y - p.size.y) * .5))); return v
+func phone() -> void:
+	var v := sheet("phone", "Emergency call", 720); v.add_child(wrapl(lab("Help costs money and time. If you cannot pay, it goes on the loan, so you are never stuck for good.", 21, D.DIM)))
+	for q in game.rescues():
+		var r := row(); v.add_child(r); var h := hb(14); r.add_child(h); var a := vb(2); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); a.add_child(lab(q.name, 26, D.CREAM, F7)); a.add_child(wrapl(lab(q.what, 20, D.DIM))); h.add_child(btn(money(q.cost), func(): game.rescue(q), true, q.on))
+	v.add_child(btn("Hang up", func(): close()))
+func pause() -> void:
+	var v := sheet("pause", "Paused", 620); v.add_child(btn("Back to the cab", func(): close(), true)); var h := hb(8); v.add_child(h); var l := lab("Graphics", 23); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); for i in 3: h.add_child(btn(["Low", "Medium", "High"][i], func(): game.quality(i); pause(), int(game.st.d.quality) == i))
+	var h2 := hb(8); v.add_child(h2); var l2 := lab("Voice advice while driving", 23); l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h2.add_child(l2); var on: bool = game.st.d.get("tips", true); h2.add_child(btn("On" if on else "Off", func(): game.st.d.tips = not on; pause(), on))
+	if game.st.d.job != null: v.add_child(btn("Give up this job (reputation drops)", func(): confirm("Give up this job?", "You are towed back and lose reputation.", "Give up", func(): game.give_up())))
+	v.add_child(btn("Save and go to the title", func(): game.to_title())); v.add_child(lab(game.version_text(), 18, D.DIM))
+func result(L: Array, total: float, note: String) -> void:
+	var v := sheet("result", "Delivered", 640); v.add_child(wrapl(lab(note, 22, D.DIM)))
+	for e in L: var h := hb(); v.add_child(h); var l := lab(e[0], 24); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(lab(("+" if e[1] > 0 else "") + money(e[1]), 25, D.GREEN if e[1] > 0 else D.CREAM, F7))
+	v.add_child(HSeparator.new()); var h := hb(); v.add_child(h); var l := lab("You keep", 28, D.CREAM, F7); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(lab(money(total), 36, D.GREEN if total >= 0 else D.RED, F7)); v.add_child(btn("To the office", func(): game.enter_office(), true))
+func crash(t: String, m: String, b: String, cb: Callable) -> void: var v := sheet("crash", t, 620); v.add_child(wrapl(lab(m, 23, D.DIM))); v.add_child(btn(b, func(): close(); cb.call(), true))

@@ -1,0 +1,78 @@
+name: Release
+# Runs when build.json changes on main. "content" goes up for normal updates (small download inside the game),
+# "shell" goes up when project settings, plugins or the engine change (full APK, one tap to install).
+on:
+  push:
+    branches: [main]
+    paths: [build.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+env:
+  GODOT: "4.8"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the version
+        id: v
+        run: |
+          echo "shell=$(jq .shell build.json)" >> $GITHUB_OUTPUT
+          echo "content=$(jq .content build.json)" >> $GITHUB_OUTPUT
+          echo "name=$(jq -r .name build.json)" >> $GITHUB_OUTPUT
+          echo "tag=v$(jq -r .name build.json)-$(jq .content build.json)" >> $GITHUB_OUTPUT
+          echo "hash=$(cat project.godot boot.gd boot.tscn export_presets.cfg | sha256sum | cut -c1-16)" >> $GITHUB_OUTPUT
+      - name: Get the engine
+        run: |
+          B=https://github.com/godotengine/godot-builds/releases/download/$GODOT-stable
+          curl -fsSL -o g.zip $B/Godot_v$GODOT-stable_linux.x86_64.zip
+          curl -fsSL -o t.tpz $B/Godot_v$GODOT-stable_export_templates.tpz
+          mkdir -p $RUNNER_TEMP/godot ~/.local/share/godot/export_templates/$GODOT.stable ~/.config/godot
+          unzip -q g.zip -d $RUNNER_TEMP/godot && mv $RUNNER_TEMP/godot/Godot_v* $RUNNER_TEMP/godot/godot && echo $RUNNER_TEMP/godot >> $GITHUB_PATH
+          unzip -q t.tpz 'templates/android_*' templates/version.txt -d x && mv x/templates/* ~/.local/share/godot/export_templates/$GODOT.stable/
+          rm -rf g.zip t.tpz x
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME_17_X64" > ~/.config/godot/editor_settings-$GODOT.tres
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE_B64 }}
+        run: echo "$KEYSTORE" | base64 -d > $RUNNER_TEMP/k.keystore
+      - name: Check the last release
+        id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out; if gh release download -p version.json -O last.json 2>/dev/null; then
+            LS=$(jq .shell last.json); LH=$(jq -r '.shell_hash // ""' last.json); LC=$(jq .content last.json)
+            if [ "$LS" = "${{ steps.v.outputs.shell }}" ]; then
+              [ "$LH" = "${{ steps.v.outputs.hash }}" ] || { echo "::error::Project settings or boot files changed: raise shell in build.json"; exit 1; }
+              [ ${{ steps.v.outputs.content }} -gt $LC ] || { echo "::error::Raise content in build.json"; exit 1; }
+              gh release download shell-$LS -p base.pck -O out/base.pck; echo "patch=1" >> $GITHUB_OUTPUT
+            fi
+          fi
+      - name: Build
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: firebox
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/k.keystore
+          sed -i "s/^version\/code=.*/version\/code=$(( ${{ steps.v.outputs.shell }} * 1000 + ${{ steps.v.outputs.content }} ))/; s/^version\/name=.*/version\/name=\"${{ steps.v.outputs.name }}\"/" export_presets.cfg
+          godot --headless --path . --import > import.log 2>&1 || true
+          godot --headless --path . --import >> import.log 2>&1 || true
+          godot --headless --path . --export-release Android out/firebox.apk 2>&1 | tail -20
+          if [ "${{ steps.last.outputs.patch }}" = 1 ]; then godot --headless --path . --export-patch Android out/update.pck --patches out/base.pck 2>&1 | tail -5
+          else godot --headless --path . --export-pack Android out/base.pck 2>&1 | tail -5; fi
+          ls -la out; test -s out/firebox.apk
+          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs out/firebox.apk | head -3
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T=${{ steps.v.outputs.tag }}; U=https://github.com/$GITHUB_REPOSITORY/releases/download/$T; cd out
+          J=$(jq -n --argjson s ${{ steps.v.outputs.shell }} --argjson c ${{ steps.v.outputs.content }} --arg n "${{ steps.v.outputs.name }}" --arg h "${{ steps.v.outputs.hash }}" --arg a $U/firebox.apk --arg ah $(sha256sum firebox.apk | cut -d' ' -f1) '{shell:$s,content:$c,name:$n,shell_hash:$h,apk:$a,apk_sha256:$ah}')
+          F="firebox.apk version.json"
+          if [ -f update.pck ]; then J=$(echo "$J" | jq --arg p $U/update.pck --arg ph $(sha256sum update.pck | cut -d' ' -f1) '. + {pck:$p,sha256:$ph}'); F="$F update.pck"
+          else gh release view shell-${{ steps.v.outputs.shell }} -R $GITHUB_REPOSITORY >/dev/null 2>&1 || gh release create shell-${{ steps.v.outputs.shell }} base.pck -R $GITHUB_REPOSITORY --latest=false --title "Base ${{ steps.v.outputs.shell }}" --notes "Used to build small updates."; fi
+          echo "$J" > version.json; cat version.json
+          gh release create $T $F -R $GITHUB_REPOSITORY --latest --title "Firebox ${{ steps.v.outputs.name }} (build ${{ steps.v.outputs.content }})" --notes "$(cat ../CHANGES.md | sed -n '/^## /,$p' | awk '/^## /{n++} n==1' )"

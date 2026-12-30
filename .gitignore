@@ -1,0 +1,8 @@
+.godot/
+build/
+*.keystore
+pw.txt
+android/
+out/
+import.log
+last.json
