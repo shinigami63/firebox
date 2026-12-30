@@ -56,6 +56,7 @@ var auto_view := 0.0
 func version_text() -> String:
 	var b: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://build.json")); return "Version %s (build %d)" % [b.name, int(b.content)]
 func _ready() -> void:
+	if FileAccess.file_exists("/storage/emulated/0/Android/data/com.shinigami63.firebox/files/quiet.txt"): AudioServer.set_bus_mute(0, true)      # self-tests make no noise
 	Engine.max_fps = 30; Kit.setup(); lines = JSON.parse_string(FileAccess.get_file_as_string("res://voice/lines.json")); get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	var cl := CanvasLayer.new(); cl.layer = 9; add_child(cl); splash = load("res://game/splash.gd").new(); cl.add_child(splash)
 	fade = ColorRect.new(); fade.color = Color(0, 0, 0, 0); fade.visible = false; fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(fade)
