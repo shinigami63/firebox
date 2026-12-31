@@ -105,8 +105,7 @@ func _build(id: String, v: Dictionary, q: Dictionary) -> void:
 	if q.m == "shed" and id != "millbrook" and world.get_parent().get("st") != null:      # the works: an engine on the floor, yours if you ordered one here
 		var O = world.get_parent().st.d.get("order"); var mine: bool = O != null and O.at == id; var fresh: bool = mine and int(O.ready) <= int(world.day)
 		if not fresh:
-			var r := Kit.model(O.eng if mine else ["ten", "deca", "loco"][h % 3]); m.add_child(r); r.transform = Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(0, .02, .6)); Kit.paint(r, world.get_parent().LIVERY[int(O.liv)] if mine and int(O.ready) - int(world.day) < 2 else Color(.12, .11, .10), Color(.20, .07, .05), .05 if mine else .3)
-			for g in r.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = 90.0
+			var r := Kit.model(O.eng if mine else ["ten", "deca", "loco"][h % 3]); m.add_child(r); Kit.light(r, O.eng if mine else ["ten", "deca", "loco"][h % 3], 90.0, 22.0); r.transform = Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(0, .02, .6)); Kit.paint(r, world.get_parent().LIVERY[int(O.liv)] if mine and int(O.ready) - int(world.day) < 2 else Color(.12, .11, .10), Color(.20, .07, .05), .05 if mine else .3)
 	if q.m == "shed" and id == "millbrook" and world.get_parent().get("st") != null and world.get_parent().st.d.get("father") != null and not world.get_parent().st.d.father.done:      # Rosalind, cold for six years
 		for e in [["loco", 3.4], ["tender", -5.5]]:
 			var r := Kit.model(e[0]); m.add_child(r); r.transform = Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(0, .02, e[1])); Kit.paint(r, Color(.10, .12, .10), Color(.16, .10, .07), 1.0); r.name = "rosalind"; for g in r.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = 90.0

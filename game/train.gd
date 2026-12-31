@@ -75,11 +75,11 @@ func make(kinds: Array, s: float, d: int) -> void:
 		if q.kind == "boxcar": Kit.sign_text(m, "F.B. & CO", Color(.92, .9, .84), Color(.26, .045, .03))
 		var ld := m.find_child("load", true, false); if ld: ld.visible = q.load > 0.0
 	L.clear(); base.clear()
-	for n in nodes[0].find_children("*", "MeshInstance3D", true, false): L[String(n.name)] = n; base[String(n.name)] = n.position; n.set_instance_shader_parameter("org", n.position); n.set_instance_shader_parameter("cab", 1.0)
+	for n in Kit.parts(nodes[0]): L[String(n.name)] = n; base[String(n.name)] = n.position; n.set_instance_shader_parameter("org", n.position); n.set_instance_shader_parameter("cab", 1.0)
 	coal_node = nodes[1].find_child("coal", true, false); coal_y = coal_node.position.y
 	L2.clear(); base2.clear()
 	if double():
-		for n in nodes[2].find_children("*", "MeshInstance3D", true, false): L2[String(n.name)] = n; base2[String(n.name)] = n.position; n.set_instance_shader_parameter("org", n.position); n.set_instance_shader_parameter("cab", 1.0)
+		for n in Kit.parts(nodes[2]): L2[String(n.name)] = n; base2[String(n.name)] = n.position; n.set_instance_shader_parameter("org", n.position); n.set_instance_shader_parameter("cab", 1.0)
 		if smoke2 == null: smoke2 = _puffs(90, 3.6, .95)
 	else: steam2 = null
 	if smoke2: smoke2.visible = double()

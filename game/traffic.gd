@@ -135,7 +135,7 @@ func _show(a: Dictionary) -> void:
 		if k.kind == "boxcar": Kit.sign_text(m, "F.B. & CO" if a.own else "N.V.R.", Color(.92, .9, .84), Color(.26, .045, .03) if a.own else Color(.13, .08, .035))
 		for q in m.find_children("*", "GeometryInstance3D", true, false): q.visibility_range_end = 900.0
 		Kit.light(m, mn, 900.0); Kit.paint(m, lv if k.kind != "coach" else Color(.03, .05, .12), Color(.42, .06, .04) if a.own else Color(.13, .10, .08), .4)
-	for n in a.nodes[0].find_children("*", "MeshInstance3D", true, false): a.L[String(n.name)] = n; a.base[String(n.name)] = n.position; n.set_instance_shader_parameter("org", n.position)
+	for n in Kit.parts(a.nodes[0]): a.L[String(n.name)] = n; a.base[String(n.name)] = n.position; n.set_instance_shader_parameter("org", n.position)
 func show_all(dt: float) -> void:
 	for a in ag:
 		if a.kinds.is_empty(): continue

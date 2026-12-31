@@ -68,9 +68,38 @@ func begin(has_save: bool) -> void:
 	var c := ColorRect.new(); c.color = Color(0, 0, 0, .66); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.add_child(c); var p := PanelContainer.new(); p.custom_minimum_size = Vector2(980, 0); c.add_child(p); var v := vb(14); p.add_child(v); v.add_child(lab("How do you want to start?", 36, D.CREAM, FS))
 	if has_save: v.add_child(lab("This replaces your current game.", 21, D.EMBER))
 	var h := hb(14); v.add_child(h)
-	for q in [["The son", "Your father died owing money. He left you his name, a debt, and a dead engine in a shed. You drive for wages, get to know people, and bring her back.", "$18 in your pocket, $900 owed", true], ["The owner", "You've inherited one tired engine and a debt at the bank. Every dollar is yours, and so is every repair.", "$600, and $2,400 owed", false]]:
-		var r := row(); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(r); var a := vb(10); r.add_child(a); a.add_child(lab(q[0], 30, D.CREAM, F7)); var w := wrapl(lab(q[1], 22, D.DIM)); w.custom_minimum_size = Vector2(400, 116); a.add_child(w); a.add_child(lab(q[2], 21, D.BRASS)); a.add_child(btn("Start here", func(): c.queue_free(); game.start(true, q[3]), true))
+	for q in [["The driver's child", "Your father died owing money. He left you his name, a debt, and a dead engine in a shed. You drive for wages, get to know people, and bring her back.", "$18 in your pocket, $900 owed", true], ["The owner", "You've inherited one tired engine and a debt at the bank. Every dollar is yours, and so is every repair.", "$600, and $2,400 owed", false]]:
+		var r := row(); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(r); var a := vb(10); r.add_child(a); a.add_child(lab(q[0], 30, D.CREAM, F7)); var w := wrapl(lab(q[1], 22, D.DIM)); w.custom_minimum_size = Vector2(400, 116); a.add_child(w); a.add_child(lab(q[2], 21, D.BRASS)); a.add_child(btn("Start here", func(): c.queue_free(); who(q[3]), true))
 	v.add_child(btn("Back", func(): c.queue_free())); await get_tree().process_frame; p.position = (root.size - p.size) * .5
+# who you are: a face, a name, and one thing you have always been good at
+const FACES := [["hero", "m"], ["tom", "m"], ["matteo", "m"], ["samuel", "m"], ["stan", "m"], ["mech", "m"], ["rose", "f"], ["nora", "f"], ["grace", "f"], ["lin", "f"]]
+const FN := {"m": ["Jack", "Daniel", "Will", "Sam", "Luke", "Henry", "Frank", "Leo"], "f": ["Kate", "Alice", "June", "Marian", "Ellen", "Vera", "Ruth", "Ida"]}
+const LN := ["Harlan", "Reed", "Calloway", "Marsh", "Doyle", "Whitlock", "Bell", "Sorrel"]
+const GIFTS := [["engines", "A feel for engines", "Your engine wears a quarter less."], ["people", "Easy to talk to", "People warm to you faster."], ["strong", "Strong as a horse", "You tire a third slower."], ["numbers", "Good with numbers", "Every job pays 6% more."]]
+var you := {face = 0, f = "Jack", l = "Harlan", gift = "engines"}
+func who(hired: bool) -> void:
+	var c := ColorRect.new(); c.color = Color(.05, .045, .04, 1.0); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.add_child(c); var H := hb(40); H.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); H.offset_left = 90; H.offset_right = -90; H.offset_top = 40; H.offset_bottom = -40; c.add_child(H)
+	var L := vb(12); L.size_flags_horizontal = Control.SIZE_EXPAND_FILL; H.add_child(L); L.add_child(lab("Who are you?", 46, D.CREAM, FS)); var g := GridContainer.new(); g.columns = 5; g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10); L.add_child(g); var names := []
+	for i in FACES.size():
+		var b := TextureButton.new(); b.texture_normal = load("res://ui/p_%s.jpg" % FACES[i][0]); b.ignore_texture_size = true; b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_COVERED; b.custom_minimum_size = Vector2(132, 132); b.modulate = Color.WHITE if you.face == i else Color(.45, .43, .40); g.add_child(b)
+		b.pressed.connect(_face.bind(i, g, names))
+	var nh := hb(12); L.add_child(nh)
+	for k in 2:
+		var e := LineEdit.new(); e.text = [you.f, you.l][k]; e.max_length = 14; e.custom_minimum_size = Vector2(250, 62); e.add_theme_font_override("font", F7); e.add_theme_font_size_override("font_size", 28); e.add_theme_color_override("font_color", D.CREAM); e.add_theme_stylebox_override("normal", box(Color(.12, .10, .085), 10, 2, D.LINE)); e.add_theme_stylebox_override("focus", box(Color(.14, .12, .10), 10, 2, D.BRASS)); nh.add_child(e); names.append(e)
+		e.text_changed.connect(func(t: String): you[["f", "l"][k]] = t)
+	var dice := btn("Another name", func(): you.f = FN[FACES[you.face][1]][randi() % 8]; you.l = LN[randi() % 8]; names[0].text = you.f; names[1].text = you.l); nh.add_child(dice)
+	var R := vb(10); R.custom_minimum_size.x = 620; H.add_child(R); R.add_child(lab("What you are good at", 30, D.CREAM, F7)); var gb := []
+	for q in GIFTS:
+		var b := Button.new(); b.custom_minimum_size = Vector2(0, 92); R.add_child(b); gb.append(b); var v := vb(0); v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); v.offset_left = 20; v.offset_top = 12; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v); v.add_child(lab(q[1], 27, D.CREAM, F7)); v.add_child(lab(q[2], 21, D.DIM)); for w in v.get_children(): w.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.pressed.connect(func(): you.gift = q[0]; _mark(gb))
+	_mark(gb); var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; R.add_child(sp); var go := hb(12); R.add_child(go); var bk := btn("Back", func(): c.queue_free()); go.add_child(bk)
+	var st := btn("Begin", func(): c.queue_free(); game.start(true, hired), true); st.size_flags_horizontal = Control.SIZE_EXPAND_FILL; st.custom_minimum_size.y = 74; go.add_child(st)
+func _face(i: int, g: Node, names: Array) -> void:
+	if FACES[i][1] != FACES[you.face][1]: you.f = FN[FACES[i][1]][randi() % 8]; names[0].text = you.f
+	you.face = i
+	for k in g.get_child_count(): g.get_child(k).modulate = Color.WHITE if k == i else Color(.45, .43, .40)
+func _mark(gb: Array) -> void:
+	for i in gb.size(): var on: bool = GIFTS[i][0] == you.gift; for s in ["normal", "hover", "pressed"]: gb[i].add_theme_stylebox_override(s, box(Color(.24, .18, .11) if on else Color(.12, .10, .085), 12, 3 if on else 1, D.BRASS if on else D.LINE))
 func confirm(t: String, m: String, yes: String, cb: Callable) -> void:
 	var c := ColorRect.new(); c.color = Color(0, 0, 0, .6); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.add_child(c); var p := PanelContainer.new(); p.custom_minimum_size = Vector2(520, 0); c.add_child(p); var v := vb(14); p.add_child(v); v.add_child(lab(t, 32, D.CREAM, F7)); v.add_child(wrapl(lab(m, 23, D.DIM))); var h := hb(); v.add_child(h)
 	var a := btn("Cancel", func(): c.queue_free()); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); var b := btn(yes, func(): c.queue_free(); cb.call(), true); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b); await get_tree().process_frame; p.position = (root.size - p.size) * .5

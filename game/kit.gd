@@ -52,7 +52,14 @@ static func sign_text(r: Node, txt: String, fg := Color(.95, .92, .82), bg := Co
 	var m := StandardMaterial3D.new(); m.albedo_texture = vp.get_texture(); m.roughness = .6; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for q in r.find_children("*", "MeshInstance3D", true, false): if q.has_meta("sign"): q.set_surface_override_material(q.get_meta("sign"), m)
 
-const FAR := ["saloon", "store", "hotel", "church", "stable", "smithy", "barn", "shed", "warehouse", "elevator", "farm", "station", "house0", "house1", "house2", "house3", "watertower", "coalstage", "mine", "boxcar", "flat", "flatm", "hopper", "coach", "tender"]
+const FAR := ["saloon", "store", "hotel", "church", "stable", "smithy", "barn", "shed", "warehouse", "elevator", "farm", "station", "house0", "house1", "house2", "house3", "watertower", "coalstage", "mine", "boxcar", "flat", "flatm", "hopper", "coach", "tender", "loco", "ten", "deca"]
+static func parts(m: Node) -> Array:       # the moving pieces, without the light versions
+	var o := []
+	for q in m.find_children("*", "MeshInstance3D", true, false):
+		var p: Node = q; var f := false
+		while p != m and p != null: f = f or String(p.name).begins_with("far"); p = p.get_parent()
+		if not f: o.append(q)
+	return o
 static func light(m: Node3D, name: String, far := 1500.0, near := 46.0) -> void:      # beyond 46 m a building is its light version, and only the light one throws a shadow
 	if not name in FAR: return
 	for g in m.find_children("*", "GeometryInstance3D", true, false):

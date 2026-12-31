@@ -65,7 +65,7 @@ func save() -> void:
 	f.store_buffer(var_to_bytes(d)); f.close(); DirAccess.rename_absolute(path + ".tmp", path)
 func has(u: String) -> bool: return d.ups.has(u)
 func apply(st) -> void:
-	st.become(d.get("eng", "loco"))
+	st.become(d.get("eng", "loco")); st.care = .75 if d.me.get("gift", "") == "engines" else 1.0
 	for k in d.parts: st.parts[k] = float(d.parts[k])
 	st.oil = float(d.oil); st.max_psi = 195.0 if has("high") else (170.0 if has("tubes") else 150.0); st.grate = 1.25 if has("grate") else 1.0; st.cyl = 1.14 if has("super") else 1.0; st.brake_k = 1.25 if has("brake") else 1.0; st.water_cap = 19000.0 if has("tender") else 12000.0; st.coal_cap = 5000.0 if has("tender") else 3000.0
 	st.tender_coal = minf(d.coal, st.coal_cap); st.tender_water = minf(d.water, st.water_cap); st.sand_left = d.sand
@@ -149,7 +149,7 @@ func make_offer(st: Array) -> void:      # a shipper wants a run of loads
 func _job(g: String, a: Dictionary, b: Dictionary, r: RandomNumberGenerator) -> Dictionary:
 	var up: bool = b.s > a.s; var km: float = absf(b.s - a.s) / 1000.0; var top := 2 + int(d.rep / 18.0) + (0 if up else 1); var cars := r.randi_range(2, clampi(top + 1, 3, 7)); if g == "mail": cars = 1
 	if g == "people": cars = coaches()
-	var G: Dictionary = GOODS[g]; var p := price(g, b.id); var pay: float = (45.0 + G.rate * G.t * cars * (km if km < 14.0 else km * 1.12) * .56) * p * r.randf_range(.94, 1.1) * (1.18 if up else 1.0) * (1.0 + d.rep / 400.0)
+	var G: Dictionary = GOODS[g]; var p := price(g, b.id); var pay: float = (45.0 + G.rate * G.t * cars * (km if km < 14.0 else km * 1.12) * .56) * p * r.randf_range(.94, 1.1) * (1.18 if up else 1.0) * (1.0 + d.rep / 400.0) * (1.06 if d.me.get("gift", "") == "numbers" else 1.0)
 	if not d.get("own", true): pay *= .27
 	var mins := int((km * (1.85 if up else 1.55) + 4.0) * r.randf_range(1.0, 1.2) - (0.0 if g != "mail" else 1.0))
 	return {route = b.get("route", "main"), g = g, from = a.id, to = b.id, toname = b.name, cars = cars, t = G.t, pay = roundf(pay / 5.0) * 5.0, mins = maxi(mins, 7), bonus = roundf(pay * (.35 if g in ["mail", "people"] else .2) / 5.0) * 5.0, km = km, up = up}

@@ -14,7 +14,7 @@ void fragment() {
 	vec3 n = vec3(m.rg * 2.0 - 1.0, 0.0); float near = 1.0 - smoothstep(4.0, 12.0, -VERTEX.z);
 	vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX); vec2 ux = dFdx(UV), uy = dFdy(UV); float dt = ux.x * uy.y - ux.y * uy.x; vec3 T = normalize((dx * uy.y - dy * ux.y) * sign(dt) + vec3(1e-6)); vec3 N = normalize(NORMAL); T = normalize(T - N * dot(N, T)); vec3 B = cross(N, T) * sign(dt);
 	N = normalize(N + (T * n.x + B * -n.y) * near * 0.9); NORMAL = N;
-	vec3 c = t.rgb; c = mix(c, pow(c, vec3(1.0, 1.10, 1.18)) * vec3(0.80, 0.74, 0.70), skin); float rim = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.0);
+	vec3 c = t.rgb; c = mix(c, pow(c, vec3(1.0, 1.10, 1.18)) * mix(vec3(1.0), vec3(0.80, 0.74, 0.70), smoothstep(0.08, 0.32, dot(c, vec3(0.34)))), skin); float rim = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.0);
 	ROUGHNESS = m.b; SPECULAR = mix(0.35, 0.42, skin); AO = ao * amb; AO_LIGHT_AFFECT = 0.35;
 	vec3 nw = normalize((INV_VIEW_MATRIX * vec4(N, 0.0)).xyz); float fc = 0.45 + 0.55 * clamp(dot(N, VIEW), 0.0, 1.0);
 	ALBEDO = c * mix(1.0, 0.30, room) * mix(0.55, 1.0, ao) * mix(vec3(1.0), mix(vec3(1.0, 0.72, 0.62), vec3(1.0), smoothstep(0.35, 0.95, ao)), skin);

@@ -33,7 +33,8 @@ var condition: float:
 		var a := 0.0; var lo := 1.0
 		for k in parts: a += parts[k]; lo = minf(lo, parts[k])
 		return a / 6.0 * .75 + lo * .25
-func wear(k: String, a: float) -> void: parts[k] = clampf(parts[k] - a, .03, 1.0)
+var care := 1.0
+func wear(k: String, a: float) -> void: parts[k] = clampf(parts[k] - a * care, .03, 1.0)
 func wear_all(a: float) -> void: for k in parts: wear(k, a)
 func brake_power() -> float: return brake_k * lerpf(.42, 1.0, parts.brakes)
 var water_cap := 12000.0

@@ -83,7 +83,7 @@ func talk(k: String) -> void:
 			var F: Dictionary = st().d.father; var left := range(1, 11).filter(func(i): return not F.told.has(float(i)) and not F.told.has(i)); if left.is_empty(): l = game.speech.pick(p, "fa")
 			else: var i: int = left[absi(hash(p.id)) % left.size()] if int(p.get("fa", 0)) == 0 else 0; l = "fa%d" % i if i > 0 else game.speech.mind(p, life(), me()); if i > 0: F.told.append(i); p.fa = i; st().d.book.append([int(st().d.day), "father", "%s on your father: \"%s\"" % [life().full(p), game.speech.L[l]], p.m])
 		"love": l = game.speech.pick(p, "love_a"); if n < 3: p.u = minf(100, p.u + 2.0)
-	p.tn = n + 1; if n < 3: p.u = clampf(p.u + 1.6 * (1.3 if p.n[1] > .5 else .8), -100, 100)
+	p.tn = n + 1; if n < 3: p.u = clampf(p.u + 1.6 * (1.3 if p.n[1] > .5 else .8) * (1.5 if me().get("gift", "") == "people" else 1.0), -100, 100)
 	game.greet_person(pid, l); person()
 func together(k: String) -> void:
 	var p := P(pid); var wk: String = "tog"; if int(p.get(wk, -9)) == int(st().d.day): ui.toast("You've already spent time together today"); return
@@ -130,7 +130,7 @@ func marry() -> void:
 	var p := P(pid)
 	if p.u < 58: game.greet_person(pid, game.speech.pick(p, "marry_wait") if p.u > 30 else "marry_no1"); return
 	if p.n[0] > .85 and st().d.trips < 6: game.greet_person(pid, "marry_no1"); return
-	game.greet_person(pid, game.speech.pick(p, "marry_yes")); p.sp = "me"; me().sp = pid; p.maiden = p.l; p.love = ""; if p.s == "f": p.l = me().l
+	game.greet_person(pid, game.speech.pick(p, "marry_yes")); p.sp = "me"; me().sp = pid; p.maiden = p.l; p.love = ""; game.first("f_wed"); if p.s == "f" and me().s == "m": p.l = me().l
 	p.u = minf(100, p.u + 20.0); life().remember(p, "married", "me", 4.0); life().ev("married", pid, "", p.t); st().d.book.append([int(st().d.day), "married", "You married %s." % p.f, p.m]); person()
 func age() -> float: return (float(st().d.day) - float(me().b)) / life().YEAR
 # ---------- places
@@ -321,6 +321,7 @@ const FIT := [["press", "Boiler pressure", ["150 psi", "170 psi, +$420", "195 ps
 var want := {k = 0, press = 0, tend = 0, steam = 0, liv = 3, nm = 0}
 const ENAMES := ["Meridian", "Clementine", "Iron Duke", "Evening Star", "Constance", "Old Thunder", "Marigold", "Pathfinder", "Queen of the Pass", "Sarah Jane"]
 func works() -> void:
+	game.first("f_works")
 	var t: String = game.foot.here(); var d: Dictionary = st().d; var O = d.get("order"); open("works", "Engine works", "Built to order in %s" % life().nm(t)); var S = load("res://game/steam.gd")
 	if O != null:
 		var q: Dictionary = S.TYPES[O.eng]; var left: int = int(O.ready) - int(d.day)
