@@ -278,3 +278,278 @@ trouble_thanks1|I don't have words for it. I've soup. Take the soup.
 trouble_thanks2|You came. All they said was that nobody would, and you came.
 shed_1|There she is. He called her Rosalind. He'd come here at night and just sit with her.
 shed_2|She's not dead. She's only been left alone too long. I know the feeling.
+re_mid5|Morning run or evening run today? I set my clock by you, you know.
+re_mid6|You've coal on your nose. No, the other side. There.
+re_mid7|Same again, is it? Same town, same faces. I don't mind it.
+re_mid8|I was only just saying your name. Nothing bad. Not very bad.
+re_mid9|If you're going past the post office, tell them I'm still waiting.
+re_mid10|I heard your whistle. The dog heard it first.
+re_high4|I kept a slice back for you. Don't tell the others.
+re_high5|You know where the key is. Come in when you like.
+re_high6|I sleep better when your train's in. Silly, isn't it?
+re_high7|Whatever they say about you, they don't say it in front of me.
+re_high8|There's nobody I'd rather waste an hour with.
+re_low4|Say it and go.
+re_low5|I've nothing for you. I had, once.
+re_low6|You've some nerve, standing there.
+re_low7|People forget. I don't.
+re_love5|I counted the stations until you were home. Then I counted them again.
+re_love6|You smell of smoke. I've stopped noticing other people don't.
+re_love7|I had something clever to say. Then you walked in.
+re_love8|Stay. The engine will still be there in an hour.
+hi_warm4|You're new to me, and I like new. Sit, if you've a minute.
+hi_warm5|So you're the one with the whistle. I pictured somebody taller.
+hi_cold4|If you're selling, no. If you're buying, wait your turn.
+hi_cold5|You're in my light.
+hi_proud3|I expect you've heard of me. No? Well. You will.
+hi_proud4|I don't usually speak to railway people. But go on.
+hi_shy3|Oh. Sorry. I was, I'll just, hello.
+hi_shy4|I've seen you go by. I never thought you'd stop.
+hi_father3|You've his walk. Your father's. I'd have known it across a field.
+hi_father4|He owed me two dollars and he paid me three. That was your father.
+morn3|You're up before the bread. That's a serious thing.
+morn4|Cold hands, hot coffee. That's all a morning needs.
+morn5|I like this hour. Nobody's lied to me yet.
+eve3|Lamps are lit. That's another one done.
+eve4|My feet have gone home without me.
+eve5|You can hear the last train from the hill. I sit up for it.
+winter3|The pump froze again. We drink snow and complain.
+winter4|My mother said winter is when you find out who stacked your wood.
+winter5|You bring the coal, we bring the gratitude. That's winter.
+rain2|It's only water. It's just that there's so much of it.
+rain3|Good for the wheat, bad for the washing.
+bye_low2|Mind the step. Or don't.
+bye_low3|Shut the door behind you. From the outside.
+bye_mid3|Go on, then. Trains don't drive themselves.
+bye_mid4|Mind how you go.
+bye_mid5|See you when I see you.
+bye_high3|Don't be a stranger. You've been a stranger.
+bye_high4|Come back in one piece. I've grown used to the piece.
+bye_love3|Go, before I think of a reason.
+bye_love4|Whistle when you pass. Twice. Then I'll know.
+job_farmer4|You plant it, you pray, and then the price falls. That's farming.
+job_farmer5|My back's forty years older than the rest of me.
+job_farmer6|The field doesn't care what day it is. I envy the field.
+job_miner4|It's always night at my work. You learn to like the lamp.
+job_miner5|You listen to the roof, not to the foreman.
+job_miner6|My wife washes my shirt in three waters, and the third one's still black.
+job_logger3|A tree falls where it wants to. You just suggest.
+job_logger4|Nine fingers. It's a good number for a logger.
+job_docker3|I've lifted things from places I can't say the names of.
+job_docker4|The sea brings it, I carry it, somebody else gets rich on it.
+job_fisher3|The fish have moved. They didn't leave word.
+job_fisher4|Two days out, one day of mending nets, and then I sleep like a stone.
+job_smith3|If it's iron, I can make it, mend it or bend it. If it's wood, I can burn it.
+job_smith4|Everybody wants it by tomorrow. Iron doesn't know about tomorrow.
+job_carpenter2|Measure twice. Then the wall moves, and you measure again.
+job_carpenter3|I built half this street. The crooked half was somebody else.
+job_teacher3|Twenty children, eleven books, and one stove. We manage.
+job_teacher4|I had one learn to read last week. I walked home on air.
+job_doctor3|I set bones, I deliver babies, and I tell people to rest. They never rest.
+job_doctor4|Half of what I do is sitting beside people. Nobody pays for that half.
+job_nurse2|You'd be amazed what people tell you at three in the morning.
+job_nurse3|I can tell from the step on the stairs how bad it is.
+job_keeper2|I sell thread, nails and tea, and I hear everything for free.
+job_keeper3|If I don't have it, you don't need it. Or it's late on the train.
+job_barkeep2|I pour, they talk, I forget. That's the trade.
+job_barkeep3|A man told me his life story last night. It was shorter than he thinks.
+job_baker2|Up at two. The whole town dreams while I sweat.
+job_baker3|Flour in my hair, flour in my tea. I'm mostly bread by now.
+job_seamstress2|I'm making a wedding dress for a woman who hasn't been asked yet. She's confident.
+job_seamstress3|Give me a coat and I'll tell you how its owner stands.
+job_clerk2|I write numbers in books. Then I write them again in other books.
+job_clerk3|There's a mistake of four cents in last week's page. It follows me home.
+job_fireman2|Shovel, look, shovel. My mother thinks I travel.
+job_fireman3|One day I'll have the regulator. For now I've the shovel.
+job_preacher2|I talk for an hour on Sundays, and listen for the other six days. The listening's harder.
+job_preacher3|They come when somebody's born and when somebody dies. I keep the kettle on for the time between.
+job_stable2|Horses are honest. If one bites you, it meant to.
+job_stable3|I sleep above them. You get used to the talking.
+job_hand2|I do what needs doing. Today it was fences. Tomorrow it's the same fences.
+job_hand3|I've worked on six farms. The mud's the same on all of them.
+job_wife2|Three meals, two floors, one pair of hands. Nobody calls it a job.
+job_wife3|I run this house like you run your train. Only I don't get a whistle.
+job_idle3|I'm looking. Every morning I look, and every evening I've looked.
+job_idle4|You wouldn't need a pair of hands, would you? I've two, and they're bored.
+job_old3|I've buried two dogs, a husband and a bank. I'm still here.
+job_old4|I sit. I've earned sitting.
+job_old5|When I came here there was no street. There was mud, and one opinionated goat.
+want_rest4|I'd like one Sunday with nobody in it.
+want_rest5|I'm tired in a way that sleep doesn't touch.
+want_work3|I don't want charity. I want somewhere to be at seven.
+want_work4|If you hear of anything, anything at all, you'll say my name?
+want_money3|It isn't greed. It's just that everything has a number on it.
+want_money4|I found a dollar in my winter coat. I nearly cried.
+want_love4|I set two places by mistake last night. There's only me.
+want_love5|Do you think there's somebody for everybody? In a town this size?
+want_family4|I want noise in the house. Small feet and broken cups.
+want_family5|I'd like to see my name go on. It's a good name. It's just short of people.
+want_child3|We've a room we don't call anything. We just keep the door shut.
+want_child4|She buys wool and hides it. I find it, and I say nothing.
+want_leave4|There's a map on my wall, and I've worn a hole in it.
+want_leave5|I was born a hundred steps from here. I'd like to die further away.
+want_learn3|I can write my name. I'd like to write something after it.
+want_learn4|Somebody left a book on your train. I kept it. I'm on page nine.
+want_shop3|I walk past the empty window every day. I know exactly where the counter goes.
+want_shop4|I'd open at eight, close at six, and have a cat.
+want_railway4|I still stop when a train goes by. Every time. I'm a grown person.
+want_railway5|How do you get to do what you do? Do they ask you, or do you ask them?
+want_doctor3|It's only a cough. It's been only a cough since the spring.
+want_doctor4|I don't like to make a fuss. But I counted my breaths last night.
+want_revenge3|They bowed to me at church. I bowed back. I've not forgotten one thing.
+want_revenge4|One day the wheel turns. I'd like to be standing near it.
+want_supply3|We've been waiting nine days on one wagon. Nine.
+want_supply4|The shelves are so empty the mice have left a note.
+town_good4|Have you seen the street? You can't cross it for carts.
+town_good5|People are painting their doors. You only paint your door when you mean to stay.
+town_good6|There's talk of a second bakery. A second one!
+town_mid4|We're not rich, we're not hungry. I've lived in worse sentences.
+town_mid5|Some weeks good, some weeks soup.
+town_mid6|The place holds. That's all I ask of a place.
+town_bad5|There's a new board over a window every week.
+town_bad6|The Millers left at night. They left the curtains up so we wouldn't know.
+town_bad7|I lie about how the shop's doing. We all do. We all know.
+no_coal3|We burned the fence on Monday. Tuesday we burned the gate.
+no_coal4|The school's shut. You can't learn anything in gloves.
+no_grain3|The bread's half sawdust, and I'm not sure which half.
+no_grain4|They're counting out flour by the cup.
+no_goods3|I've been wearing my brother's boots. He's been wearing nothing at all.
+no_goods4|There isn't a needle left in this town. I asked at every door.
+no_tools3|We're sharing one good axe between four houses.
+no_tools4|You can't mend anything, so everything's broken.
+no_lumber3|There's a family living in a tent behind the church, with the money for a house in their pocket.
+no_lumber4|You can't even get a coffin made. Forgive me. But you can't.
+no_salt3|The meat won't keep. We eat it fast and hope.
+no_salt4|You never think about salt. Then you think of nothing else.
+no_cattle1|There hasn't been beef in a month. I dream about gravy.
+no_fish1|No fish on Friday. My grandmother would call it a sign.
+gos_born2|There's a new one in town. Red as a brick, and louder than your train.
+gos_married2|Did you hear the bells? It took them long enough.
+gos_died2|We buried somebody this week. The whole street walked behind.
+gos_moved2|There's an empty house on the street now. You'd be surprised how loud that is.
+gos_quarrel2|Two people I like aren't speaking. I have to choose which side of the road to walk on.
+gos_hurt2|There was an accident at work. He'll live. He won't lift again.
+gos_shop2|Somebody's opened a door of their own. I went in and bought a thing I didn't need.
+gos_courting2|There's two people pretending to meet by accident every evening. It's better than the theatre.
+gos_trouble2|There's a family behind on everything. They won't say so. Look at the children's shoes.
+gos_ship3|There's a ship in at Port Merrow. New faces, new names nobody can spell.
+gos_none2|Nothing's happened. I've been thinking of starting something.
+mem_moved3|I still wake up facing the wrong way. In the old house, the window was on the left.
+mem_new3|I don't know anybody yet. I know the dog by the station. That's a start.
+mem_ship5|Eleven days on the water. I was ill for ten, and in love for one.
+mem_ship6|I had a word for everything, at home. Here I point.
+mem_married3|I keep turning the ring. I'm not used to the weight.
+mem_birth3|He sleeps all day and we don't sleep at all. I've never been so happy to be so tired.
+mem_lost_spouse3|I still say good night. Out loud. I don't care who hears.
+mem_lost_parent3|I found her handwriting on a jar in the pantry. I can't open it, and I can't throw it out.
+mem_lost_child2|People cross the street now. They don't know what to say. I don't either.
+mem_lost_friend2|We'd sat on that bench every Sunday for years. I sat on it alone, and left his half free.
+mem_ill3|They told me I'd not see the spring. Well. Look at it out there.
+mem_hurt3|It aches before rain. I'm more use than a barometer.
+mem_lostjob2|They gave me my wages in an envelope, and a handshake. The handshake was the short part.
+mem_firstjob2|My first pay! I bought my mother a hat. It's a terrible hat.
+mem_shop3|The bell on my door rang four times today. I counted. I'd have been happy with three.
+mem_helped2|I haven't forgotten what you did. I tell it to people who haven't asked.
+mem_wronged2|I was cheated, and I smiled while it was happening. That's what keeps me awake.
+mem_quarrel3|I said a thing I can't unsay. I've been walking the long way round ever since.
+love_early2|You came all this way to ask how I am? Nobody does that.
+love_early3|I wore the good collar. I don't know why I'm telling you.
+love_a6|I practised being cross with you, and now I can't do it.
+love_a7|When you're away I tell you things. Then you come, and I've already said them.
+love_a8|My sister says I look at the clock too much. There's a train on it, that's all.
+love_no3|You're kind, and I'm fond of you. It isn't that kind of fond.
+marry_yes4|Yes. Yes! Ask me again, I wasn't ready. Yes.
+marry_yes5|I thought you'd never ask. I'd started writing you a letter.
+marry_no2|No. And I hope you'll still wave.
+marry_wait3|Not yet. But don't stop asking.
+walk_yes3|A walk? Now? Let me get my hat.
+walk_yes4|Yes. If we stay in, my aunt will join us.
+walk_no3|Not today. I've bread in the oven and a face like thunder.
+walk_no4|I can't be seen idling. I'd like to be, but I can't.
+walk_end4|We've walked past that gate three times. I didn't mind.
+walk_end5|I haven't talked so much since the harvest.
+walk_end6|That was nice. Let's not say it was nice, let's just do it again.
+meal_yes2|You're paying? Then I'm starving.
+meal_yes3|I had plans. They were with a boiled egg. Come on.
+meal_end4|I ate too much, and laughed too much. I'll sleep like a horse.
+meal_end5|Thank you. I mean for the company. The stew was awful.
+gift_good3|For me? What did I do? No, don't tell me, I'll keep it anyway.
+gift_good4|You remembered. I said it once, months ago, and you remembered.
+gift_ok2|That's thoughtful. I'll find a place for it.
+gift_no3|I can't take that. What would people say? What would I say?
+hire_yes4|When do I start? I've already got my boots on.
+hire_yes5|I'll work. I'll complain, but I'll work.
+hire_no3|I've a place already. It's not a good one, but it's mine.
+hire_no4|Work for you? Ask me when you've paid the last one.
+trouble_ask2|There's no good way to say it. We're short. We're very short.
+trouble_ask3|If I had anywhere else to go, I'd have gone there first. I'm sorry.
+trouble_thanks3|I'll pay it back. I know you'll say no. I'll pay it back.
+bar_6|Evening. The stew's fresh. Fresh this week.
+bar_7|Leave your troubles at the door. Somebody'll have stolen them by closing.
+bar_8|You look like a long hill. Sit down.
+bar_9|Quiet night. I don't trust it.
+bar_10|If anybody asks, the piano was always like that.
+store_5|Take your time. Touch nothing. I'm joking. Touch the cheap things.
+store_6|If it came by rail, it's here. If it didn't, blame the railway.
+store_7|Good stuff's behind the counter. Better stuff's under it.
+store_8|I've stakes, line, matches, and an ugly lamp nobody will ever buy.
+stab_5|She's gentle. He's not. Neither of them reads, so don't show them the price.
+stab_6|Walk up slowly, and speak low. That goes for me as well.
+stab_7|A good horse knows the way home. It's more than I can say for my customers.
+hotel_3|Clean sheets, one window, and no singing after ten.
+hotel_4|There's hot water if you're quick, and warm water if you're not.
+hotel_5|You look done in. Up the stairs, second door. Boots off, please.
+doc_3|Sit. Breathe in. You've half a mine in there. Rest, and good food.
+card_win2|Take it. Take it before I count it again.
+card_win3|Somebody check his sleeves. Politely.
+card_lose2|Never mind. The table remembers your face now, and it's fond of it.
+card_lose3|You looked at your cards the way my uncle did. He died poor.
+rep_good3|They speak well of you down at the depot. I thought you'd like to know.
+rep_bad3|You know what they call you? No. I won't say it. But it rhymes with late.
+rep_rich2|You bought another one? What do you do with them all?
+rep_new2|Everybody's asking who you are. I said, wait and see.
+rep_save2|You kept that train on the rails. There were forty people on it. I knew two.
+ch_11|Can you make it go so fast that it flies?
+ch_12|I'm seven. Nearly. In the summer.
+ch_13|My dog's called Engine. My other dog's called Dog.
+ch_14|I put a penny on the rail and you made it flat. It's my best thing.
+ch_15|Do you sleep on the train? Does the train sleep?
+ch_16|When I'm big, I'll have a hat like that.
+own_8|You were gone for ages. I grew. Look.
+own_9|Can I pull the whistle? Just once. Just twice.
+own_10|I told them at school you drive it all by yourself. Do you?
+own_11|I drew you. That's you, and that's the smoke. You're the small one.
+sp_home4|You're back. The kettle knew before I did.
+sp_home5|Take those boots off. I've only just forgiven you for last time.
+sp_home6|I left your supper by the stove. It's been there two days, so be brave.
+sp_happy2|I was thinking today that I'd do it all again. Even the wedding cake.
+sp_happy3|It's a good house when you're in it.
+sp_angry2|You can't mend a week in one evening. But you can start with the dishes.
+sp_angry3|I'm not shouting. This is me not shouting.
+sp_long3|I'd got used to the other side of the bed. I didn't want to.
+sp_long4|The little things broke while you were gone. I mended most of them.
+sp_money3|I've been through the tin twice. It says the same thing both times.
+sp_money4|We're all right. I put a little by, and I'm not telling you where.
+sp_idea3|What if we had a garden? Not a big one. Beans, and somewhere to sit.
+sp_idea4|I've been thinking. Don't make that face. It's a good one.
+sp_baby2|I've something to tell you, and I'd like you to sit down for it.
+sp_nofood2|There's an onion, and there's an argument. Which would you like?
+fa11|He'd hum when he drove. The same tune for thirty years. I couldn't tell you what it was.
+fa12|Your father once stopped a train to let a duck cross. The duck was in no hurry.
+fa13|He never spoke of the money. We'd have helped. He'd have hated that.
+fa14|He said you'd be better than him. He only said it once, and he'd been drinking. But he said it.
+build_3|I'll have it standing before the frost. Don't ask me about the doors.
+build_4|A house is a promise with a roof on. Let's do it properly.
+works_1|Come in, mind the rivets. You tell me what she has to pull, and I'll tell you what she'll cost.
+works_2|Big wheels for running, small wheels for climbing. There's no such thing as both. Everybody asks.
+works_3|Everyone comes in wanting the biggest. Then they see what it eats.
+works_4|She'll be weighed, steamed and painted before you touch her. That's the rule here.
+works_wait1|She's coming on. You can look, but you can't lean on her.
+works_done1|There she is. I'll be honest, I don't like letting this one go.
+law_1|You've paid what the law says. The law and I will both remember it.
+law_2|My grandfather cleared that field. Now I'll hear you go through it twice a day.
+land_yes1|A fair price for a fair strip. Mind the gate, and mind my cows.
+land_yes2|Go ahead. My wife's always wanted to see a train from the kitchen.
+land_no1|There isn't a number. I've looked for it.
+fish_1|Shh. They can hear your boots.
+fish_2|I've been here since dawn. I've caught a cold, that's all.

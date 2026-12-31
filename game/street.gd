@@ -52,7 +52,7 @@ static func furnish(world, t: Dictionary, B: Dictionary, rng: RandomNumberGenera
 			for k in 3: var fx: float = (rng.randf() - .5) * hx * 1.6; box(sm, f, Vector3(fx, top + .14, side * (z0 - .22)), Vector3(.7, .26, .26), 5.0); for j in 7: var c := Vector3(fx + (rng.randf() - .5) * .6, top + .33 + rng.randf() * .1, side * (z0 - .22) + (rng.randf() - .5) * .18); box(sm, f, c, Vector3(.11, .11, .11), [4.0, 18.0, 17.0, 17.0, 4.0][rng.randi() % 5])
 	for q in [[st, 420.0], [sm, 90.0]]:
 		var me: ArrayMesh = q[0].commit(); if me == null or me.get_surface_count() == 0: continue
-		var m := MeshInstance3D.new(); m.mesh = me; m.material_override = Kit.uber; m.visibility_range_end = q[1]; m.set_instance_shader_parameter("lit", 1.0); m.set_instance_shader_parameter("body", Color(.5, .08, .07)); out.append(m)
+		var m := MeshInstance3D.new(); m.mesh = me; m.material_override = Kit.uber; m.visibility_range_end = q[1]; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.set_instance_shader_parameter("lit", 1.0); m.set_instance_shader_parameter("body", Color(.5, .08, .07)); out.append(m)
 	return out
 static func on_walk(t: Dictionary, p: Vector3) -> float:       # height of the planks under you, or -1e9
 	if not t.has("walks"): return -1e9

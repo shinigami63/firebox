@@ -40,7 +40,7 @@ void fragment(){
 		METALLIC = m.x * (1.0 - rust) * (1.0 - low * 0.7);
 		c *= 0.86 + 0.28 * g2;
 	} else { METALLIC = m.x; c *= 0.9 + 0.2 * g2; }
-	if((id == 0 || id == 4 || id == 18) && wetdust > 1.5 && a.y < 0.5 && room < 0.5){ float fy = fract(op.y / 0.165); float fd = 1.0 - smoothstep(10.0, 42.0, -VERTEX.z); c *= (0.86 + 0.22 * texture(grime, vec2(uv.x * 0.05, floor(op.y / 0.165) * 0.137)).r) * (1.0 - 0.45 * smoothstep(0.86, 0.97, fy) * fd); c *= mix(1.0, 0.8, smoothstep(0.55, 0.8, texture(grime, uv * vec2(0.31, 0.06)).g)); r = max(r, 0.72); }
+	if((id == 0 || id == 4 || id == 18) && wetdust > 1.5 && a.y < 0.5 && room < 0.5){ float fy = fract(op.y / 0.165); float fd = 1.0 - smoothstep(10.0, 42.0, -VERTEX.z); c *= (0.86 + 0.22 * fract(floor(op.y / 0.165) * 0.377)) * (1.0 - 0.45 * smoothstep(0.86, 0.97, fy) * fd); c *= mix(1.0, 0.8, smoothstep(0.5, 0.8, g2)); r = max(r, 0.72); }
 	if(id == 0 || id == 4 || id == 1) r = max(r, 0.40);
 	float ao = COLOR.r;
 	float sn = smoothstep(0.55, 0.8, upn + (g - 0.5) * 0.3) * g_snow * step(0.75, ao) * min(wetdust, 1.0);

@@ -1,2 +1,3 @@
 # voices to record, last line
+# 31 Dec, second batch
 am_michael am_fenrir am_puck am_onyx am_eric bm_george bm_fable bm_lewis bm_daniel af_heart af_bella af_sarah af_kore af_nova bf_emma bf_isabella kid_boy kid_girl
