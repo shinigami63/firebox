@@ -187,3 +187,15 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - Proposed stages. EARLY (0 to 25 h): the heart, driver to first engine, Port Merrow with foreign ships in the harbour, imported goods just have a price. MIDDLE (25 to 100 h): company, own lines, houses, workshop, family; orders abroad through an agent (pay ahead, ship takes about 3 game days, customs, storms, unloading into his wagons). LATE (100 h on): factories, mines, own port (pier, crane, warehouse, siding, harbour fees from others), own ships and routes, the table of power, first journey abroad to one real city built properly.
 - People: towns and works full of people with jobs and a daily routine; wild land stays quiet. How many at once is measured on the phone.
 - Working assumption: invented country, real world around it, unless he says otherwise.
+
+## Look and animation (all agreed, 31 Dec)
+- SPEED RULE: 30 pictures a second is the floor on his phone, full screen, never the ceiling. The game is capped at 30 today: lift the cap and offer 45 (even on a 90 Hz screen) when the phone can hold it. Anything that drops it under 30 is fixed or removed.
+- Animation: from 5 movements to 50 or more (walk, work, sit, eat, shovel, fight, hug, ride, carry, fish and so on).
+- Faces and hands: eyes that look at him, tired and happy faces, lips closer to the words.
+- Sharper textures: wood, rust, cloth, skin. Game size does not matter, memory does.
+- Light: warm windows at night, morning fog, sun through smoke; prepared in advance where possible.
+- Aging: gray hair, bent back, worn clothes.
+- Spend detail close to him: the face he talks to gets everything, the far hill almost nothing.
+- Careful with: smoke, rain and water together; dense forest and grass; many moving people close by.
+- Style and good light over raw detail. Quality levels that go up on a stronger phone.
+- Measured 0.4.0 on the hidden 640 px screen: 13 to 17 ms per picture on the graphics chip, 29 to 30 a second. FULL SCREEN NOT MEASURED: do it in step 1.
