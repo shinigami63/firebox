@@ -2,6 +2,7 @@ extends Node
 # On foot at a station: walk the platform and the rooms, talk to people, climb back into the cab.
 const D = preload("res://game/draw.gd")
 const Solid = preload("res://game/solid.gd")
+const Labour = preload("res://game/labour.gd")
 const PEOPLE := {
 	"clerk": {name = "Ada Finch", role = "Tickets and telegraph", tab = "jobs", first = "c_first", pose = "counter", at = Vector2(-6, 13.56), rot = PI, inside = true},
 	"master": {name = "Harlan Reed", role = "Station master", tab = "contracts", first = "m_first", at = Vector2(-12.4, 14.25), rot = PI, inside = true},
@@ -252,6 +253,8 @@ func _near() -> void:
 			var id := here()
 			if id != "": for k in game.world.towns.town(id).b:
 				if absf(k.t.origin.x - w.x) > k.r + 6.0 or absf(k.t.origin.z - w.z) > k.r + 6.0 or not DOOR.has(k.m): continue
+				if Labour.ASK.has(k.m): var a: Vector3 = k.t.affine_inverse() * w; if Labour.ASK[k.m].any(func(z): return a.x > z[0] and a.x < z[2] and a.z > z[1] and a.z < z[3]): act = DOOR[k.m]; act_id = "at_" + k.m; door = k; break
+				if Labour.ASK.has(k.m): continue
 				var B: Array = game.world.towns.B[k.m]; var l: Vector3 = k.t.affine_inverse() * w; if absf(l.x) < 1.7 and l.z > B[1] and l.z < B[1] + B[3] + 1.9: act = DOOR[k.m]; act_id = "at_" + k.m; door = k; break
 	if act == "" and not riding and vel < .3 and shore(wp()): act = "Fish here"; act_id = "fish"
 var shore_at := Vector3.INF
@@ -261,7 +264,7 @@ func shore(w: Vector3) -> bool:        # is there water a step or two ahead
 	shore_at = w; shore_is = false; for a in 8: var p := w + Vector3(cos(a * PI / 4), 0, sin(a * PI / 4)) * 5.0; if game.world.wet(p.x, p.z): shore_is = true
 	return shore_is
 var door: Dictionary = {}
-const DOOR := {"hotel": "Go into the hotel", "house0": "Knock on the door", "house1": "Knock on the door", "house2": "Knock on the door", "house3": "Knock on the door", "farm": "Knock on the door", "smithy": "Look into the smithy", "church": "Go into the church", "sawmill": "Ask at the sawmill", "mine": "Ask at the mine", "warehouse": "Ask at the warehouse", "elevator": "Ask at the elevator"}
+const DOOR := {"hotel": "Go into the hotel", "house0": "Knock on the door", "house1": "Knock on the door", "house2": "Knock on the door", "house3": "Knock on the door", "farm": "Knock on the door", "smithy": "Ask the smith", "church": "Go into the church", "sawmill": "Ask at the sawmill", "mine": "Ask at the mine", "warehouse": "Ask at the warehouse", "elevator": "Ask at the elevator"}
 func do_act() -> void:
 	if act_id == "": return
 	if act_id == "cab":

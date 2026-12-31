@@ -24,6 +24,7 @@ var clear: Callable               # is this spot free to walk on? asked a few ti
 var gy := -1e9                   # the ground under the feet
 var st_t := 0.0; var bend := 0.0; var bend_to := 0.0; var bend_s := 1.0; var way_t := 0.0
 var pose := "side"           # what the hands do when nobody talks: side, clasp, hip, counter, lap, table
+var grip := [null, null]; var tool := [null, null]; var tool_d := [Vector3.UP, Vector3.UP]; var bow := 0.0; var busy := ""      # pose "work": where the left and the right hand are (across, up, forward), what they hold and which way it points
 var top := 1.12               # height of the counter or table under the hands
 var words := ""; var at_word := 0.0      # what is being said, and how far along (0 to 1)
 var sit := false              # on a chair 45 cm high
@@ -147,20 +148,26 @@ func _hands(dt: float) -> void:
 		elif pose == "piano":      # hands wander over the keys and strike in turn
 			var pl := keys; u = [0, Vector3(.75, -.35, -.45), .95, -.18]; var wx := sin(clock * (.9 if sd > 0 else 1.3) + sd) * .10 * pl; var hit := pow(maxf(0.0, sin(clock * (11.0 if sd < 0 else 5.6) + sd)), 3.0) * .035 * pl
 			T = Vector3(sd * .17 + wx, (top + .06 - hit) / scale.y - sk.position.y, .47); var df2 := T - S; if df2.length() > L * .985: T = S + df2.normalized() * L * .985
+		elif pose == "work" and grip[q[1]] != null:
+			u = [0, Vector3(.8, -.45, -.4), .55, .15]; T = grip[q[1]] - Vector3(0, sk.position.y, 0); var df3 := T - S; if df3.length() > L * .985: T = S + df3.normalized() * L * .985
 		elif pose in ["counter", "table", "lap"]:
 			u = [0, Vector3(.75, -.25, -.45), .75, -.30 if pose != "lap" else .1]; T = Vector3(sd * ((.17 if q[1] else .13) if pose == "counter" else .12), (top + (.045 if pose == "counter" else .0)) / scale.y - sk.position.y, (.40 if q[1] else .36) if pose != "lap" else .30); var df := T - S; if df.length() > L * .985: T = S + df.normalized() * L * .985
 		else:
-			var pn: String = "side" if pose == "hip" and sd > 0 else pose; u = HH[pn]; T = S + Vector3(sd * u[0].x, u[0].y, u[0].z) * L; if pn == "side": T += Vector3(0, 0, .008 * sin(clock * .7 + sd))
+			var pn: String = "side" if pose == "hip" and sd > 0 or pose == "work" else pose; u = HH[pn]; T = S + Vector3(sd * u[0].x, u[0].y, u[0].z) * L; if pn == "side": T += Vector3(0, 0, .008 * sin(clock * .7 + sd))
 			if pn == "clasp" and sd < 0: T += Vector3(0, .035, .02)
 		if A.at == null: A.at = T; A.vel = Vector3.ZERO; A.pole = u[1]; A.roll = u[2]; A.flex = u[3]
-		var kk := minf(1.0, dt * (5.5 if g != "" else 4.0)); var om := 6.5 if g != "" else 5.0; var d1 := minf(dt, .06); A.vel += ((T - A.at) * om * om - A.vel * 2.0 * om) * d1; A.at += A.vel * d1; A.pole = A.pole.lerp(u[1], kk); A.roll = lerpf(A.roll, u[2], kk); A.flex = lerpf(A.flex, u[3], kk)
+		var kk := minf(1.0, dt * (5.5 if g != "" else 4.0)); var om := 6.5 if g != "" else 5.0; var d1 := minf(dt, .06); if pose == "work" and g == "" and A.at.distance_to(T) < .22: A.at = T; A.vel = Vector3.ZERO
+		else: A.vel += ((T - A.at) * om * om - A.vel * 2.0 * om) * d1; A.at += A.vel * d1
+		A.pole = A.pole.lerp(u[1], kk); A.roll = lerpf(A.roll, u[2], kk); A.flex = lerpf(A.flex, u[3], kk)
 		var to: Vector3 = A.at - S; var d := clampf(to.length(), absf(A.l1 - A.l2) + .02, L * .998); var n := to.normalized(); var x: float = (d * d + A.l1 * A.l1 - A.l2 * A.l2) / (2.0 * d); var hh := sqrt(maxf(0.0, A.l1 * A.l1 - x * x)); var po := Vector3(A.pole.x * sd, A.pole.y, A.pole.z); po = (po - n * po.dot(n)).normalized()
 		var E := S + n * x + po * hh; var W := S + n * d; var n1 := (E - S).normalized(); var n2 := (W - E).normalized(); var q1 := arc(A.d1, n1); var B1: Basis = q1 * A.r1; var q2 := arc(q1 * A.d2, n2) * q1; var tw := Basis(n2, A.roll * sd * .5); var B2: Basis = tw * q2 * A.r2
 		var side := n2.cross(Vector3.UP).normalized() if absf(n2.y) < .97 else Vector3.RIGHT; var B3: Basis = Basis(side, A.flex) * Basis(n2, A.roll * sd) * q2 * A.r3; var P := sk.get_bone_global_pose(A.c).basis.orthonormalized()
 		for e in [[A.b1, P.inverse() * B1], [A.b2, B1.inverse() * B2], [A.b3, B2.inverse() * B3]]: var r_: Quaternion = e[1].orthonormalized().get_rotation_quaternion(); sk.set_bone_pose_rotation(e[0], sk.get_bone_pose_rotation(e[0]).slerp(r_, aw) if aw < 1.0 else r_)
+		if tool[q[1]] != null: _hold(tool[q[1]], tool_d[q[1]], W + n2 * .085)
+func _hold(m: Node3D, d: Vector3, at: Vector3) -> void: var x := Vector3.RIGHT; x = (x - d * x.dot(d)).normalized(); m.transform = Transform3D(Basis(x, d, x.cross(d)), at)      # a tool in the fist: its handle along d
 func _life(dt: float) -> void:            # breath, and weight that shifts a little over planted feet
 	if cur == "walk": return
-	var br := sin(clock * 1.5); var c := sk.find_bone("chest"); var s1 := sk.find_bone("spine1"); sk.set_bone_pose_rotation(c, sk.get_bone_pose_rotation(c) * Quaternion(Vector3.RIGHT, br * .011)); sk.set_bone_pose_rotation(s1, Quaternion(Vector3.FORWARD, sin(clock * .37 + h) * .018) * Quaternion(Vector3.UP, sin(clock * .23) * .035) * Quaternion(Vector3.RIGHT, .05 if pose == "counter" else beat2 * .03) * sk.get_bone_pose_rotation(s1))
+	var br := sin(clock * 1.5); var c := sk.find_bone("chest"); var s1 := sk.find_bone("spine1"); sk.set_bone_pose_rotation(c, sk.get_bone_pose_rotation(c) * Quaternion(Vector3.RIGHT, br * .011)); sk.set_bone_pose_rotation(s1, Quaternion(Vector3.FORWARD, sin(clock * .37 + h) * .018) * Quaternion(Vector3.UP, sin(clock * .23) * .035) * Quaternion(Vector3.RIGHT, .05 if pose == "counter" else (bow if pose == "work" else beat2 * .03)) * sk.get_bone_pose_rotation(s1))
 func _process(dt: float) -> void:
 	if not is_visible_in_tree(): return
 	if not walk_to.is_empty():

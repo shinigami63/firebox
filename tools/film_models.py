@@ -1,7 +1,7 @@
 from kit import *
-import sys; sys.path.insert(0,'/root/firebox/tools')
+import sys; sys.path.insert(0,'/root/fbE/tools')
 from infra import gable,win,door
-O='/root/firebox/models/'
+O='/root/fbE/models/'
 def factory():
     reset(); p=Part('body'); w,d,h=34,14,7.4
     p.box((0,0,-.8),(w+.4,d+.4,2.0),'stone',.03); p.box((0,0,.2+h/2),(w,d,h),'brick'); H=.2+h

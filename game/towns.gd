@@ -4,11 +4,12 @@ const Kit = preload("res://game/kit.gd")
 const Street = preload("res://game/street.gd")
 const Solid = preload("res://game/solid.gd")
 const Yards = preload("res://game/yards.gd")
+const Labour = preload("res://game/labour.gd")
 # half width, half depth (front faces +z), floor height, how far a porch reaches out in front
 const B := {"saloon": [5.6, 6.1, .45, 2.6], "store": [4.6, 5.6, .45, 2.4], "stable": [6.1, 8.1, .1, 0], "church": [4.1, 7.1, .4, 0], "hotel": [6.6, 5.6, .45, 2.8], "smithy": [4.4, 4.1, .1, 0], "barn": [5.2, 7.2, .1, 0], "shed": [4.2, 11.6, .0, 0], "warehouse": [11.2, 5.6, .9, 2.6], "elevator": [4.4, 4.4, .2, 0], "windpump": [1.6, 1.6, 0, 0], "farm": [4.8, 3.6, .4, 2.2], "house0": [4.2, 3.2, .15, 2.0], "house1": [4.7, 3.4, .15, 0], "house2": [3.7, 3.0, .15, 2.0], "house3": [5.7, 3.7, .15, 0], "sawmill": [12.0, 7.0, .2, 0], "mine": [10.0, 8.0, .2, 0], "factory": [14.0, 9.0, .2, 0]}
 const PAD := {"sawmill": [24.0, 13.4], "mine": [21.0, 14.5]}      # stacks and heaps around these need level ground too
 # parts of the works that stand outside their walls: log piles, stacks of boards, the engine house
-const PARTS := {"sawmill": [[-10.5, 9.0, -1.5, 13.1], [1.5, 9.6, 10.5, 13.3], [16.0, .2, 24.0, 3.8], [15.4, -11.4, 20.6, -3.2], [-16.3, -4.6, -12.7, -1.4]], "mine": [[13.9, -3.1, 21.1, 3.1], [-3.3, -2.7, 3.3, 2.7], [-13.3, 2.2, -4.7, 9.8], [2.4, -17.6, 9.6, -10.4], [-8.4, -15.4, -3.6, -10.6]], "elevator": [[4.2, -2.6, 10.7, 2.6]]}
+const PARTS := {"elevator": [[4.2, -2.6, 10.7, 2.6]]}
 static func parts(key, m: String, t: Transform3D) -> void: for k in PARTS.get(m, []): Solid.add(key, t, k[0], k[1], k[2], k[3], -.5, 2.6)
 const RAILS := {"saloon": .84, "hotel": .72, "farm": 1.30}      # the opening in the porch railing, to each side of the door
 # rooms you can walk into: [x0, z0, x1, z1], the door [x0, x1], and what stands in the way
@@ -17,7 +18,7 @@ const ROOM := {
 	"store": {r = [-3.72, -5.2, 3.72, 5.35], door = [-.5, .5], block = [[-2.5, -4.1, 2.5, -3.1], [-2.4, .7, -1.2, 1.8], [1.1, 1.0, 2.7, 2.0], [1.4, -.8, 2.1, 0.0], [-2.1, -1.2, -1.4, -.5]]},
 	"stable": {r = [-2.55, -7.7, 2.55, 7.9], door = [-1.9, 1.9], block = []},
 	"shed": {r = [-3.7, -11.2, 3.7, 11.3], door = [-2.5, 2.5], block = [[-1.6, -9.4, 1.6, 9.5], [2.8, -7.2, 3.7, -1.9], [-3.7, 4.8, -2.9, 6.5], [-3.7, 3.4, -2.9, 4.4]]}}
-const NAMES := {"saloon": ["The Iron Horse", "The Silver Spur", "Red Lantern", "The Last Chance", "Golden Bell", "The Blue Door"], "store": ["General Store", "Dry Goods", "Trading Post"], "stable": ["Livery Stable"], "hotel": ["Grand Hotel", "Railway Hotel", "Union House"], "smithy": ["Blacksmith"], "warehouse": ["Harbour Company", "Import and Export", "Customs"], "elevator": ["Grain"]}
+const NAMES := {"saloon": ["The Iron Horse", "The Silver Spur", "Red Lantern", "The Last Chance", "Golden Bell", "The Blue Door"], "store": ["General Store", "Dry Goods", "Trading Post"], "stable": ["Livery Stable"], "hotel": ["Grand Hotel", "Railway Hotel", "Union House"], "smithy": ["Blacksmith"], "warehouse": ["Harbour Company", "Import and Export", "Customs"], "elevator": ["Grain"], "sawmill": ["Saw Mill"]}
 var world
 var T := {}                  # id -> town {id, name, kind, size, base: Transform3D, b: [ {m, t, name} ], rail}
 var live := {}               # id -> {nodes, left}
@@ -55,8 +56,8 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 		"farm", "rest", "market": for i in 3: L.append([["barn", "farm", "windpump"][i], wx - i * 17.0, zs + 14.5 + (i % 2) * 14.0, [PI, PI, 0.0][i], B[["barn", "farm", "windpump"][i]]])
 		"cattle": for i in 4: L.append([["barn", "windpump", "barn", "farm"][i], wx - i * 17.0, zs + 14.5 + (i % 2) * 16.0, PI, B[["barn", "windpump", "barn", "farm"][i]]])
 		"grain": L.append(["elevator", ex if not rail else 78.0, 14.0 if rail else zs + 14.0, 0.0, B.elevator]); L.append(["elevator", ex + 20.0 if not rail else 98.0, 14.0 if rail else zs + 14.0, 0.0, B.elevator]); L.append(["windpump", wx, zs + 14.0, 0.0, B.windpump]); L.append(["barn", wx - 18.0, zs + 14.5, PI, B.barn])
-		"wood": L.append(["sawmill", wx - 14.0, zs + 21.5, PI, B.sawmill])
-		"coal", "ore", "copper", "salt": L.append(["mine", wx - 14.0, zs + 19.0, PI, B.mine])
+		"wood": L.append(["sawmill", wx - 14.0, zs + 21.5, PI, B.sawmill] if id != "pinegate" else ["sawmill", 20.0, -34.0, 0.0, B.sawmill])      # at Pinegate it stands across the line from the station, where the boards are loaded
+		"coal", "ore", "copper", "salt": L.append(["mine", wx - 14.0, zs + 19.0, PI, B.mine] if id != "highcrag" else ["mine", 39.0, -18.6, 0.0, B.mine])      # at Highcrag the coal falls straight into the wagons
 		"oil": L.append(["warehouse", wx - 14.0, zs + 15.0, PI, B.warehouse])
 		"port": for i in 3: L.append(["warehouse", wx - 16.0 - i * 27.0, zs - 15.0, 0.0, B.warehouse])
 		"fish": L.append(["barn", wx, zs + 14.5, PI, B.barn])
@@ -121,7 +122,8 @@ func redo(id: String) -> void:
 	if live.has(id): for n in live[id].nodes: n.queue_free()
 	Solid.drop(id); live.erase(id); if not world.KINDS.has(id): world.spouts.erase(id)
 func _build(id: String, v: Dictionary, q: Dictionary) -> void:
-	parts(id, q.m, q.t); var m := Kit.model(q.m); m.transform = q.t; add_child(m); v.nodes.append(m); var h := hash(id + str(q.i)); var reds := [Color(.40, .10, .07), Color(.34, .23, .13), Color(.20, .30, .33), Color(.44, .33, .15), Color(.32, .17, .19)]; var greens := [Color(.30, .42, .34), Color(.33, .43, .52), Color(.52, .36, .22), Color(.50, .50, .30)]
+	parts(id, q.m, q.t); if Labour.BLOCK.has(q.m): Labour.solid(id, q.m, q.t)
+	var m := Kit.model(q.m); m.transform = q.t; add_child(m); v.nodes.append(m); q.node = m; var h := hash(id + str(q.i)); var reds := [Color(.40, .10, .07), Color(.34, .23, .13), Color(.20, .30, .33), Color(.44, .33, .15), Color(.32, .17, .19)]; var greens := [Color(.30, .42, .34), Color(.33, .43, .52), Color(.52, .36, .22), Color(.50, .50, .30)]
 	Kit.paint(m, greens[h % 4], reds[(h / 7) % 5], .3); Kit.param(m, "lit", 1.0)
 	for g in m.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = 1500.0
 	Kit.light(m, q.m); Kit.paint(m, greens[h % 4], reds[(h / 7) % 5], .3); Kit.param(m, "lit", 1.0); Kit.param(m, "wetdust", 2.0)
@@ -196,6 +198,7 @@ func _yards(id: String, v: Dictionary) -> bool:      # five houses a frame, so t
 	return true
 func _extras(id: String, v: Dictionary) -> void:
 	var t: Dictionary = T[id]; var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + 3; var g := func(x: float, z: float, r: float) -> Transform3D: var w: Vector3 = t.base * Vector3(x, 0, z); return Transform3D(t.base.basis * Basis(Vector3.UP, r), Vector3(w.x, maxf(world.height(w.x, w.z), Street.on_road(t, w)), w.z))
+	for q in t.b: if Labour.BLOCK.has(q.m) and is_instance_valid(q.get("node")): Labour.outfit(world, self, id, v, q, q.node)
 	var used := []
 	for q in t.b: if q.m in ["saloon", "store"]: var o: Transform3D = q.t * Transform3D(Basis(), Vector3(3.2 if q.m == "saloon" else 2.4, 0, B[q.m][1] + B[q.m][3] + 2.15)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO); o.origin.y = world.height(o.origin.x, o.origin.z); _thing(v, "hitch", o); Solid.add(id, o, -1.8, -.09, 1.8, .07, 0, 1.2); Solid.add(id, o, -1.32, -1.3, 1.32, -.7, 0, .55); used.append([(t.base.affine_inverse() * o.origin).x, (t.base.affine_inverse() * o.origin).z, 1.9])
 	var lie := func(x: float, z: float, r: float, hl: float, hw: float) -> Transform3D:      # on the slope it stands on, not over it
@@ -256,12 +259,15 @@ func feel(p: Vector3) -> Array:
 		for q in T[id].b:
 			if absf(q.t.origin.x - p.x) > q.r + 3.0 or absf(q.t.origin.z - p.z) > q.r + 3.0 or not stands(id, q): continue
 			var l: Vector3 = q.t.affine_inverse() * p; var d: Array = B[q.m]; var top: float = q.t.origin.y + d[2]
+			if Labour.FLOOR.has(q.m):      # an open shed: the floor, and what stands on it is solid by itself
+				for k in Labour.FLOOR[q.m]: if l.x > k[0] and l.x < k[2] and l.z > k[1] and l.z < k[3]: return [maxf(gy, q.t.origin.y + k[4]), false, false, q]
+				continue
 			if absf(l.x) < d[0] + .3 and l.z > d[1] - .1 and l.z < d[1] + d[3] + .1 and d[3] > 0.0: # porch
 				if l.z < d[1] + .28 and not (ROOM.has(q.m) and l.x > ROOM[q.m].door[0] and l.x < ROOM[q.m].door[1]): return [top, true, false, q]
 				if q.m in RAILS and l.z > d[1] + d[3] - .30 and l.z < d[1] + d[3] + .05 and absf(l.x) > RAILS[q.m]: return [top, true, false, q]
 				return [top, false, false, q]
 			if absf(l.x) < d[0] + .28 and absf(l.z) < d[1] + .28:
-				if not ROOM.has(q.m): return [gy, q.m != "mine" and (q.m != "windpump" or absf(l.x) < 1.2), false, q]
+				if not ROOM.has(q.m): return [gy, (q.m != "windpump" or absf(l.x) < 1.2), false, q]
 				var R: Dictionary = ROOM[q.m]; if l.z > R.r[3] - .3: return [top, not (l.x > R.door[0] and l.x < R.door[1]), false, q]
 				if l.x < R.r[0] + .25 or l.x > R.r[2] - .25 or l.z < R.r[1] + .25: return [top, true, true, q]
 				for k in R.block: if l.x > k[0] - .22 and l.x < k[2] + .22 and l.z > k[1] - .22 and l.z < k[3] + .22: return [top, true, true, q]

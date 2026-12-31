@@ -1,11 +1,12 @@
 extends RefCounted
 # Shared materials and model loading.
-const MATS := ["paint","black","steel","brass","red","wood","glass","glow","coal","dark","dial","white","brick","roof","stone","plank","iron","leaf","cream","lamp","canvas"]
+const MATS := ["paint","black","steel","brass","red","wood","glass","glow","coal","dark","dial","white","brick","roof","stone","plank","iron","leaf","cream","lamp","canvas","sign","pane","uber","fresh","bark","dust"]
 # r,g,b, rough, metal, layer, scale
 const DEF := {
 	"paint":[.035,.12,.07,.30,.0,-1,0], "black":[.028,.029,.032,.38,.25,-1,0], "steel":[.52,.52,.54,.30,.95,-1,0], "brass":[.82,.54,.18,.24,1.,-1,0], "red":[.42,.05,.025,.42,.0,-1,0],
 	"wood":[.62,.60,.58,.75,.0,4,.8], "glass":[.05,.075,.085,.06,.0,-1,0], "glow":[.02,.01,.0,1.,.0,-1,0], "coal":[.017,.017,.019,.42,.0,-1,0], "dark":[.03,.03,.032,.7,.0,-1,0], "dial":[1,1,1,.5,0,-1,0],
-	"white":[.72,.72,.68,.6,.0,-1,0], "brick":[.62,.6,.6,.92,.0,0,.42], "roof":[.6,.6,.62,.85,.0,1,.36], "stone":[.62,.62,.62,.92,.0,2,.30], "plank":[.62,.62,.62,.9,.0,3,.45], "iron":[.075,.066,.062,.68,.35,-1,0], "leaf":[.1,.2,.05,1,0,-1,0], "cream":[.66,.58,.42,.6,.0,-1,0], "lamp":[.9,.75,.5,.4,.0,-1,0], "canvas":[.20,.12,.07,.8,.0,-1,0]}
+	"white":[.72,.72,.68,.6,.0,-1,0], "brick":[.62,.6,.6,.92,.0,0,.42], "roof":[.6,.6,.62,.85,.0,1,.36], "stone":[.62,.62,.62,.92,.0,2,.30], "plank":[.62,.62,.62,.9,.0,3,.45], "iron":[.075,.066,.062,.68,.35,-1,0], "leaf":[.1,.2,.05,1,0,-1,0], "cream":[.66,.58,.42,.6,.0,-1,0], "lamp":[.9,.75,.5,.4,.0,-1,0], "canvas":[.20,.12,.07,.8,.0,-1,0], "sign":[.5,.5,.5,.8,0,-1,0], "pane":[.5,.5,.5,.8,0,-1,0], "uber":[.5,.5,.5,.8,0,-1,0],
+	"fresh":[1.22,.74,.30,.95,.0,4,.8], "bark":[.40,.28,.18,1.,.0,4,.9], "dust":[.62,.40,.18,1.,.0,-1,0]}      # sawn wood, bark, sawdust: warm, so that the sky does not turn them blue in the shade
 static var uber: ShaderMaterial
 static var outer: ShaderMaterial      # the cheap version for everything seen only from outside
 static var pane: StandardMaterial3D
@@ -54,7 +55,7 @@ static func sign_text(r: Node, txt: String, fg := Color(.95, .92, .82), bg := Co
 	var m := StandardMaterial3D.new(); m.albedo_texture = vp.get_texture(); m.roughness = .6; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for q in r.find_children("*", "MeshInstance3D", true, false): if q.has_meta("sign"): q.set_surface_override_material(q.get_meta("sign"), m)
 
-const FAR := ["saloon", "store", "hotel", "church", "stable", "smithy", "barn", "shed", "warehouse", "elevator", "farm", "station", "house0", "house1", "house2", "house3", "watertower", "coalstage", "mine", "boxcar", "flat", "flatm", "hopper", "coach", "tender", "loco", "ten", "deca"]
+const FAR := ["saloon", "store", "hotel", "church", "stable", "smithy", "barn", "shed", "warehouse", "elevator", "farm", "station", "house0", "house1", "house2", "house3", "watertower", "coalstage", "mine", "sawmill", "logpile", "boards", "boxcar", "flat", "flatm", "hopper", "coach", "tender", "loco", "ten", "deca"]
 static func parts(m: Node) -> Array:       # the moving pieces, without the light versions
 	var o := []
 	for q in m.find_children("*", "MeshInstance3D", true, false):

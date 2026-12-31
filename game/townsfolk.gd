@@ -2,11 +2,13 @@ extends Node3D
 # The people of whatever town you are in, out and about at the right hour: at work, on their porch, in the saloon, asleep.
 const Towns = preload("res://game/towns.gd")
 const Solid = preload("res://game/solid.gd")
+const Labour = preload("res://game/labour.gd")
 const SEATS := [[1.25, 2.36, .16], [.46, 3.45, 1.73], [1.55, 4.24, 3.3], [2.34, 3.15, 4.87], [4.39, .67, 5.3], [3.07, .41, .59], [2.81, 1.73, 2.16], [4.13, 1.99, 3.73], [1.64, -1.84, 6.13], [.56, -1.04, 1.42], [1.36, .04, 2.99], [2.44, -.76, 4.56], [2.76, -3.65, 1.08], [3.15, -2.36, 2.65]]
 const BAR := [[-2.22, -1.05], [-2.22, -2.35], [-2.22, -3.65]]      # standing at the bar, between the stools
 const TUNES := {"tune_valley": "Red River Valley", "tune_range": "Home on the Range", "tune_susanna": "Oh! Susanna", "tune_camptown": "Camptown Races", "tune_rag1": "The Crossfield Rag", "tune_rag2": "Rosalind's Two-Step"}
 const PORCH := {"saloon": [[3.4, 7.0, .05], [4.4, 7.1, -.2]], "hotel": [[-4.8, 6.7, .1], [-3.9, 6.7, -.1], [3.6, 6.7, .1], [4.6, 6.7, -.1]], "farm": [[-3.0, 4.5, .1]]}
 var game
+var lab                      # the people at the saw, the anvil and the pit
 var nodes := {}              # person id -> Folk
 var walkers: Array = []      # people you don't know, going about their business
 var town := ""
@@ -17,6 +19,7 @@ const CROWD := ["stan", "josef", "matteo", "elias", "samuel", "lady", "gent", "r
 func clear() -> void:
 	for f in nodes.values() + walkers: if is_instance_valid(f): f.queue_free()
 	nodes.clear(); walkers.clear(); town = ""; for p in au.values(): p.stop()
+	if lab: lab.clear()
 func _b(T: Dictionary, ms: Array, k: int) -> Dictionary:
 	var key: String = T.id + "".join(ms); if not known.has(key): known[key] = T.b.filter(func(q): return q.m in ms)
 	var L: Array = known[key]; return L[k % L.size()] if L.size() else {}
@@ -40,6 +43,7 @@ func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] 
 			"idle", "driver", "fireman": go = h > 9.5 and h < 16.5 and (k + dd) % 3 == 0
 			"smith", "carpenter", "miner", "logger", "docker", "hand", "fisher", "farmer", "stable": go = h > 12.0 and h < 13.3 and (k + dd * 3) % 4 == 0
 		if go: return [sal.t * Vector3(0, .45, 0), 0.0, true, true, "sal", sal]
+	if lab: var wk: Array = lab.place(P, T, h); if wk.size(): return wk
 	if h < 17.5 + (k % 5) * .2 or P.j == "barkeep":
 		match P.j:
 			"barkeep": var q := _b(T, ["saloon"], k); if q.size(): return [q.t * Vector3(-4.6, .45, -2.2 - (k % 3) * .7), q.t.basis.get_euler().y + PI / 2, true]
@@ -59,7 +63,7 @@ func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] 
 func pianist(t: String) -> String:          # somebody in every town with a saloon can play
 	var key := t + str(int(game.st.d.day) / 6); if key == pi_key and (pi_id == "" or game.st.life.D.p.get(pi_id, {}).get("t", "") == t): return pi_id
 	pi_key = key; pi_id = ""; var bv := 1 << 40
-	for P in game.st.life.here(t): if P.j not in ["child", "barkeep", "keeper", "old"]: var v := absi(hash(P.id + "piano")); if v < bv: bv = v; pi_id = P.id
+	for P in game.st.life.here(t): if P.j not in ["child", "barkeep", "keeper", "old"]: var v := absi(hash(P.id + "piano")) + ((1 << 36) if P.j in ["smith", "logger", "miner"] else 0); if v < bv: bv = v; pi_id = P.id      # somebody with time in the morning, if there is one
 	return pi_id
 var pi_key := ""; var pi_id := ""
 func playing(h: float) -> bool: return (h > 7.7 and h < 10.2) or (h > 11.6 and h < 13.6) or (h > 17.3 and h < 23.4)
@@ -108,6 +112,7 @@ func _arrive(f: Folk, s: Array, hid: bool) -> void:
 	if hid and f.position.distance_to(s[0]) < 4.5:      # the last step round the chair
 		var tw := f.create_tween(); tw.set_parallel(); tw.tween_property(f, "position", s[0], .25 + f.position.distance_to(s[0]) * .32); tw.tween_property(f, "rotation:y", f.rotation.y + wrapf(float(s[1]) - f.rotation.y, -PI, PI), .5); tw.chain().tween_callback(func(): if is_instance_valid(f): _put(f, s))
 	elif hid: _put(f, s)
+	elif lab.same(f.position, s[0]) or f.position.distance_to(s[0]) < 1.6: var tw := f.create_tween(); tw.set_parallel(); tw.tween_property(f, "position", Vector3(s[0].x, f.position.y, s[0].z), .15 + f.position.distance_to(s[0]) * .5); tw.tween_property(f, "rotation:y", f.rotation.y + wrapf(float(s[1]) - f.rotation.y, -PI, PI), .5)
 	else: f.rotation.y = s[1]
 func carry_on(f: Folk) -> void:            # the talk is over: walk on along the same way, or turn back to the work
 	var w: Array = f.get_meta("way", []); f.set_meta("way", [])
@@ -119,12 +124,11 @@ func _route(a: Vector3, b: Vector3) -> Array:       # out to the edge of the str
 	var s := signf((p.z + q.z) * .5 - T.zs); if s == 0.0: s = 1.0
 	var z: float = T.zs + s * 2.0; var e := signf(q.x - p.x); return [T.base * Vector3(p.x + e * 1.5, 0, z), T.base * Vector3(q.x - e * 1.5, 0, z), b]
 func _door(s: Array) -> Array:             # the way in from the street to somebody's place indoors or on a porch
-	var q = game.world.towns.feel(s[0])[3]; if q == null: return []
+	var q = game.world.towns.feel(s[0])[3]; if q == null or Labour.FLOOR.has(q.m): return []
 	var B: Array = Towns.B[q.m]; if Towns.ROOM.has(q.m) and Towns.ROOM[q.m].r[3] > 5.0 and q.m != "shed": var n: float = Towns.ROOM[q.m].r[3]; return [q.t * Vector3(0, 0, B[1] + maxf(B[3], 0.0) + .7), q.t * Vector3(0, 0, B[1] + .7), q.t * Vector3(0, 0, n - 1.4)]
 	return [q.t * Vector3(0, 0, B[1] + maxf(B[3], 0.0) + .7)] + ([q.t * Vector3(0, 0, B[1] + B[3] * .5)] if B[3] > 0.0 else [])
 var au := {}
 var bell_h := -1
-var tk := 3.0
 var tune := ""; var gap := 2.0; var clink := 4.0; var blow := 9.0; var near_in := 0.0; var chat_t := 0.0; var was_z := 99.0
 func next_tune(h: float) -> void:
 	var L: Array = ["tune_valley", "tune_range"] if h < 11.0 else (["tune_range", "tune_susanna", "tune_valley", "tune_camptown"] if h < 15.0 else ["tune_susanna", "tune_rag1", "tune_camptown", "tune_rag2", "tune_range", "tune_rag1"])
@@ -164,23 +168,18 @@ func _sounds(dt: float, at: Vector3) -> void:       # the piano, voices, glasses
 		var z: float = (sh.t.affine_inverse() * at).z - 5.45; if absf(z) < 1.2 and absf(was_z) < 1.2 and z * was_z < 0.0: game.sound.one("shopbell", sh.t * Vector3(.3, 2.6, 5.3), -7.0)
 		was_z = z
 	if T.is_empty(): return
-	tk -= dt; if tk < 0.0:
-		tk = randf_range(.9, 1.3) if h > 7.5 and h < 17.0 else 9.0
-		var sm := _b(T, ["smithy"], 0); if h > 7.5 and h < 17.0:
-			if randf() < .12: tk = randf_range(5.0, 14.0)
-			elif sm.size() and at.distance_to(sm.t.origin) < 90.0: game.sound.one("anvil", sm.t * Vector3(0, 1.0, 1.0), -13.0, 1.0)
-			elif T.kind == "wood" and randf() < .5: var sa := _b(T, ["sawmill"], 0); if sa.size() and at.distance_to(sa.t.origin) < 120.0: game.sound.one("saw", sa.t.origin + Vector3(0, 1.5, 0), -8.0)
 	if int(h) != bell_h:
 		if bell_h >= 0:
 			var ch := _b(T, ["church"], 0); if ch.size() and h >= 6.0 and h < 22.0: game.sound.one("church_bell", ch.t.origin + Vector3(0, 9, 0), 2.0)
 			if int(h) in [5, 6]: game.sound.one("rooster", T.base * Vector3(T.x0 - 20.0, 2, T.zs + 14.0), 0.0)
 		bell_h = int(h)
 func update(dt: float, at: Vector3) -> void:
-	_sounds(dt, at)
+	if lab == null: lab = Labour.new(); lab.game = game; lab.tf = self; add_child(lab)
+	_sounds(dt, at); lab.update(dt, at)
 	tick -= dt; var h: float = game.world.hour
 	_tread(dt)
 	if tick > 0.0: return
-	tick = .8; var t: String = game.world.towns.nearest(at, 330.0); if t != town: clear(); town = t
+	tick = .8; var t: String = game.world.towns.nearest(at, 330.0); if t != town: clear(); town = t; lab.hire(t)
 	if t == "" or not game.world.towns.live.has(t): return
 	var L := []
 	var T0: Dictionary = game.world.towns.town(t); var sa := _b(T0, ["saloon"], hash(t)); if sa.size(): for P in visitors(t, h): L.append([Vector2(sa.t.origin.x - at.x, sa.t.origin.z - at.z).length(), P, [sa.t * Vector3(0, .45, 0), 0.0, true, true, "sal", sa]])
@@ -200,8 +199,12 @@ func update(dt: float, at: Vector3) -> void:
 			return           # one new face at a time, so nothing stutters
 		elif f.get_meta("s").distance_to(e[2][0]) > .6 and game.foot.with != P.id:
 			f.set_meta("s", e[2][0]); var far: float = f.position.distance_to(at); var s: Array = e[2]; var D := _door(s); var hid: bool = s[2] or s.size() > 3
+			var long: bool = f.position.distance_to(s[0]) > 40.0; var g0: Vector3 = lab.gate(f.position, at) if long else Vector3.INF; var g1: Vector3 = lab.gate(s[0], at) if long and far > 30.0 else Vector3.INF
 			if far > 45.0 and s[0].distance_to(at) > 25.0: _put(f, s)
+			elif lab.same(f.position, s[0]): f.go([s[0]], _arrive.bind(f, s, false))
+			elif g0 != Vector3.INF: f.go([g0], func(): if is_instance_valid(f): _put(f, s))      # home from work: out of the yard, and he is gone
 			else:
+				if g1 != Vector3.INF: f.position = g1; f.sit = false; f.set_meta("in", false); _ground(f)
 				var P0 := []; if f.get_meta("in") or f.sit:       # out through the door on his own feet, when somebody can see it
 					var o := _door([f.position]); o.reverse(); f.pose = "side" if f.pose in ["lap", "piano"] else f.pose; f.sit = false; f.set_meta("in", false)
 					if o.size() and far < 26.0: P0 = o
@@ -226,7 +229,7 @@ func _way(T: Dictionary) -> Vector3:        # somewhere along the street where n
 		if Solid.hit(p.x, p.z, .5, p.y) == -INF: break
 	return p
 func _room(f: Folk) -> void:                # nobody stands inside a cart
-	if f.sit or f.get_meta("in") or Solid.hit(f.position.x, f.position.z, .35, f.position.y) == -INF: return
+	if f.sit or f.get_meta("in") or Solid.hit(f.position.x, f.position.z, .35, f.position.y) == -INF or lab.same(f.position, f.position): return
 	for i in range(1, 9): for a in 8: var p := f.position + Vector3(cos(a * TAU / 8), 0, sin(a * TAU / 8)) * i * .5; if Solid.hit(p.x, p.z, .35, p.y) == -INF and not game.world.towns.feel(p)[1]: f.position = p; _ground(f); return
 func _go(f: Folk, T: Dictionary) -> void:
 	f.go([_way(T)], func():

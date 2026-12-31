@@ -1,6 +1,6 @@
 from kit import *
 import sys,random,json,numpy as np
-random.seed(8); O='/root/firebox/models/'
+random.seed(8); O='/root/fbE/models/'
 def gable(p,x0,x1,w,z,h,ov,mat,ry=0,cy=0):
     t=.12
     for sd in(-1,1):
@@ -198,41 +198,6 @@ def house(i):
             win(p,0,sd*w/2,z+1.75+f*2.6,.9,1.2,sd,'white',axis='x')
     if i in(0,2): p.poly([(-w/2,-d/2-2,2.55),(-w/2,-d/2,3.1),(-w/2,-d/2,3.2),(-w/2,-d/2-2,2.65)],(w,0,0),'roof'); [p.box((x,-d/2-1.85,1.3),(.13,.13,2.6),'cream') for x in(-w/2+.2,-w/6,w/6,w/2-.2)]; p.box((0,-d/2-1,.02),(w,2,.2),'plank')
     return finish([p],O+f'house{i}.glb',samples=20,dist=2.5)
-def sawmill():
-    reset(); p=Part('body')
-    for x in[-12+4*i for i in range(7)]:
-        for y in(-5,5): p.box((x,y,2.4),(.32,.32,5.4),'wood',.02)
-        p.box((x,0,5.0),(.22,10.2,.3),'wood'); [p.tube([(x,s*5,5.1),(x,0,7.6)],.1,'wood',5) for s in(-1,1)]; p.cyl((x,0,5),(x,0,7.6),.08,'wood',6)
-    gable(p,-12,12,10,5.1,2.6,.8,'roof'); p.box((0,4.95,2.4),(24,.08,4.9),'plank'); [p.box((s*12,2.5,2.4),(.08,5,4.9),'plank') for s in(-1,1)]
-    p.box((0,0,.5),(16,1.2,.3),'wood',.02); p.lathe([(-.01,0),(-.01,.9),(.01,.9),(.01,0)],(1,0,1.0),(0,1,0),'steel',30)
-    def pile(cx,cy,n,L,ax):
-        for r in range(n):
-            for j in range(n-r): R=.27; q=(j-(n-r-1)/2)*.55; a=(cx-L/2,cy+q,R+r*.47); c=(cx+L/2,cy+q,R+r*.47); p.cyl(a,c,R*random.uniform(.85,1),'wood',9); [p.cyl(V(e),V(e)+V((s*.012,0,0)),R*.82,'cream',9) for e,s in((a,-1),(c,1))]
-    pile(-6,-11,7,9,0); pile(6,-11.5,6,9,0); pile(20,-2,6,8,0)
-    for q in range(4):
-        for k in range(9): p.box((18+random.uniform(-.1,.1),4+q*2.2,.12+k*.2),(5,1.5,.12),'cream')
-    p.lathe([(0,.55),(9,.38),(9.05,.45),(9.3,.45),(9.3,.3)],(-14.5,3,0),(0,0,1),'iron',14); p.box((-14.5,3,1),(3.5,3,2.6),'brick',.02)
-    return finish([p],O+'sawmill.glb',samples=20,dist=3)
-def mine():
-    reset(); p=Part('body'); H=17
-    for sx in(-1,1):
-        for sy in(-1,1): p.tube([(sx*3,sy*2.4,-.5),(sx*1.4,sy*1.3,H)],.2,'wood',6)
-    for k in range(5):
-        t0,t1=k/5,(k+1)/5; q=lambda t:(3-1.6*t,2.4-1.1*t,H*t)
-        a,b=q(t0),q(t1)
-        for s in(-1,1): p.tube([(-a[0],s*a[1],a[2]),(b[0],s*b[1],b[2])],.09,'wood',5); p.tube([(s*a[0],-a[1],a[2]),(s*b[0],b[1],b[2])],.09,'wood',5); p.tube([(-b[0],s*b[1],b[2]),(b[0],s*b[1],b[2])],.11,'wood',5); p.tube([(s*b[0],-b[1],b[2]),(s*b[0],b[1],b[2])],.11,'wood',5)
-    p.box((0,0,H),(3.4,3.2,.25),'wood'); 
-    p.lathe([(-.12,1.45),(-.12,1.6),(.12,1.6),(.12,1.45),(-.12,1.45)],(0,0,H+1.7),(0,1,0),'iron',28); [p.tube([(math.cos(t)*.1,0,H+1.7+math.sin(t)*.1),(math.cos(t)*1.5,0,H+1.7+math.sin(t)*1.5)],.04,'iron',5) for t in[2*pi*i/8 for i in range(8)]]; [p.box((0,s*.4,H+.9),(.3,.2,1.8),'wood') for s in(-1,1)]
-    p.tube([(1.55,0,H+1.7),(16,0,2.5)],.03,'dark',4); p.box((17.5,0,2),(7,6,4.6),'brick'); gable(p,14,21,6,4.3,1.8,.5,'roof'); win(p,17.5,-3,2.2,1.4,1.6,-1); 
-    # tipple building bridging out to the track (track at y=-14)
-    p.box((-9,-6,8.0),(9,8,5.5),'plank'); gable(p,-13.5,-4.5,8,10.75,2.4,.5,'roof',cy=-6)
-    for x in(-13,-9,-5):
-        for y in(-9.6,-2.4): p.box((x,y,2.5),(.35,.35,6),'wood',.02)
-        p.tube([(x,-9.6,0),(x,-2.4,5)],.1,'wood',5)
-    p.poly([(-10.2,-9.9,6.6),(-7.8,-9.9,6.6),(-8.2,-13.6,4.6),(-9.8,-13.6,4.6)],(0,0,-.15),'iron'); [p.poly([(-9+s*1.2,-9.9,6.5),(-9+s*.8,-13.6,4.5),(-9+s*.8,-13.6,5.0),(-9+s*1.2,-9.9,7.2)],(s*.05,0,0),'iron') for s in(-1,1)]
-    [win(p,x,-10,8.4,1.1,1.3,-1) for x in(-12,-6)]
-    p.lathe([(0,7.5),(5.5,.6),(5.7,0)],(6,14,-.6),(0,0,1),'coal',18); p.lathe([(0,5),(3.6,.4),(3.7,0)],(-6,13,-.6),(0,0,1),'coal',16)
-    return finish([p],O+'mine.glb',samples=20,dist=4)
 def portal():
     # tunnel mouth at x=0 facing -X (train enters going +X)
     reset(); p=Part('body'); r=2.75; zc=3.1; t=1.4; n=20
@@ -278,7 +243,7 @@ def small():
     reset(); p=Part('body') # buffer stop
     [p.poly([(-1.6,s*.72-.08,0),(.1,s*.72-.08,0),(.1,s*.72-.08,1.35),(-.1,s*.72-.08,1.35)],(0,.16,0),'iron') for s in(-1,1)]; p.box((.2,0,1.05),(.25,2.7,.4),'red',.02); [p.cyl((.3,s*.85,1.05),(.62,s*.85,1.05),.16,'steel',14) for s in(-1,1)]
     finish([p],O+'buffer.glb',samples=12)
-W_=json.load(open('/root/firebox/world/world.json')); Tk=np.fromfile('/root/firebox/world/track.bin','<f4').reshape(-1,3); HM=np.fromfile('/root/firebox/world/height.bin','<f4').reshape(1025,1025)
+W_=json.load(open('/root/fbE/world/world.json')); Tk=np.fromfile('/root/fbE/world/track.bin','<f4').reshape(-1,3); HM=np.fromfile('/root/fbE/world/height.bin','<f4').reshape(1025,1025)
 def bridge():
     """built in world space (Godot x,y,z -> Blender x,-z,y), relative to its middle"""
     reset(); p=Part('body'); a,b=[int(v/2) for v in W_['bridge']]; a-=3;b+=3; c=(a+b)//2; org=Tk[c]
@@ -310,6 +275,6 @@ def bridge():
     json.dump([float(v) for v in org],open(O+'../world/bridge.json','w'))
     finish([p],O+'bridge.glb',samples=16,dist=4)
 if __name__=='__main__':
-    F=dict(station=station,watertower=watertower,coalstage=coalstage,sawmill=sawmill,mine=mine,portal=portal,small=small,bridge=bridge); [F.__setitem__(f'house{i}',(lambda i:lambda:house(i))(i)) for i in range(4)]
+    F=dict(station=station,watertower=watertower,coalstage=coalstage,portal=portal,small=small,bridge=bridge); [F.__setitem__(f'house{i}',(lambda i:lambda:house(i))(i)) for i in range(4)]
     for k,f in F.items():
         if len(sys.argv)<2 or k in sys.argv[1:]: f()

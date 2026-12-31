@@ -1,6 +1,6 @@
 from kit import *
 import sys,random
-random.seed(4); O='/root/firebox/models/'
+random.seed(4); O='/root/fbE/models/'
 def truck(p,x,passenger=False):
     wb=.88; r=.42
     for dx in(-wb,wb):

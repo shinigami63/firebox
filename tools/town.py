@@ -1,7 +1,7 @@
 # The town: saloon, general store, stable, church, hotel, smithy, barn, farmhouse, the father's shed, warehouse, grain elevator, wind pump, hitching post, and small things.
-import sys,random; sys.path.insert(0,'/root/firebox/tools'); from kit import *
+import sys,random; sys.path.insert(0,'/root/fbE/tools'); from kit import *
 from infra import gable,win,door
-O='/root/firebox/models/'
+O='/root/fbE/models/'
 def wall(p,ax,c,a0,a1,z0,z1,holes,mat,t=.16,inner=None):      # a wall with real openings. ax 'x': runs along x at y=c. holes: (u0,u1,v0,v1)
     us=sorted({a0,a1,*[h[0] for h in holes],*[h[1] for h in holes]}); vs=sorted({z0,z1,*[h[2] for h in holes],*[h[3] for h in holes]})
     for i in range(len(us)-1):
@@ -240,53 +240,6 @@ def hotel():
     p.box((0,0,z+h+.3),(w+.3,d+.3,.6),'plank'); cornice(p,-w/2-.1,w/2+.1,y0-.1,z+h+.6,n=15); [p.box((s*(w/2+.15),0,z+h+.62),(.4,d+.3,.2),'white',.03) for s in(-1,1)]; p.box((0,0,z+h+.7),(w,d,.1),'roof'); p.box((0,y0-.25,z+h-.35),(6.2,.08,.8),'white',.02); p.quad([(-3,y0-.31,z+h-.68),(3,y0-.31,z+h-.68),(3,y0-.31,z+h-.02),(-3,y0-.31,z+h-.02)],'sign')
     chimney(p,4,2,z+h,z+h+2.6); chimney(p,-4,2,z+h,z+h+2.6); [chair(p,x,y0-1.2,z,3.1) for x in(-4.8,-3.9,3.6,4.6)]; [lamp(p,s*1.15,y0-.25,z+2.2) for s in(-1,1)]
     return finish([p],O+'hotel.glb',samples=16,dist=2.2)
-def smithy():
-    reset(); random.seed(4); p=Part('body'); w,d,h,z=8.5,8.0,3.4,.1; y0=-d/2; wall(p,'x',d/2,-w/2,w/2,z,z+h,[],'plank'); [wall(p,'y',s*w/2,y0+1.5,d/2,z,z+h,[(1,2.2,z+1.2,z+2.3)] if s>0 else [],'plank') for s in(-1,1)]; [p.box((x,y0+.2,z+h/2),(.24,.24,h),'wood',.02) for x in(-w/2+.1,-1.4,1.4,w/2-.1)]; p.box((0,y0+.2,z+h+.1),(w+.2,.26,.26),'wood',.01)
-    for yy in(y0,d/2): p.poly([(-w/2,yy,z+h+.2),(w/2,yy,z+h+.2),(0,yy,z+h+2.4)],(0,.14,0),'plank')
-    for s in(-1,1): p.poly([(s*(w/2+.5),y0-.5,z+h-.05),(0,y0-.5,z+h+2.4),(0,y0-.5,z+h+2.54),(s*(w/2+.5),y0-.5,z+h+.1)],(0,d+1,0),'roof')
-    p.box((0,0,z-.06),(w,d,.1),'stone'); p.box((-2.4,2.6,z+.45),(2.0,1.5,.9),'brick',.02); p.box((-2.4,2.6,z+.92),(1.3,.9,.08),'coal'); p.box((-2.4,2.6,z+.97),(.7,.5,.05),'glow'); p.poly([(-3.4,1.85,z+1.7),(-1.4,1.85,z+1.7),(-2.0,1.85,z+3.0),(-2.8,1.85,z+3.0)],(0,1.5,0),'brick'); chimney(p,-2.4,2.7,z+2.8,z+h+3.6,.8)
-    p.cyl((.2,.6,z),(.2,.6,z+.62),.26,'wood',14); p.box((.2,.6,z+.70),(.5,.22,.16),'iron',.03); p.box((.2,.6,z+.86),(.75,.2,.14),'iron',.03); p.lathe([(0,.10),(.38,.01)],(.55,.6,z+.86),(1,0,0),'iron',10); barrel(p,1.9,1.9,z); p.box((3.4,1.6,z+.9),(.8,3.0,.1),'wood',.01); [p.box((3.4+a*.3,1.6+b*1.35,z+.43),(.1,.1,.86),'wood') for a in(-1,1) for b in(-1,1)]
-    for k in range(7): x=-.9+k*.35; p.cyl((x,d/2-.18,z+1.5),(x,d/2-.18,z+2.2),.02,'iron',6); p.box((x,d/2-.2,z+2.25),(.16,.08,.1),'iron')
-    for k in range(9): a=k/8*math.pi; p.box((2.4+math.cos(a)*.10+0,d/2-.12,z+2.2+math.sin(a)*.12),(.04,.03,.04),'iron')
-    p.lathe([(-.05,.62),(.05,.62),(.05,.55),(-.05,.55),(-.05,.62)],(-3.7,y0-.1,z+.62),(.25,1,0),'wood',22); [p.cyl((-3.7,y0-.1,z+.62),(-3.7+math.cos(k*math.pi/5)*.57*.97,y0-.1,z+.62+math.sin(k*math.pi/5)*.57),.02,'wood',5) for k in range(10)]; p.box((0,y0-.35,z+h+1.0),(3.6,.08,.7),'white',.02); p.quad([(-1.7,y0-.40,z+h+.72),(1.7,y0-.40,z+h+.72),(1.7,y0-.40,z+h+1.28),(-1.7,y0-.40,z+h+1.28)],'sign')
-    return finish([p],O+'smithy.glb',samples=16,dist=2.2)
-def barn():
-    reset(); p=Part('body'); w,d,h,z=10.0,14.0,4.0,.1; y0=-d/2
-    for yy,sg in((y0,-1),(d/2,1)):
-        wall(p,'x',yy,-w/2,w/2,z,z+h,[],'red'); p.poly([(-w/2,yy-.08,z+h),(w/2,yy-.08,z+h),(2.9,yy-.08,z+h+2.6),(0,yy-.08,z+h+3.7),(-2.9,yy-.08,z+h+2.6)],(0,.16,0),'red')
-        for k in range(int(w/.32)+1): x=-w/2+k*.32; t=z+h+(3.7-1.1*abs(x)/2.9 if abs(x)<2.9 else 2.6*(1-(abs(x)-2.9)/(w/2-2.9))); p.box((x,yy+sg*.1,(z+t)/2),(.05,.05,t-z),'red')
-        p.box((0,yy+sg*.13,z+1.7),(3.6,.08,3.4),'red',.01)
-        for a in(-1,1):
-            [p.box((a*.9+b*.86,yy+sg*.19,z+1.7),(.13,.05,3.4),'white') for b in(-1,1)]; [p.box((a*.9,yy+sg*.19,z+1.7+b*1.63),(1.8,.05,.13),'white') for b in(-1,1)]; [p.box((a*.9,yy+sg*.185,z+1.7),(.12,.04,3.55),'white',0,M.Rotation(b*.47,4,'Y')) for b in(-1,1)]
-        p.box((0,yy+sg*.13,z+h+1.5),(1.3,.08,1.3),'dark',.01); [p.box((b*.66,yy+sg*.17,z+h+1.5),(.12,.05,1.4),'white') for b in(-1,1)]; [p.box((0,yy+sg*.17,z+h+1.5+b*.66),(1.4,.05,.12),'white') for b in(-1,1)]
-    for s in(-1,1):
-        wall(p,'y',s*w/2,y0,d/2,z,z+h,[],'red'); [p.box((s*(w/2+.1),y0+k*.32,z+h/2),(.05,.05,h),'red') for k in range(int(d/.32)+1)]; [sash(p,'y',yy,s*(w/2+.08),z+2.0,.8,.8,s) for yy in(-4,0,4)]
-        p.poly([(s*(w/2+.45),y0-.45,z+h-.28),(s*2.9,y0-.45,z+h+2.62),(s*2.9,y0-.45,z+h+2.76),(s*(w/2+.45),y0-.45,z+h-.12)],(0,d+.9,0),'roof'); p.poly([(s*2.9,y0-.45,z+h+2.62),(0,y0-.45,z+h+3.76),(0,y0-.45,z+h+3.9),(s*2.9,y0-.45,z+h+2.76)],(0,d+.9,0),'roof')
-    p.box((0,0,z+h+4.2),(1.1,1.1,.9),'white',.02); p.lathe([(0,.95),(.7,.05)],(0,0,z+h+4.6),(0,0,1),'roof',4,math.pi/4,math.pi/4+2*math.pi)
-    return finish([p],O+'barn.glb',samples=14,dist=2.4)
-def shed():
-    # the father's engine shed: a leaning wooden house for one dead engine
-    reset(); random.seed(12); p=Part('body'); I=Part('inside'); w,d,h,z=8.0,23.0,5.4,.0; y0=-d/2; wall(p,'x',d/2,-w/2,w/2,z,z+h,[],'plank'); wall(p,'x',y0,-w/2,w/2,z,z+h,[(-2.6,2.6,z,z+5.0)],'plank')
-    for s in(-1,1):
-        wall(p,'y',s*w/2,y0,d/2,z,z+h,[(yy-1.0,yy+1.0,z+2.0,z+3.6) for yy in(-7,0,7)],'plank'); 
-        for yy in(-7,0,7): sash(p,'y',yy,s*w/2,z+2.8,2.0,1.6,s,fr='plank',bars=(3,1),pane='pane')
-        for k in range(int(d/.36)): 
-            yy=y0+k*.36
-            if any(abs(yy-q)<1.15 for q in(-7,0,7)): p.box((s*(w/2+.1),yy,z+.95),(.05,.06,1.9),'plank'); p.box((s*(w/2+.1),yy,z+4.6),(.05,.06,1.6),'plank')
-            elif random.random()<.94: p.box((s*(w/2+.1),yy,z+h/2),(.05,.06,h),'plank')
-        L=[(s*(w/2+.45),h-.25),(0,h+2.5)]; k=0; yy=y0-.5
-        while yy<d/2+.5:      # roof boards, a few gone
-            if random.random()<.96: p.poly([(L[0][0],yy,z+L[0][1]),(0,yy,z+L[1][1]),(0,yy,z+L[1][1]+.08),(L[0][0],yy,z+L[0][1]+.08)],(0,.47,0),'roof')
-            yy+=.5
-    for yy in(y0,d/2): p.poly([(-w/2,yy-.07,z+h),(w/2,yy-.07,z+h),(0,yy-.07,z+h+2.45)],(0,.14,0),'plank')
-    for k in range(6): yy=y0+.4+k*(d-.8)/5; I.box((0,yy,z+h+.05),(w-.3,.2,.24),'wood',.01); [I.box((s*(w/2-.2),yy,z+h/2),(.2,.2,h),'wood',.01) for s in(-1,1)]; I.box((0,yy,z+h+1.2),(.16,.16,2.2),'wood')
-    p.box((-3.95,y0-1.35,z+2.5),(.12,2.6,4.9),'plank',.01) if False else None
-    for s in(-1,1): R=M.Rotation(s*1.9,4,'Z'); c=V((s*2.6,y0,0))+R@V((-s*1.28,0,0)); p.box((c.x,c.y-.05,z+2.45),(2.55,.10,4.85),'plank',.01,R); [p.box((c.x,c.y-.05,z+q),(2.5,.17,.18),'wood',.01,R) for q in(.6,2.4,4.3)]
-    I.box((0,0,z-.04),(w-.2,d-.2,.08),'canvas'); I.box((w/2-.75,4.5,z+.9),(.9,5.0,.1),'wood',.01); [I.box((w/2-.75+a*.35,4.5+b*2.3,z+.42),(.1,.1,.85),'wood') for a in(-1,1) for b in(-1,1)]
-    for k in range(12): I.box((w/2-.75+random.uniform(-.3,.3),2.4+k*.37,z+1.0),(random.uniform(.1,.35),random.uniform(.05,.14),random.uniform(.04,.14)),random.choice(['iron','steel','wood','brass','iron']),.01,M.Rotation(random.random()*3,4,'Z'))
-    for k in range(9): I.cyl((w/2-.16,2.6+k*.45,z+1.6),(w/2-.16,2.6+k*.45+.05,z+2.0+.3*(k%3)),.022,'iron',6)
-    barrel(I,-w/2+.6,-6,z); barrel(I,-w/2+.65,-5.3,z,.26,.75); crate(I,-w/2+.7,-3.9,z,.6,.2); crate(I,-w/2+.75,3,z,.65,.1); sack(I,-w/2+.8,5,z,1.3); I.box((-w/2+.4,8,z+1.2),(.08,2.6,.3),'wood',.01); lamp(I,w/2-.6,2.0,z+.95)
-    return finish([p,I],O+'shed.glb',samples=20,dist=2.4)
 def warehouse():
     reset(); p=Part('body'); w,d,h,z=22.0,11.0,5.2,.9; y0=-d/2; p.box((0,0,z/2-.3),(w+.2,d+.2,z+.6),'stone',.02); holes=[(x-1.3,x+1.3,z,z+3.2) for x in(-7,0,7)]
     for yy,sg in((y0,-1),(d/2,1)): wall(p,'x',yy,-w/2,w/2,z,z+h,[],'brick',.3); [p.box((x,yy+sg*.18,z+1.6),(2.6,.12,3.2),'paint',.01) for x in(-7,0,7)]; [[p.box((x+a*1.2,yy+sg*.26,z+1.6),(.16,.06,3.2),'wood') for a in(-1,1)] for x in(-7,0,7)]; [p.box((x,yy+sg*.2,z+3.35),(3.0,.24,.3),'stone',.02) for x in(-7,0,7)]; [sash(p,'x',x,yy+sg*.15,z+4.3,1.2,.9,sg,bars=(2,0)) for x in(-3.5,3.5)]; [p.box((x,yy+sg*.2,z+h/2),(.5,.2,h),'brick') for x in(-10.7,-3.5-1.8,3.5+1.8,10.7)]
