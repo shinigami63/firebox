@@ -1,12 +1,12 @@
 extends Node
-# A walk through every place with a camera. WHAT = town ids (or "all", "all:8:16" for a slice of the list), VIEWS = letters: e w (along the street from the middle), i o (looking in from both ends), p (platform), b (behind the station), l (the lane up from it), t (from above).
-# Pictures go to OUT (default /tmp/A/tour) as id_view.jpg.
-var g; var F; var out := "/tmp/A/tour"
+# A walk through every place with a camera. WHAT = town ids (or "all", "all:8:16" for a slice of the list), LOOK = letters: e w (along the street from the middle), i o (looking in from both ends), p (platform), b (behind the station), l (the lane up from it), t (from above).
+# Pictures go to OUT (default /tmp/A) as lf_id_view.jpg.
+var g; var F; var out := "/tmp/A"
 func w(s): await get_tree().create_timer(s).timeout
 func shot(nm: String):
-	if FileAccess.file_exists("%s/%s.jpg" % [out, nm]): return
+	if FileAccess.file_exists("%s/lf_%s.jpg" % [out, nm]): return
 	for k in 3: await get_tree().process_frame
-	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [out, nm], .88); print("shot ", nm, " t", Time.get_ticks_msec() / 1000, " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " calls ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/lf_%s.jpg" % [out, nm], .88); print("shot ", nm, " t", Time.get_ticks_msec() / 1000, " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " calls ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 func go(p: Vector3, look: Vector3, up := 0.0):
 	F.pos = F._loc(p); F.air = false; F.climb = {}; F.gy = g.world.height(p.x, p.z) + 1.4; F.gy = F.floor_at(F.pos)[0] + up; F.under = F.floor_at(F.pos); var d: Vector3 = look - Vector3(p.x, F.gy + 1.62, p.z); F.yaw = atan2(-d.x, -d.z) - F.base.basis.get_euler().y; F.pitch = atan2(d.y, Vector2(d.x, d.z).length()); F.ease = 1.0; F.cam_t = Transform3D(); g.world.update(1.0, p, 9999); g.hush()
 	for i in 6: F.tf.tick = 0.0; await get_tree().process_frame
@@ -18,11 +18,11 @@ func _ready():
 	if OS.get_environment("OUT") != "": out = OS.get_environment("OUT")
 	DirAccess.make_dir_recursive_absolute(out); seed(4); g = load("res://game/main.tscn").instantiate(); add_child(g)
 	while g.mode != "title": await get_tree().process_frame
-	g.st.path = "user://tour.json"; g.start(true, true); await w(1.0); F = g.foot; g.world.set_time(9.4, true); var T: Dictionary = g.world.towns.T; var ids: Array = Array(OS.get_environment("WHAT").split(" ")); var V: String = OS.get_environment("VIEWS"); if V == "": V = "ewiopb"
+	g.st.path = "user://tour.json"; g.start(true, true); await w(1.0); F = g.foot; g.world.set_time(9.4, true); var T: Dictionary = g.world.towns.T; var ids: Array = Array(OS.get_environment("WHAT").split(" ")); var V: String = OS.get_environment("LOOK"); if V == "": V = "ewiopb"
 	print("places ", T.keys().size(), " ", " ".join(T.keys().map(func(k): return "%s(%s%d%s)" % [k, T[k].kind, T[k].size, " rail" if T[k].rail else ""])))
 	if String(ids[0]).begins_with("all"): var s := String(ids[0]).split(":"); ids = T.keys().slice(int(s[1]) if s.size() > 1 else 0, int(s[2]) if s.size() > 2 else 99)
 	for id in ids:
-		if not T.has(id) or Array(V.split("")).all(func(q): return FileAccess.file_exists("%s/%s_%s.jpg" % [out, id, q])): continue      # an interrupted walk goes on where it stopped
+		if not T.has(id) or Array(V.split("")).all(func(q): return FileAccess.file_exists("%s/lf_%s_%s.jpg" % [out, id, q])): continue      # an interrupted walk goes on where it stopped
 		var t: Dictionary = T[id]; var b: Transform3D = t.base; var zs: float = t.zs; var c: float = (t.x0 + t.x1) * .5; await ground(b * Vector3(c, 0, zs)); var y := func(x: float, z: float, h: float) -> Vector3: var p: Vector3 = b * Vector3(x, 0, z); p.y = g.world.height(p.x, p.z) + h; return p
 		for v in V:
 			match v:
