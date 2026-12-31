@@ -192,6 +192,20 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - Proposed: a family book that fills itself with pictures and passes on.
 - Proposed: people are built as one system tested on 8 first, then 40. The 8 are the test group, not a fixed cast: same five things (nature, skills, wants, memories, ties), starting ties and wants drawn differently in each new game. Endless lives, finite recorded sentences.
 
+## Go given, 31 Dec 12:01
+- He said to add everything proposed so far and to build through the plan, without stopping to ask. All items marked "proposed" above in the talk of 31 Dec are now agreed unless he changes them.
+- More than 30,000 spoken lines is fine; several platforms at once is fine (own machine, GitHub runners, Kaggle).
+- The models must look better: he does not find them good enough. Compare with modern mobile games, test everything close up.
+
+## Immigration (added 31 Dec, he asked for it)
+- People arrive by ship at Port Merrow, in waves: more in good years, few in bad ones. News from abroad (a famine, a war, a boom) changes how many and from where.
+- They travel by train to where there is work: third class passengers become the workers, farmers and shop owners of the towns. A line to the port brings people, no line means they walk or go elsewhere.
+- Each brings a trade (miner, baker, mason, tailor, farmer, smith), some savings or a debt to an agent, a language, and family who may follow later when there is money for the ticket.
+- Towns react: some welcome them, some blame them when wages drop. More hands lower wages, more mouths raise rents and food prices, new shops and foods open.
+- The player can hire them fairly, underpay them, house them, sponsor tickets, or ignore them. They remember, and so do their countrymen.
+- People also leave: a closed mine, a squeezed town, a hard winter. They go to another town, back home, or to the port.
+- Some become deep characters: a friend, a wife, a rival, or the next person he plays. A newly landed stranger with nothing is always a possible next life.
+
 ## Look and animation (all agreed, 31 Dec)
 - SPEED RULE: 30 pictures a second is the floor on his phone, full screen, never the ceiling. The game is capped at 30 today: lift the cap and offer 45 (even on a 90 Hz screen) when the phone can hold it. Anything that drops it under 30 is fixed or removed.
 - Animation: from 5 movements to 50 or more (walk, work, sit, eat, shovel, fight, hug, ride, carry, fish and so on).
