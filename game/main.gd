@@ -138,9 +138,9 @@ func _class_of(i: int) -> String:      # first class rides in front, away from t
 func _stand(job = null, d := 1) -> void:
 	if job != null and job.has("route"): go_route(job.route)
 	here_route()
-	var q := station(st.d.at); var kinds := [{kind = "loco"}, {kind = "tender"}]
+	var q := station(st.d.at); var kinds := [{kind = "loco", eng = st.d.get("eng", "loco")}, {kind = "tender"}]
 	var sec := int(job.get("second", -1)) if job != null else -1; if sec >= st.d.fleet.size(): sec = -1
-	if sec >= 0: kinds += [{kind = "loco"}, {kind = "tender"}]
+	if sec >= 0: kinds += [{kind = "loco", eng = st.d.fleet[sec].get("eng", "loco")}, {kind = "tender"}]
 	if job != null: d = 1 if job.up else -1; for i in int(job.cars): kinds.append({kind = st.GOODS[job.g].car, load = job.t * 1000.0, g = job.g if job.g != "people" else _class_of(i)})
 	elif q.id in ["highcrag", "spa"] or q.s > world.track.length - 400.0: d = -1
 	tr.make(kinds, q.s + 34.0 * d, d); if sec >= 0: tr.set_second(float(st.d.fleet[sec].cond), LIVERY[int(st.d.fleet[sec].livery)])
@@ -315,6 +315,7 @@ func _day() -> void:
 	if B != null and int(st.d.day) >= int(B.ready):
 		st.d.erase("building"); B.erase("ready"); st.d.lines.append(B); world.built(B); st.life.rail[B.end] = 1; st.life.near_rail = {}; st.life.D.t[B.end].u = 30.0; for p in st.life.here(B.end): p.u += 15.0
 		st.d.book.append([int(st.d.day), "line", "The first rails reached %s. You laid them." % st.life.nm(B.end), ""]); hud_note("Your line to %s is finished" % st.life.nm(B.end)); say("f_built", true)
+	var OR = st.d.get("order"); if OR != null and int(OR.ready) == int(st.d.day): hud_note("%s is finished. She waits in %s" % [OR.name, st.life.nm(OR.at)]); world.towns.redo(OR.at)
 	if world.season() == 3 and not st.d.said.has("winter"): st.d.said["winter"] = 1; say("winter")
 func quality(q: int) -> void: st.d.quality = q; world.set_quality(q); scale3 = [.60, .72, 1.0][q]; get_viewport().scaling_3d_scale = scale3; get_viewport().msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][q]; get_viewport().mesh_lod_threshold = [3.0, 2.0, 1.0][q]
 
@@ -637,10 +638,10 @@ func after_wreck(choice := "") -> void:
 		if not d.own: for k in s.parts: s.parts[k] = maxf(s.parts[k], .74)
 		_stand(); enter_office())
 func _engine(cost: float) -> void:          # a second-hand engine, tired but yours
-	var was: bool = st.d.own; st.charge(cost, "Second-hand engine"); st.d.own = true; st.d.ups = []; var s := tr.steam; st.apply(s); for k in s.parts: s.parts[k] = randf_range(.58, .80)
+	var was: bool = st.d.own; st.charge(cost, "Second-hand engine"); st.d.own = true; st.d.eng = "loco"; st.d.ups = []; var s := tr.steam; st.apply(s); for k in s.parts: s.parts[k] = randf_range(.58, .80)
 	s.oil = .8; _keep(); if not was: vq.append("v_own")
 func _hired() -> void:
-	var d := st.d; d.own = false; d.ups = []; d.fireman = false; d.insured = false; d.cars = {"third": 0, "second": 0, "first": 0}; if d.loan > 0: d.log.push_front([int(d.day), "The bank took what was left", -maxf(d.cash, 0.0)]); d.loan = 0.0
+	var d := st.d; d.own = false; d.eng = "loco"; d.ups = []; d.fireman = false; d.insured = false; d.cars = {"third": 0, "second": 0, "first": 0}; if d.loan > 0: d.log.push_front([int(d.day), "The bank took what was left", -maxf(d.cash, 0.0)]); d.loan = 0.0
 	d.cash = minf(maxf(d.cash, 0.0), 80.0); if d.cash < 20: d.cash = 20.0
 	d.rep = d.rep * .6; st.apply(tr.steam); for k in tr.steam.parts: tr.steam.parts[k] = .8
 	st.make_jobs(world.reach(st.d.at)); vq.append("v_ruin")

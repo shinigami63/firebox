@@ -18,7 +18,7 @@ func setup(kinds: Array, s_front: float, d: int, specs: Dictionary) -> void:
 		var q: Dictionary = specs[k.kind]
 		if i == 0: s -= dir * float(q.front)
 		else: s -= dir * (float(veh[i - 1].rear) + float(q.front))
-		veh.append({kind = k.kind, mass = float(q.tare) + float(k.get("load", 0.0)), load = float(k.get("load", 0.0)), s = s, v = 0.0, front = float(q.front), rear = float(q.rear), ext = 0.0, sag = 0.0, g = k.get("g", "")})
+		veh.append({kind = k.kind, mass = float(q.tare) + float(k.get("load", 0.0)), load = float(k.get("load", 0.0)), s = s, v = 0.0, front = float(q.front), rear = float(q.rear), ext = 0.0, sag = 0.0, g = k.get("g", ""), eng = k.get("eng", "loco")}); if k.kind == "loco": veh[-1].mass = float(load("res://game/steam.gd").TYPES.get(k.get("eng", "loco"), {mass = q.tare}).mass)
 		i += 1
 
 func speed() -> float: return veh[0].v if veh.size() else 0.0

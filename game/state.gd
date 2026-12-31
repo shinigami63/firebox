@@ -65,6 +65,7 @@ func save() -> void:
 	f.store_buffer(var_to_bytes(d)); f.close(); DirAccess.rename_absolute(path + ".tmp", path)
 func has(u: String) -> bool: return d.ups.has(u)
 func apply(st) -> void:
+	st.become(d.get("eng", "loco"))
 	for k in d.parts: st.parts[k] = float(d.parts[k])
 	st.oil = float(d.oil); st.max_psi = 195.0 if has("high") else (170.0 if has("tubes") else 150.0); st.grate = 1.25 if has("grate") else 1.0; st.cyl = 1.14 if has("super") else 1.0; st.brake_k = 1.25 if has("brake") else 1.0; st.water_cap = 19000.0 if has("tender") else 12000.0; st.coal_cap = 5000.0 if has("tender") else 3000.0
 	st.tender_coal = minf(d.coal, st.coal_cap); st.tender_water = minf(d.water, st.water_cap); st.sand_left = d.sand
@@ -82,7 +83,7 @@ func fleet_job(e: Dictionary, here: Dictionary, to: Dictionary, _a: String) -> D
 	var best: String = pool[0]; var bv := -1.0
 	for g in pool: var v: float = GOODS[g].rate * GOODS[g].t * price(g, to.id) * randf_range(.9, 1.1); if v > bv: bv = v; best = g
 	var r := RandomNumberGenerator.new(); r.randomize(); var j := _job(best, here, to, r); var lim: float = 150.0 * lerpf(.75, 1.05, e.cond) * lerpf(.8, 1.05, c.skill); var n := clampi(int(lim / (GOODS[best].t + 14.0)) if j.up else 4, 1, 5); j.pay = roundf(j.pay * n / maxf(j.cars, 1.0) / 5.0) * 5.0; j.cars = n; return j
-func second_pull(i: int) -> float: return .85 * lerpf(.75, 1.0, float(d.fleet[i].cond)) if i >= 0 and i < d.fleet.size() else 0.0
+func second_pull(i: int) -> float: return .85 * {"ten": .8, "deca": 1.35}.get(d.fleet[i].get("eng", "loco") if i >= 0 and i < d.fleet.size() else "", 1.0) * lerpf(.75, 1.0, float(d.fleet[i].cond)) if i >= 0 and i < d.fleet.size() else 0.0
 func can_couple() -> int:             # an engine of yours standing here without work
 	for i in d.fleet.size(): if d.fleet[i].at == d.at and not (d.fleet[i].on and d.fleet[i].crew != ""): return i
 	return -1

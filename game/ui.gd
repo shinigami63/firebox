@@ -133,10 +133,12 @@ func _trains() -> void:
 		var r := row(); body.add_child(r); var v := vb(8); r.add_child(v); var h := hb(12); v.add_child(h); var c: Dictionary = game.st.crew(e.crew); var nm := lab(e.name, 27, D.CREAM, F7); h.add_child(nm); var ag = null
 		for a in game.traffic.ag: if a.own and game.traffic.fleet(a) == e: ag = a
 		var where: String = "at %s" % game.station(e.at).name if ag == null else ("on the way to %s" % game.traffic.S(ag.to).name if ag.mode in ["run", "back"] else ("broken down on the line" if ag.mode == "broken" else "loading at %s" % game.traffic.S(ag.at).name)); var wl := lab(where, 21, D.EMBER if ag != null and ag.mode == "broken" else D.DIM); wl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(wl)
+		if ag == null and e.at == d.at and not e.on: h.add_child(btn("Drive her", func(): game.pages.swap(e)))
 		var fc := roundf((1.0 - e.cond) * 620.0); h.add_child(btn("Repair " + money(fc) if e.cond < .97 else "Good", func(): game.fleet_fix(e), false, e.cond < .97 and d.cash >= fc and (ag == null or not ag.mode in ["run", "back"])))
 		var pb := ProgressBar.new(); pb.max_value = 1.0; pb.value = e.cond; pb.show_percentage = false; pb.custom_minimum_size = Vector2(0, 10); var col: Color = D.GREEN if e.cond > .6 else (D.BRASS if e.cond > .35 else D.RED); pb.add_theme_stylebox_override("fill", box(col, 5, 0, col, 0)); pb.add_theme_stylebox_override("background", box(Color(0, 0, 0, .4), 5, 0, col, 0)); v.add_child(pb)
 		var h2 := hb(10); v.add_child(h2); var tl := wrapl(lab(("%s drives. " % c.name if e.crew != "" else "No driver. Hire one below. ") + ("%d trips, %s earned" % [int(e.trips), money(e.earned)] if int(e.trips) > 0 else ""), 20, D.DIM)); h2.add_child(tl)
-		if e.crew != "":
+		if not e.at in RT: h2.add_child(btn("Have her brought to Millbrook, $40", func(): game.st.money(-40, "%s brought home" % e.name); e.at = "millbrook"; office(), false, d.cash >= 40))
+		elif e.crew != "":
 			if not e.on:
 				var o := []; for q in RT: if q != e.at: o.append(q)
 				if not o.has(e.b): e.b = o[0]

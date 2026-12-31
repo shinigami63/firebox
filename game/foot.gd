@@ -194,7 +194,7 @@ func _near() -> void:
 	if act == "" and not riding and not game.world.towns.live.is_empty():
 		var q = under[3] if under.size() > 3 else null; var w := wp()
 		if q != null and under[2]:
-			act = {"saloon": "Order at the bar", "store": "See what's in the shop", "stable": "Look at the horses", "shed": "Your father's engine"}.get(q.m, ""); act_id = "in_" + q.m
+			act = {"saloon": "Order at the bar", "store": "See what's in the shop", "stable": "Look at the horses", "shed": "Your father's engine" if here() == "millbrook" else "Order an engine"}.get(q.m, ""); act_id = "in_" + q.m
 		elif q == null or not under[2]:
 			var id := here()
 			if id != "": for k in game.world.towns.town(id).b:

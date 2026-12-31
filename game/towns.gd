@@ -53,6 +53,7 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 		"port": for i in 3: L.append(["warehouse", wx - 16.0 - i * 27.0, zs - 8.0, 0.0, B.warehouse])
 		"fish": L.append(["barn", wx, zs + 8.0, 0.0, B.barn])
 	if id == "millbrook": L.append(["shed", 128.0, 40.0, -PI / 2, B.shed])
+	if id in ["port", "cen", "iron"]: L.append(["shed", maxf(128.0, ends[1] + 26.0), 40.0, -PI / 2, B.shed])
 	var prof := func(x: float) -> float:       # the height of the street at this point, evened out
 		var a := 0.0; for kk in 9: var w := base * Vector3(x + (kk - 4) * 9.0, 0, zs); a += ground.call(w.x, w.z) / 9.0
 		return a
@@ -101,7 +102,12 @@ func _build(id: String, v: Dictionary, q: Dictionary) -> void:
 	if q.name != "": Kit.sign_text(m, String(q.name).to_upper(), Color(.16, .07, .04), Color(.80, .74, .58), 7.0 if q.m != "elevator" else 4.7)
 	var ins: MeshInstance3D = m.find_child("inside", true, false)
 	if ins: ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 34.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if q.m == "shed" and world.get_parent().get("st") != null and world.get_parent().st.d.get("father") != null and not world.get_parent().st.d.father.done:      # Rosalind, cold for six years
+	if q.m == "shed" and id != "millbrook" and world.get_parent().get("st") != null:      # the works: an engine on the floor, yours if you ordered one here
+		var O = world.get_parent().st.d.get("order"); var mine: bool = O != null and O.at == id; var fresh: bool = mine and int(O.ready) <= int(world.day)
+		if not fresh:
+			var r := Kit.model(O.eng if mine else ["ten", "deca", "loco"][h % 3]); m.add_child(r); r.transform = Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(0, .02, .6)); Kit.paint(r, world.get_parent().LIVERY[int(O.liv)] if mine and int(O.ready) - int(world.day) < 2 else Color(.12, .11, .10), Color(.20, .07, .05), .05 if mine else .3)
+			for g in r.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = 90.0
+	if q.m == "shed" and id == "millbrook" and world.get_parent().get("st") != null and world.get_parent().st.d.get("father") != null and not world.get_parent().st.d.father.done:      # Rosalind, cold for six years
 		for e in [["loco", 3.4], ["tender", -5.5]]:
 			var r := Kit.model(e[0]); m.add_child(r); r.transform = Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(0, .02, e[1])); Kit.paint(r, Color(.10, .12, .10), Color(.16, .10, .07), 1.0); r.name = "rosalind"; for g in r.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = 90.0
 	if q.m == "saloon":

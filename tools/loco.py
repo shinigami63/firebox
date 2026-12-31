@@ -1,7 +1,8 @@
 from kit import *
 import sys
 reset(); pi=math.pi
-AX=[2.45,.9,-.65,-2.2]; R=.70; CR=.33; RY=.77; BZ=2.62
+KIND=[a[5:] for a in sys.argv if a.startswith('kind=')]; KIND=KIND[0] if KIND else 'loco'
+AX={'loco':[2.45,.9,-.65,-2.2],'ten':[1.35,-.65,-2.65],'deca':[1.95,.65,-.65,-1.95,-3.25]}[KIND]; MI=AX.index(-.65); R={'loco':.70,'ten':.92,'deca':.60}[KIND]; CR=.33; RY=.77; BZ=2.62
 def wheelset(name,x,r,spokes,main=False,crank=True):
     p=Part(name,(x,0,r))
     p.cyl((x,-.72,r),(x,.72,r),.085,'steel',12)
@@ -32,23 +33,23 @@ def wheelset(name,x,r,spokes,main=False,crank=True):
             if main: # return crank
                 p.box((x+c*CR*.45,y+sd*.475,r+s_*CR*.45),(.42 if abs(c)>.5 else .1,.05,.1 if abs(c)>.5 else .42),'steel',.015)
     return p
-parts=[wheelset(f'drv{i}',x,R,14,main=(i==2)) for i,x in enumerate(AX)]+[wheelset('pilotw',4.35,.42,10,crank=False)]
+parts=[wheelset(f'drv{i}',x,R,{'loco':14,'ten':17,'deca':12}[KIND],main=(i==MI)) for i,x in enumerate(AX)]+([wheelset('pilotw',2.98,.38,10,crank=False),wheelset('pilotw2',4.94,.38,10,crank=False)] if KIND=='ten' else [wheelset('pilotw',4.35,.42 if KIND=='loco' else .38,10,crank=False)])
 # rods (origin at main driver centre height; placed at rest with crank angle 0 => +X)
 for sd,nm in((1,'L'),(-1,'R')):
-    y=sd*(.755+.20); p=Part('side'+nm,(AX[2],0,R)); x0,x1=AX[3],AX[0]
+    y=sd*(.755+.20); p=Part('side'+nm,(-.65,0,R)); x0,x1=AX[-1],AX[0]
     p.box(((x0+x1)/2,y,R),(x1-x0,.05,.115),'steel',.012); p.box(((x0+x1)/2,y+sd*.027,R),(x1-x0-.4,.006,.05),'red')
     for x in AX: p.lathe([(-.045,.0),(-.045,.12),(.045,.12),(.055,.1),(.055,0)],(x,y,R),(0,sd,0),'steel',18); p.cyl((x,y,R+.11),(x,y,R+.18),.03,'brass',8)
     parts.append(p)
-    y=sd*(.755+.34); p=Part('main'+nm,(AX[2],y,R)); Lr=2.95
-    p.poly([(AX[2],y-.028,R-.085),(AX[2]+Lr,y-.028,R-.055),(AX[2]+Lr,y-.028,R+.055),(AX[2],y-.028,R+.085)],(0,.056,0),'steel')
-    p.lathe([(-.05,0),(-.05,.15),(.05,.15),(.06,.13),(.06,0)],(AX[2],y,R),(0,sd,0),'steel',18); p.lathe([(-.05,0),(-.05,.1),(.05,.1),(.05,0)],(AX[2]+Lr,y,R),(0,sd,0),'steel',14)
-    p.cyl((AX[2],y,R+.14),(AX[2],y,R+.22),.035,'brass',8); parts.append(p)
+    y=sd*(.755+.34); p=Part('main'+nm,(-.65,y,R)); Lr=2.95
+    p.poly([(-.65,y-.028,R-.085),(-.65+Lr,y-.028,R-.055),(-.65+Lr,y-.028,R+.055),(-.65,y-.028,R+.085)],(0,.056,0),'steel')
+    p.lathe([(-.05,0),(-.05,.15),(.05,.15),(.06,.13),(.06,0)],(-.65,y,R),(0,sd,0),'steel',18); p.lathe([(-.05,0),(-.05,.1),(.05,.1),(.05,0)],(-.65+Lr,y,R),(0,sd,0),'steel',14)
+    p.cyl((-.65,y,R+.14),(-.65,y,R+.22),.035,'brass',8); parts.append(p)
     # crosshead + piston rod, origin at gudgeon pin
-    p=Part('cross'+nm,(AX[2]+Lr,y,R)); X=AX[2]+Lr
+    p=Part('cross'+nm,(-.65+Lr,y,R)); X=-.65+Lr
     p.box((X,y,R),(.36,.13,.30),'steel',.02); p.box((X,y,R+.19),(.42,.17,.05),'brass',.01); p.box((X,y,R-.19),(.42,.17,.05),'brass',.01)
     p.cyl((X+.1,y,R),(X+1.75,y,R),.042,'steel',12); p.cyl((X,y+sd*.06,R),(X,y+sd*.12,R),.06,'steel',12); parts.append(p)
     # eccentric rod: from return crank to link
-    p=Part('ecc'+nm,(AX[2],y+sd*.14,R)); p.box((AX[2]+.75,y+sd*.14,R),(1.5,.035,.07),'steel',.01); p.cyl((AX[2],y+sd*.11,R),(AX[2],y+sd*.17,R),.07,'steel',14); p.cyl((AX[2]+1.5,y+sd*.11,R),(AX[2]+1.5,y+sd*.17,R),.055,'steel',12); parts.append(p)
+    p=Part('ecc'+nm,(-.65,y+sd*.14,R)); p.box((-.65+.75,y+sd*.14,R),(1.5,.035,.07),'steel',.01); p.cyl((-.65,y+sd*.11,R),(-.65,y+sd*.17,R),.07,'steel',14); p.cyl((-.65+1.5,y+sd*.11,R),(-.65+1.5,y+sd*.17,R),.055,'steel',12); parts.append(p)
 b=Part('body')
 # frame
 for sd in(-1,1):
@@ -57,7 +58,7 @@ for sd in(-1,1):
         for k in range(4): b.box((x,sd*.6,1.18+k*.022),(.95-.18*k,.09,.02),'iron')
         b.box((x-.47,sd*.6,1.05),(.04,.05,.3),'iron'); b.box((x+.47,sd*.6,1.05),(.04,.05,.3),'iron')
         b.poly([(x+.74,sd*.755-.05,.50),(x+.86,sd*.755-.05,.5),(x+.80,sd*.755-.05,1.0),(x+.70,sd*.755-.05,.98)],(0,.1,0),'iron')
-b.box((4.35,0,.95),(1.0,1.1,.12),'black',.02); b.cyl((4.35,0,.95),(4.35,0,1.5),.14,'black',12)
+b.box((4.35 if KIND!='ten' else 3.96,0,.95 if KIND!='ten' else .5),(1.0 if KIND!='ten' else 2.2,1.1,.12),'black',.02); b.cyl((4.35 if KIND!='ten' else 3.96,0,.95 if KIND!='ten' else .5),(4.35 if KIND!='ten' else 3.96,0,1.5),.14,'black',12)
 # boiler barrel (lagged, painted) with bands
 RB=.88
 b.lathe([(-2.55,.99),(-1.0,.99),(-.35,.92),(3.05,RB)],(0,0,BZ),(1,0,0),'paint',40)
@@ -93,6 +94,8 @@ for sd in(-1,1):
     b.box((.75,sd*1.18,1.92),(6.5,.62,.045),'black',.01); b.box((.75,sd*1.485,1.89),(6.5,.03,.11),'brass',.006)
     b.poly([(4.0,sd*1.18-.31,1.92),(4.0,sd*1.18+.31,1.92),(4.98,sd*1.18+.31,1.28),(4.98,sd*1.18-.31,1.28)],(0,0,.045),'black')
     for x in(-2,-.6,1,2.6): b.poly([(x-.02,sd*.85,1.9),(x-.02,sd*1.4,1.9),(x-.02,sd*.85,1.55)],(.04,0,0),'black')
+    if KIND=='ten':
+        for x in AX: b.poly([(x+math.cos(t)*(R+.09),sd*.90-.02,max(1.93,R+math.sin(t)*(R+.09))) for t in[pi*i/16 for i in range(17)]],(0,.04,0),'paint')
     # handrail
     b.tube([(-2.5,sd*1.03,BZ+.45),(4.5,sd*1.0,BZ+.45)],.02,'brass',8)
     for x in(-2.2,-.9,.4,1.7,3.2,4.4): b.cyl((x,sd*.80,BZ+.45),(x,sd*1.03,BZ+.45),.018,'brass',6); b.lathe([(-.03,0),(0,.035),(.03,0)],(x,sd*1.02,BZ+.45),(1,0,0),'brass',8)
@@ -103,11 +106,14 @@ b.lathe([(0,0),(0,.17),(.05,.19),(.1,.16),(.42,.16),(.45,.2),(.5,.2),(.53,.16),(
 for k in range(5): b.lathe([(-.008,.16),(-.008,.185),(.008,.185),(.008,.16)],(.2,1.22,2.13+k*.05),(0,0,1),'iron',18)
 b.lathe([(0,0),(.03,.16),(.08,.2),(1.92,.2),(1.97,.16),(2,0)],(-1.4,-1.2,1.68),(1,0,0),'black',18)
 # chimney
-b.lathe([(-.12,.46),(-.02,.36),(.08,.26),(.55,.24),(.95,.27),(1.02,.33),(1.10,.34),(1.12,.30),(1.10,.24),(.4,.2)],(3.92,0,BZ+.88),(0,0,1),'black',28); b.lathe([(1.0,.325),(1.03,.35),(1.08,.35),(1.105,.335)],(3.92,0,BZ+.88),(0,0,1),'brass',28)
+if KIND=='deca': b.lathe([(-.12,.50),(-.02,.38),(.08,.30),(.28,.31),(.62,.56),(.80,.60),(.98,.50),(1.10,.34),(1.12,.30),(1.08,.24),(.4,.2)],(3.92,0,BZ+.88),(0,0,1),'black',28)      # spark catcher
+elif KIND=='ten': b.lathe([(-.12,.44),(-.02,.33),(.08,.23),(.70,.205),(1.02,.215),(1.10,.215),(1.10,.17),(.4,.16)],(3.92,0,BZ+.88),(0,0,1),'black',28); b.lathe([(.90,.21),(.96,.29),(1.04,.315),(1.12,.29),(1.12,.2)],(3.92,0,BZ+.88),(0,0,1),'brass',28)
+else: b.lathe([(-.12,.46),(-.02,.36),(.08,.26),(.55,.24),(.95,.27),(1.02,.33),(1.10,.34),(1.12,.30),(1.10,.24),(.4,.2)],(3.92,0,BZ+.88),(0,0,1),'black',28); b.lathe([(1.0,.325),(1.03,.35),(1.08,.35),(1.105,.335)],(3.92,0,BZ+.88),(0,0,1),'brass',28)
 # sand dome, steam dome
 def dome(x,r,h,m):
     b.lathe([(-.14,r*1.42),(-.03,r*1.12),(.08,r)]+[(h*.55,r)]+[(h*.55+h*.45*math.sin(t),r*math.cos(t)) for t in[pi/2*i/8 for i in range(1,9)]],(x,0,BZ+.86),(0,0,1),m,28)
-dome(2.55,.31,.62,'paint'); dome(.85,.36,.78,'brass')
+dome(2.55,.31 if KIND!='deca' else .40,.62 if KIND!='deca' else .70,'paint' if KIND!='deca' else 'black'); dome(.85,.36 if KIND!='ten' else .33,.78 if KIND!='ten' else .86,{'loco':'brass','ten':'paint','deca':'black'}[KIND])
+if KIND=='ten': b.lathe([(.30,.335),(.33,.345),(.36,.335)],(.85,0,BZ+.86),(0,0,1),'brass',28)
 b.lathe([(-.02,.325),(0,.335),(.03,.325)],(2.55,0,BZ+.95),(0,0,1),'brass',28)
 for sd in(-1,1): b.tube([(2.55,sd*.3,BZ+1.0),(2.5,sd*.75,BZ+.62),(2.0,sd*.98,BZ-.1),(1.75,sd*.8,1.7),(1.70,sd*.76,.3)],.028,'black',6,.2)
 b.cyl((2.55,0,BZ+1.45),(2.55,0,BZ+1.52),.13,'black',14)
@@ -200,6 +206,6 @@ p=Part('brake',(-3.05,-.98,2.55)); p.cyl((-3.05,-.98,2.45),(-3.05,-.98,2.57),.05
 b2=Part('brkstand'); b2.cyl((-3.05,-.98,ZF),(-3.05,-.98,2.45),.035,'iron',10); b2.lathe([(0,.09),(.08,.09),(.1,.06),(.18,.06)],(-3.05,-.98,2.28),(0,0,1),'brass',14); parts.append(b2)
 p=Part('door',(BH-.03,.24,2.12)); p.lathe([(0,0),(0,.235),(-.03,.235),(-.045,.2),(-.045,0)],(BH-.035,0,2.12),(1,0,0),'iron',24); p.box((BH-.07,.2,2.12),(.03,.16,.07),'iron',.01); [p.lathe([(0,.021),(-.002,.021),(-.002,0)],(BH-.0805,math.cos(a)*.115,2.12+math.sin(a)*.115),(1,0,0),'glow',12) for a in [math.pi*(i/3+1/6) for i in range(6)]]; p.lathe([(0,.246),(-.002,.246),(-.002,.236),(0,.236)],(BH-.037,0,2.12),(1,0,0),'glow',28); p.cyl((BH-.08,-.17,2.12),(BH-.2,-.17,2.12),.013,'steel',8); parts.append(p)
 p=Part('bell',(1.72,0,BZ+1.34)); p.lathe([(.02,0),(.02,.05),(-.03,.09),(-.12,.115),(-.22,.135),(-.28,.175),(-.29,.18),(-.29,.15),(-.2,.11)],(1.72,0,BZ+1.31),(0,0,1),'brass',22); p.lathe([(-.3,0),(-.28,.025),(-.24,0)],(1.72,0,BZ+1.31),(0,0,1),'iron',8); parts.append(p)
-obs=finish(parts,'/root/firebox/models/loco.glb',skip=('wfill',))
-if len(sys.argv)>1:
+obs=finish(parts,'/root/firebox/models/%s.glb'%KIND,skip=('wfill',))
+if 'show' in sys.argv:
     preview('/tmp/l1.png',(9.5,-7.5,3.2),(.6,0,1.9),lens=42); preview('/tmp/l2.png',(-4.75,-.55,3.05),(-2.7,-.05,2.65),lens=17)

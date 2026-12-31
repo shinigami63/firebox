@@ -62,5 +62,11 @@ func _ready():
 					g.world.update(1.0, cp, 9999); var c := Camera3D.new(); add_child(c); c.far = 4000; c.global_position = cp; c.look_at(bf.origin - Vector3(0, 5, 0)); c.current = true; g.hud.visible = false; await get_tree().create_timer(.5).timeout; c.current = true; await shot("side"); c.queue_free()
 				var tn0: Array = g.world.land.lines[id].tunnels[0]; var tm: Transform3D = g.world.land.frame(id, tn0[0] + 30.0); var c2 := Camera3D.new(); add_child(c2); c2.global_position = tm.origin + Vector3(0, 2.4, 0); c2.look_at(tm.origin + tm.basis.x * 40 + Vector3(0, 2.4, 0)); g.world.update(1.0, tm.origin, 9999); c2.current = true; await get_tree().create_timer(.5).timeout; c2.current = true; await shot("tun")
 				print("route ", g.world.route, " s ", g.tr.s_front(), " next ", g.next_station())
+			"works":
+				var at := "cen"; g.st.d.cash = 30000.0; g.st.d.own = true; await into(at, "shed", Vector3(2.4, 0, 10.6)); await shot("works"); g.pages.want.k = 0; g.pages.works(); await shot("order"); g.pages.want = {k = 2, press = 1, tend = 1, steam = 0, liv = 2, nm = 3}
+				g.pages.works(); g.st.d.order = {eng = "ten", press = 1, tend = 1, steam = 0, liv = 3, name = "Evening Star", ready = 1, at = at, due = 100.0}; g.pages.works(); await shot("ready"); g.pages._collect(); await get_tree().create_timer(3.0).timeout; print("ENG ", g.st.d.eng, " ", g.st.d.at, " ", g.st.d.fleet, " wheel ", g.tr.steam.wheel); await shot("out")
+				for k in ["ten", "deca", "loco"]:
+					g.st.d.eng = k; g.st.apply(g.tr.steam); g.tr.livery = g.LIVERY[{"ten": 3, "deca": 1, "loco": 2}[k]]; g._stand(); await get_tree().process_frame
+					var lt: Transform3D = g.tr.loco_tf(); var c := Camera3D.new(); add_child(c); c.fov = 42; c.global_position = lt * Vector3(9.0, 2.3, -9.5); c.look_at(lt * Vector3(-.5, 2.1, 0)); c.current = true; g.hud.visible = false; await get_tree().create_timer(.6).timeout; c.current = true; await shot(k); c.queue_free()
 			"note": g.pages.notebook(); await shot("note"); g.pages.notebook("news"); await shot("news"); g.ui.close()
 	print("DONE"); get_tree().quit()

@@ -101,9 +101,9 @@ func _run(a: Dictionary, dt: float) -> void:
 	if a.mode == "run" and left < 420.0 and left > 380.0 and not a.whist: a.whist = true; whistle(a)
 func _load_up(a: Dictionary) -> void:
 	if a.own:
-		var e := fleet(a); var j: Dictionary = game.st.fleet_job(e, S(a.at), S(idx(e.b if S(a.at).id == e.a else e.a)), e.a); a.job = j; a.dest = idx(j.to); a.kinds = [{kind = "loco"}, {kind = "tender"}]; for k in int(j.cars): a.kinds.append({kind = game.st.GOODS[j.g].car, g = j.g, load = 1.0})
+		var e := fleet(a); var j: Dictionary = game.st.fleet_job(e, S(a.at), S(idx(e.b if S(a.at).id == e.a else e.a)), e.a); a.job = j; a.dest = idx(j.to); a.kinds = [{kind = "loco", eng = e.get("eng", "loco")}, {kind = "tender"}]; for k in int(j.cars): a.kinds.append({kind = game.st.GOODS[j.g].car, g = j.g, load = 1.0})
 	else:
-		a.dest = [2, [0, 2][randi() % 2], 0][a.at]; var g: String = [["grain", "goods", "tools"], ["logs", "lumber"], ["coal", "ore"]][a.at][randi() % [3, 2, 2][a.at]]; a.job = {g = g, cars = randi_range(3, 5), to = S(a.dest).id}; a.kinds = [{kind = "loco"}, {kind = "tender"}]; for k in int(a.job.cars): a.kinds.append({kind = game.st.GOODS[g].car, g = g, load = 1.0})
+		a.dest = [2, [0, 2][randi() % 2], 0][a.at]; var g: String = [["grain", "goods", "tools"], ["logs", "lumber"], ["coal", "ore"]][a.at][randi() % [3, 2, 2][a.at]]; a.job = {g = g, cars = randi_range(3, 5), to = S(a.dest).id}; a.kinds = [{kind = "loco", eng = ["deca", "loco", "ten"][randi() % 3]}, {kind = "tender"}]; for k in int(a.job.cars): a.kinds.append({kind = game.st.GOODS[g].car, g = g, load = 1.0})
 	a.len = 0.0; for k in a.kinds: a.len += SPEC[k.kind].front + SPEC[k.kind].rear
 	_hide(a); a.mode = "wait"; a.hold = 0.0
 func _arrived(a: Dictionary) -> void:
@@ -131,7 +131,7 @@ func _hide(a: Dictionary) -> void:
 func _show(a: Dictionary) -> void:
 	var lv: Color = game.LIVERY[int(fleet(a).livery)] if a.own else Color(.028, .030, .036)
 	for k in a.kinds:
-		var mn: String = "flatm" if k.get("g", "") == "tools" else k.kind; var m := Kit.model(mn); add_child(m); a.nodes.append(m); Kit.paint(m, lv if k.kind != "coach" else Color(.03, .05, .12), Color(.42, .05, .025) if a.own else Color(.16, .10, .04), .35)
+		var mn: String = "flatm" if k.get("g", "") == "tools" else (k.get("eng", "loco") if k.kind == "loco" else k.kind); var m := Kit.model(mn); add_child(m); a.nodes.append(m); Kit.paint(m, lv if k.kind != "coach" else Color(.03, .05, .12), Color(.42, .05, .025) if a.own else Color(.16, .10, .04), .35)
 		if k.kind == "boxcar": Kit.sign_text(m, "F.B. & CO" if a.own else "N.V.R.", Color(.92, .9, .84), Color(.26, .045, .03) if a.own else Color(.13, .08, .035))
 		for q in m.find_children("*", "GeometryInstance3D", true, false): q.visibility_range_end = 900.0
 		Kit.light(m, mn, 900.0); Kit.paint(m, lv if k.kind != "coach" else Color(.03, .05, .12), Color(.42, .06, .04) if a.own else Color(.13, .10, .08), .4)

@@ -49,7 +49,7 @@ func update(dt: float) -> void:
 		var ex: float = st.exhaust; var rate: float = (v + st.slip) / (TAU * .7) * 4.0
 		if st.parts.wheels < .55 and v > 2.0 and tr.last_beat % 4 == 0: one("clack%d" % (randi() % 4), t * Vector3(0, .6, 0), lerpf(2.0, -14.0, st.parts.wheels / .55), .42)
 		if ex > .02 or st.chest > 6.0:
-			var p: AudioStreamPlayer3D = chuffs[ci]; ci = (ci + 1) % chuffs.size(); p.stream = snd("chuff%d" % ([0, 1, 3, 4, 2, 5, 6, 7][(tr.last_beat + (randi() % 2) * 4) % 8])); p.global_position = t * Vector3(3.9, 4.8, 0); p.pitch_scale = lerpf(.80, 1.06, clampf(rate / 14.0, 0, 1)) * randf_range(.97, 1.03) * [1.0, .965, 1.02, .98][tr.last_beat % 4]; p.volume_db = linear_to_db(clampf(.10 + ex * 1.05, .03, 1.2)) + [0.0, -1.4, -.3, -1.0][tr.last_beat % 4] - clampf(rate - 9.0, 0, 9) * .55 + 2.0 - (1.0 - st.parts.valves) * [0.0, 14.0, 2.0, 9.0][tr.last_beat % 4]; p.play()
+			var p: AudioStreamPlayer3D = chuffs[ci]; ci = (ci + 1) % chuffs.size(); p.stream = snd("chuff%d" % ([0, 1, 3, 4, 2, 5, 6, 7][(tr.last_beat + (randi() % 2) * 4) % 8])); p.global_position = t * Vector3(3.9, 4.8, 0); p.pitch_scale = float(st.TYPES[st.kind].tone) * lerpf(.80, 1.06, clampf(rate / 14.0, 0, 1)) * randf_range(.97, 1.03) * [1.0, .965, 1.02, .98][tr.last_beat % 4]; p.volume_db = linear_to_db(clampf(.10 + ex * 1.05, .03, 1.2)) + [0.0, -1.4, -.3, -1.0][tr.last_beat % 4] - clampf(rate - 9.0, 0, 9) * .55 + 2.0 - (1.0 - st.parts.valves) * [0.0, 14.0, 2.0, 9.0][tr.last_beat % 4]; p.play()
 		elif v > .4 and tr.last_beat % 2 == 0: one("clack%d" % (randi() % 4), t * Vector3(0, .7, 0), -24.0, .62)
 	if tr.beat2 and tr.steam2 and (tr.steam2.exhaust > .02):
 		var p2: AudioStreamPlayer3D = chuffs[ci]; ci = (ci + 1) % chuffs.size(); p2.stream = snd("chuff%d" % (randi() % 8)); p2.global_position = tr.nodes[2].global_transform * Vector3(3.9, 4.8, 0); p2.pitch_scale = randf_range(.88, .95); p2.volume_db = linear_to_db(clampf(.08 + tr.steam2.exhaust * .8, .03, 1.0)) - 3.0; p2.play()
@@ -70,9 +70,9 @@ func update(dt: float) -> void:
 	lv(loops.roll_loop, pow(clampf(v / 17.0, 0, 1), .8) * .9, dt); loops.roll_loop.pitch_scale = lerpf(.62, 1.15, clampf(v / 20.0, 0, 1)); lv(loops.boiler_loop, .16 + st.heat * .16, dt)
 	lv(loops.hiss_loop, tr.cocks_open * .55 + (st.regulator * .06 if st.chest > 5.0 else 0.0) + clampf(st.brake_cyl - st.brake, 0, 1) * .5 + st.leak * 1.5, dt); lv(loops.safety_loop, .8 if st.safety else 0.0, dt); lv(loops.inj, .22 if st.injector and st.tender_water > 1 else 0.0, dt)
 	lv(loops.brake_loop, st.brake_cyl * clampf(v / 1.5, 0, 1) * clampf(1.0 - (v - 3.0) / 9.0, 0, 1) * .5, dt); loops.brake_loop.pitch_scale = lerpf(.8, 1.02, clampf(v / 6.0, 0, 1)); var sq: float = maxf(get_parent().squeal, clampf(st.hot - .3, 0, .7) * .8 * clampf(v / 3.0, 0, 1)); lv(loops.squeal, sq * .42 * (.75 + .25 * sin(Time.get_ticks_msec() * .0023)), dt); loops.squeal.pitch_scale = 1.32 + .1 * sin(Time.get_ticks_msec() * .0011)
-	var wh: bool = tr.whistle and st.psi > 20.0; if wh and not was_whistle: one("whistle_start", t * Vector3(-1, 4, 0), 6.0, lerpf(.86, 1.0, clampf(st.psi / 150.0, 0, 1)))
+	var wh: bool = tr.whistle and st.psi > 20.0; if wh and not was_whistle: one("whistle_start", t * Vector3(-1, 4, 0), 6.0, float({"ten": 1.18, "deca": .80}.get(st.kind, 1.0)) * lerpf(.86, 1.0, clampf(st.psi / 150.0, 0, 1)))
 	if was_whistle and not wh: one("whistle_end", t * Vector3(-1, 4, 0), 3.0)
-	was_whistle = wh; wl = move_toward(wl, 1.0 if wh else 0.0, dt * (1.6 if wh else 9.0)); loops.whistle_loop.volume_db = linear_to_db(maxf(wl * 1.3, .00005)); loops.whistle_loop.pitch_scale = lerpf(.86, 1.0, clampf(st.psi / 150.0, 0, 1))
+	was_whistle = wh; wl = move_toward(wl, 1.0 if wh else 0.0, dt * (1.6 if wh else 9.0)); loops.whistle_loop.volume_db = linear_to_db(maxf(wl * 1.3, .00005)); loops.whistle_loop.pitch_scale = float({"ten": 1.18, "deca": .80}.get(st.kind, 1.0)) * lerpf(.86, 1.0, clampf(st.psi / 150.0, 0, 1))
 	if tr.bell_on: 
 		var sd := int(tr.bell_ph / PI); if sd != bell_side: bell_side = sd; one("bell", t * Vector3(1.7, 3.8, 0), -2.0)
 	if tr.door_open > .3 and was_door <= .3: one("door", t * Vector3(-2.9, 2.1, 0), -5.0)

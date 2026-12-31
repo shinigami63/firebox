@@ -1,11 +1,18 @@
 extends RefCounted
 # Real(ish) steam engine model in SI units. No nodes, so it can be tested on its own.
 
-const BORE := 0.508
+# engine types: driver radius, cylinder bore, weight, weight on the drivers, firebox, sound
+const TYPES := {
+	"loco": {name = "Consolidation", wheels = "2-8-0", wheel = .70, bore = .508, mass = 62000.0, adh = 54000.0, grate = 1.0, tone = 1.0},
+	"ten": {name = "Ten-wheeler", wheels = "4-6-0", wheel = .92, bore = .545, mass = 66000.0, adh = 49000.0, grate = 1.08, tone = 1.10},
+	"deca": {name = "Decapod", wheels = "2-10-0", wheel = .60, bore = .572, mass = 82000.0, adh = 73000.0, grate = 1.22, tone = .84}}
+var kind := "loco"
+var bore := .508
+var wheel := .70
+var adh := 54000.0
+var big := 1.0               # firebox of this type
+func become(k: String) -> void: var q: Dictionary = TYPES.get(k, TYPES.loco); kind = k; bore = q.bore; wheel = q.wheel; adh = q.adh; big = q.grate
 const STROKE := 0.61
-const WHEEL := 0.70          # driver radius, m
-const LOCO_MASS := 62000.0
-const ADH_MASS := 54000.0
 
 # condition and upgrades (set by the game)
 var max_psi := 160.0
@@ -84,7 +91,7 @@ func step(dt: float, v: float, wet: float, frozen := 0.0) -> void:
 	var catch_ := minf(fresh, (0.55 + heat * 1.1) * dt * (0.5 + draft))
 	fresh -= catch_; fire += catch_
 	var depth := clampf(fire / 190.0, 0.0, 1.0) * (1.0 - clampf((fire + fresh - 330.0) / 160.0, 0.0, 0.7))
-	burn = 0.25 * grate * depth * draft / 1.15 * (0.55 + 0.45 * heat)
+	burn = 0.25 * grate * big * depth * draft / 1.15 * (0.55 + 0.45 * heat)
 	if plug_blown: burn = 0.0; fire = maxf(0.0, fire - 14.0 * dt)
 	fire = maxf(0.0, fire - burn * dt)
 	var tgt := clampf(depth * (0.45 + 0.6 * draft) - fresh * 0.0022 - door * 0.10, 0.0, 1.0)
@@ -110,24 +117,24 @@ func step(dt: float, v: float, wet: float, frozen := 0.0) -> void:
 	# --- cylinders
 	var cut := absf(reverser); var dir := signf(reverser)
 	var w := absf(v) + absf(slip)
-	var rps := w / (TAU * WHEEL)
+	var rps := w / (TAU * wheel)
 	var open := pow(clampf(regulator, 0.0, 1.0), 1.4)
 	var flow_drop := clampf(steam_use / maxf(0.05, open * 4.6), 0.0, 0.9)
 	var ctgt: float = psi * (0.0 if regulator < 0.02 or broken else clampf(open * 3.2, 0.0, 1.0)) * (1.0 - 0.45 * flow_drop) * lerpf(.86, 1.0, parts.pipes)
 	chest = lerpf(chest, ctgt, clampf(dt * (3.0 if ctgt > chest else 1.6), 0.0, 1.0))
 	var expn := cut * (1.0 - log(maxf(cut, 0.05))) if cut > 0.04 else 0.0
-	var back := 2.0 + w * w * 0.045 * cut
+	var back := 2.0 + w * w * 0.045 * cut * (.49 / (wheel * wheel))
 	var mep := maxf(0.0, chest * minf(expn, 0.97) - back) if cut > 0.04 else 0.0
 	if chest < 3.0: mep = 0.0
 	var torque_var: float = 1.0 + (1.0 - parts.valves) * .22 * sin(2.0 * phase + .6) + 0.13 * cos(4.0 * phase) * clampf(1.0 - rps * 0.4, 0.0, 1.0)
-	var pull: float = 0.85 * mep * 6895.0 * BORE * BORE * STROKE / (WHEEL * 2.0) * cyl * lerpf(0.74, 1.0, parts.valves) * torque_var
+	var pull: float = 0.85 * mep * 6895.0 * bore * bore * STROKE / (wheel * 2.0) * cyl * lerpf(0.74, 1.0, parts.valves) * torque_var
 	var rho := 0.45 + chest * 0.0325
-	steam_use = 4.0 * PI * 0.25 * BORE * BORE * STROKE * cut * rho * rps * 1.22 if chest > 3.0 and cut > 0.04 else 0.0
+	steam_use = 4.0 * PI * 0.25 * bore * bore * STROKE * cut * rho * rps * 1.22 if chest > 3.0 and cut > 0.04 else 0.0
 	exhaust = clampf(mep / 95.0, 0.0, 1.0) * clampf(0.35 + cut, 0.0, 1.0)
 	# --- adhesion
 	var mu := lerpf(0.27, 0.17, wet)
 	if sand and sand_left > 0.0: mu += 0.09; sand_left = maxf(0.0, sand_left - dt / 240.0)
-	var lim: float = ADH_MASS * 9.81 * mu * lerpf(.86, 1.0, parts.wheels)
+	var lim: float = adh * 9.81 * mu * lerpf(.86, 1.0, parts.wheels)
 	if slip > 0.05: lim *= 0.72
 	grip = clampf(1.0 - pull / maxf(lim, 1.0), 0.0, 1.0)
 	if pull > lim or slip > 0.05:
@@ -136,7 +143,7 @@ func step(dt: float, v: float, wet: float, frozen := 0.0) -> void:
 	else:
 		slip = 0.0; te = pull * dir
 	var wheel_v := v + slip * dir
-	phase = fposmod(phase + wheel_v / WHEEL * dt, TAU)
+	phase = fposmod(phase + wheel_v / wheel * dt, TAU)
 	# --- wear, by use
 	var av := absf(v); var km := av * dt / 1000.0
 	oil = maxf(0.0, oil - km / 42.0)

@@ -144,7 +144,7 @@ func place(k: String) -> void:
 		"saloon": say_as("barkeep", one("bar_")); saloon(nm)
 		"store": say_as("keeper", one("store_")); store(nm)
 		"stable": say_as("stable", one("stab_")); stable()
-		"shed": shed()
+		"shed": shed() if t == "millbrook" else works()
 		"hotel": say_as("nurse", one("hotel_")); hotel(nm)
 		"house0", "house1", "house2", "house3", "farm": house(t, q)
 		"church": church(t)
@@ -315,6 +315,43 @@ func _strike() -> void:
 	var k := randf(); fish_t = 0.0; put("fish", 3 if k >= .9 else 1); me().mood = minf(1.0, me().mood + .05); _fished(["A small one. It counts.", "A good trout. Supper is settled.", "A big one! People will not believe you."][0 if k < .45 else (1 if k < .9 else 2)])
 func _fished(t: String) -> void:
 	game._pass(.4); open("fishd", "Fishing", "%d fish in your bag" % bag("fish"), "Pack up"); text(t, D.CREAM, 26); body.add_child(ui.btn("Throw the line again", fish, true)); if bag("fish") > 0: body.add_child(ui.btn("Eat one by the water", func(): put("fish", -1); me().ate = int(st().d.day); me().rest = minf(1.0, me().rest + .03); _fished("Salt would have helped. It's still the best thing you've eaten this week.")))
+# ---------- the engine works: choose a type, shape her, and wait while she is built
+const ENG := [["ten", 5200.0, 4, "Big wheels and a long stride. Runs fast and light on coal. Slips on steep, wet rail with a heavy train."], ["loco", 3900.0, 3, "Eight driving wheels. Does everything well and nothing best. The engine you know, new."], ["deca", 6900.0, 6, "Ten small wheels, a huge boiler. Pulls half as much again up a mountain. Slow, thirsty, and nothing moves her once she's in a hurry to stop."]]
+const FIT := [["press", "Boiler pressure", ["150 psi", "170 psi, +$420", "195 psi, +$1,300"], [0.0, 420.0, 1300.0]], ["tend", "Tender", ["Standard", "Long-run tender, +$380"], [0.0, 380.0]], ["steam", "Steam", ["Ordinary", "Superheated, +$900"], [0.0, 900.0]]]
+var want := {k = 0, press = 0, tend = 0, steam = 0, liv = 3, nm = 0}
+const ENAMES := ["Meridian", "Clementine", "Iron Duke", "Evening Star", "Constance", "Old Thunder", "Marigold", "Pathfinder", "Queen of the Pass", "Sarah Jane"]
+func works() -> void:
+	var t: String = game.foot.here(); var d: Dictionary = st().d; var O = d.get("order"); open("works", "Engine works", "Built to order in %s" % life().nm(t)); var S = load("res://game/steam.gd")
+	if O != null:
+		var q: Dictionary = S.TYPES[O.eng]; var left: int = int(O.ready) - int(d.day)
+		text("%s, a %s %s." % [O.name, q.name, q.wheels], D.CREAM, 26)
+		if O.at != t: text("She's being built in %s." % life().nm(O.at)); return
+		if left > 0: text(["The boiler is in the shop. Riveters start at six.", "She has wheels. She has no idea what for, yet.", "They're setting the valves. Ready tomorrow."][clampi(3 - left, 0, 2)] + " %d %s to go." % [left, "day" if left == 1 else "days"], D.CREAM); return
+		text("She's on the track outside, painted and in steam. Nobody has ever driven her."); offer("Take her out", ("%s goes to your other engines and stays at %s." % [d.get("ename", "Your engine"), life().nm(d.at)]) if d.own else "She's yours. You'll run your own company now.", "Pay " + cash(O.due), _collect, d.cash >= O.due); return
+	for i in ENG.size():
+		var q: Dictionary = S.TYPES[ENG[i][0]]; offer("%s, %s" % [q.name, q.wheels], ENG[i][3], cash(ENG[i][1]), func(): want.k = i; works(), true, want.k == i)
+	var pr: float = ENG[want.k][1]
+	for f in FIT:
+		pr += f[3][want[f[0]]]; offer(f[1], f[2][want[f[0]]], "Change", func(): want[f[0]] = (want[f[0]] + 1) % f[2].size(); works(), true, false)
+	var h: HBoxContainer = ui.hb(10); body.add_child(h); var pl: Label = ui.lab("Paint", 24, D.CREAM, ui.F7); pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(pl)
+	for i in game.LIVERY.size(): var b := Button.new(); b.custom_minimum_size = Vector2(62, 54); b.add_theme_stylebox_override("normal", ui.box(game.LIVERY[i].linear_to_srgb().lightened(.08), 10, 4 if want.liv == i else 1, D.CREAM if want.liv == i else D.LINE)); b.pressed.connect(func(): want.liv = i; works()); h.add_child(b)
+	offer("Name: %s" % ENAMES[want.nm], "It goes on a brass plate.", "Another", func(): want.nm = (want.nm + 1) % ENAMES.size(); works(), true, false)
+	offer("Order her, %s" % cash(pr), "Half now, half when you take her out. About %d days." % ENG[want.k][2], "Pay " + cash(pr * .5), func(): if pay(pr * .5, "Engine ordered in %s" % life().nm(t)): d.order = {eng = ENG[want.k][0], press = want.press, tend = want.tend, steam = want.steam, liv = want.liv, name = ENAMES[want.nm], ready = int(d.day) + ENG[want.k][2], at = t, due = pr * .5}; d.book.append([int(d.day), "engine", "You ordered %s." % ENAMES[want.nm], ""]); game.sound.ui("coin", -4); game._keep(); works(), d.cash >= pr * .5)
+	if d.cash < pr * .5: text("Half of her is %s. You have %s." % [cash(pr * .5), cash(d.cash)])
+func _collect() -> void:
+	var d: Dictionary = st().d; var O: Dictionary = d.order; if not pay(O.due, "Collected %s" % O.name): return
+	game._keep(); if d.own: d.fleet.append(_parked())
+	d.own = true; d.eng = O.eng; d.ename = O.name; d.ups = (["tubes"] if O.press >= 1 else []) + (["high"] if O.press == 2 else []) + (["tender"] if O.tend else []) + (["super"] if O.steam else []); for k in d.parts: d.parts[k] = 1.0
+	d.livery = O.liv; d.at = O.at; d.oil = 1.0; d.order = null; d.coal = 5000.0; d.water = 19000.0; d.credit = maxf(d.credit, 3000.0); _climb("You took %s out of the works." % O.name)
+func _parked() -> Dictionary:       # the engine you leave behind joins the others
+	var d: Dictionary = st().d; var c := 0.0; for k in d.parts: c += float(d.parts[k]) / d.parts.size()
+	return {name = d.get("ename", "Old Faithful"), eng = d.get("eng", "loco"), ups = d.ups.duplicate(), cond = c, at = d.at, livery = int(d.livery), crew = "", on = false, a = d.at, b = "millbrook", trips = 0, earned = 0.0}
+func swap(e: Dictionary) -> void:     # climb onto another engine of yours that stands here
+	var d: Dictionary = st().d; game._keep(); var mine := _parked(); mine.trips = e.trips; d.fleet[d.fleet.find(e)] = mine; d.eng = e.get("eng", "loco"); d.ename = e.name; d.ups = e.get("ups", []); d.livery = e.livery; for k in d.parts: d.parts[k] = clampf(e.cond, .05, 1.0)
+	_climb("")
+func _climb(line: String) -> void:
+	var d: Dictionary = st().d; var s = game.tr.steam; st().apply(s); s.broken = false; s.fault = ""; s.fire = 170.0; s.psi = 125.0; s.water = .7; s.heat = .5; game.tr.livery = game.LIVERY[int(d.livery)]; if line != "": d.book.append([int(d.day), "engine", line, ""])
+	st().make_jobs(game.world.reach(d.at)); st().save(); game.sound.ui("whistle_start", -6.0); ui.close(); game._fade(func(): game.foot.end(); game._stand(); game.enter_office())
 # ---------- your father's engine
 func shed() -> void:
 	var F = st().d.get("father"); open("shed", "Rosalind", "Your father's engine"); if F == null: text("Dust, a workbench, and a lot of quiet."); return
@@ -331,8 +368,8 @@ func fix(k: String) -> void:
 	if not pay(SHED[k][1], SHED[k][0]): return
 	st().d.father.parts.append(k); game.sound.ui("clack2"); ui.close(); await game._fade(func(): game._pass(SHED[k][2])); me().rest = maxf(.1, me().rest - .25); shed()
 func light() -> void:
-	var d: Dictionary = st().d; d.father.done = true; game.world.towns.redo("millbrook"); d.own = true; d.credit = 1500.0 + d.rep * 90.0; d.ups = []; for k in d.parts: d.parts[k] = randf_range(.74, .86)
-	d.oil = .9; st().apply(game.tr.steam); game.say_line("shed_2"); st().make_jobs(game.world.info.stations); d.book.append([int(d.day), "engine", "Rosalind ran again.", ""]); game.sound.ui("whistle", -6.0); game._keep(); ui.close(); ui.toast("Rosalind is yours. You run your own loads now")
+	var d: Dictionary = st().d; d.father.done = true; game.world.towns.redo("millbrook"); d.own = true; d.eng = "loco"; d.ename = "Rosalind"; d.credit = 1500.0 + d.rep * 90.0; d.ups = []; for k in d.parts: d.parts[k] = randf_range(.74, .86)
+	d.oil = .9; st().apply(game.tr.steam); game.say_line("shed_2"); st().make_jobs(game.world.info.stations); d.book.append([int(d.day), "engine", "Rosalind ran again.", ""]); game.sound.ui("whistle_start", -6.0); game._keep(); ui.close(); ui.toast("Rosalind is yours. You run your own loads now")
 # ---------- notebook
 func notebook(tab := "you") -> void:
 	open("note", "%s %s" % [me().f, me().l], "Notebook", "Close", func(): cur = ""; ui.close()); var tabs: HBoxContainer = ui.hb(8); body.add_child(tabs)

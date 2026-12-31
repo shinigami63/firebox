@@ -71,7 +71,7 @@ func make(kinds: Array, s: float, d: int) -> void:
 	for n in nodes: n.queue_free()
 	nodes.clear(); con.setup(kinds, s, d, SPEC)
 	for q in con.veh:
-		var mn: String = "flatm" if q.g == "tools" and q.kind == "flat" else q.kind; var m := Kit.model(mn); Kit.light(m, mn, 2600.0); add_child(m); nodes.append(m)
+		var mn: String = "flatm" if q.g == "tools" and q.kind == "flat" else (q.eng if q.kind == "loco" else q.kind); var m := Kit.model(mn); Kit.light(m, mn, 2600.0); add_child(m); nodes.append(m)
 		if q.kind == "boxcar": Kit.sign_text(m, "F.B. & CO", Color(.92, .9, .84), Color(.26, .045, .03))
 		var ld := m.find_child("load", true, false); if ld: ld.visible = q.load > 0.0
 	L.clear(); base.clear()
@@ -86,7 +86,7 @@ func make(kinds: Array, s: float, d: int) -> void:
 	repaint(); place()
 func double() -> bool: return con.veh.size() > 3 and con.veh[2].kind == "loco"
 func set_second(cond: float, col: Color) -> void:
-	steam2 = Steam.new(); liv2 = col; for k in steam2.parts: steam2.parts[k] = cond
+	steam2 = Steam.new(); steam2.become(con.veh[2].eng); liv2 = col; for k in steam2.parts: steam2.parts[k] = cond
 	steam2.fire = 210.0; steam2.heat = .7; steam2.psi = 142.0; steam2.water = .7; steam2.tender_coal = steam2.coal_cap; steam2.tender_water = steam2.water_cap; lag = 0.0; repaint()
 func _crew(dt: float, v: float, wet: float) -> void:      # the second crew follows your lead, a moment behind
 	var a = steam2; lag = lerpf(lag, steam.regulator if steam.brake_cyl < .25 else 0.0, clampf(dt * .9, 0, 1)); a.regulator = 0.0 if lag < .04 else lag; a.reverser = signf(steam.reverser) * clampf(.78 - absf(v) * .045, .30, .78) if absf(steam.reverser) > .05 else 0.0; a.sand = steam.sand; a.injector = a.water < .62 or (a.injector and a.water < .74); a.blower = a.psi < 110.0 and a.draft < .4
@@ -156,8 +156,8 @@ func animate(dt: float) -> void:
 	var dk := maxf(world.night, tunnel); head.global_transform = Transform3D(Basis.looking_at(t.basis.x - Vector3(0, .035, 0), Vector3.UP), t * Vector3(4.95, 3.84, 0)); head.light_energy = dk * 7.0; head.visible = dk > .03
 
 func rods(P: Dictionary, B: Dictionary, ph: float, roll: float) -> void:
-	for i in 4: P["drv%d" % i].rotation.z = -ph
-	P["pilotw"].rotation.z = -fposmod(roll / .42, TAU)
+	for i in 5: if P.has("drv%d" % i): P["drv%d" % i].rotation.z = -ph
+	for n in ["pilotw", "pilotw2"]: if P.has(n): P[n].rotation.z = -fposmod(roll / B[n].y, TAU)
 	for sd in ["L", "R"]:
 		var th := (0.0 if sd == "L" else PI / 2) - ph; var px := cos(th) * CR; var py := sin(th) * CR
 		P["side" + sd].position = B["side" + sd] + Vector3(px, py, 0); P["main" + sd].position = B["main" + sd] + Vector3(px, py, 0); P["main" + sd].rotation.z = asin(-py / LR)
