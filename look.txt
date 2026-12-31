@@ -1,0 +1,8 @@
+# 1798747027
+cen | test_hotel | 8.0 front room folk | cen
+port | test_hotel | 19.0 front room in | port
+ship | test_hotel | 12.7 front room | ship
+red | test_hotel | 21.0 room desk page | red
+millnight | test_hotel | 22.0 front door room | 
+millday | test_hotel | 8.0 front door in folk talk | 
+saloon | test_see | bar swing porch | 
