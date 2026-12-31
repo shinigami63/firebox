@@ -18,11 +18,19 @@ var h := 1.7
 var walk_to: Array = []          # points to walk through, one after the other
 var walk_done: Callable
 var speed := 1.35
+var sit := false              # on a chair 45 cm high
 var ih := -1; var ineck := -1
 var bs := {}
 var mood := "calm"            # calm, happy, sad, angry, tired
 var ml := {}
 const MOODS := {"calm": {}, "happy": {"smile": .65, "squint": .25}, "sad": {"sad": .8}, "angry": {"angry": .85, "press": .3}, "tired": {"squint": .55, "sad": .25}}
+var bn := {}
+func _seat() -> void:            # the captured upper body on a sitting lower body
+	if bn.is_empty(): for b in ["hips", "leg1.L", "leg2.L", "foot.L", "leg1.R", "leg2.R", "foot.R", "arm1.L", "arm1.R", "arm2.L", "arm2.R", "spine1"]: bn[b] = sk.find_bone(b)
+	var X := Vector3.RIGHT; var hp := sk.get_bone_pose_position(bn.hips); sk.set_bone_pose_position(bn.hips, Vector3(hp.x * .3, .56, -.10)); sk.set_bone_pose_rotation(bn.hips, Quaternion(X, -PI / 2 - .06))
+	for e in [["L", 1.0], ["R", -1.0]]:
+		sk.set_bone_pose_rotation(bn["leg1." + e[0]], Quaternion(Vector3(0, 0, 1), e[1] * .10) * Quaternion(X, -1.42)); sk.set_bone_pose_rotation(bn["leg2." + e[0]], Quaternion(X, 1.38)); sk.set_bone_pose_rotation(bn["foot." + e[0]], Quaternion(X, .06))
+		var a: int = bn["arm1." + e[0]]; sk.set_bone_pose_rotation(a, Quaternion(X, -.42) * sk.get_bone_pose_rotation(a)); var f: int = bn["arm2." + e[0]]; sk.set_bone_pose_rotation(f, Quaternion(X, -.75) * sk.get_bone_pose_rotation(f))
 static var asked := {}
 static var keep := {}
 static func ready_for(n: String) -> bool:        # load a person in the background first, so nothing stutters
@@ -65,6 +73,7 @@ func _process(dt: float) -> void:
 		else:
 			rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), minf(1.0, dt * 6.0)); position += d / l * minf(l, speed * dt); play("walk", .25)
 	ap.advance(dt)
+	if sit: _seat()
 	# head and eyes follow, within what a neck can do
 	var want := Vector2.ZERO
 	if look_at_pt != null:

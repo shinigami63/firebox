@@ -165,6 +165,7 @@ func _country() -> void:
 	for id in ["south", "north", "east"]: for q in J[id]: seen[q.id] = 1; towns.plan(q.id, q.name, KD[q.id], 3 if q.id == "port" else (2 if q.id in ["cen", "ship", "red"] else 1), _level(land.frame(id, float(q.s))), true, land.ground)
 	for q in land.info.places: if not seen.has(q.id) and not KINDS.has(q.id): towns.plan(q.id, q.name, q.kind, 0 if hash(q.id) % 3 else 1, Transform3D(Basis(Vector3.UP, float(hash(q.id) % 628) * .01), Vector3(q.x, land.ground(q.x, q.z), q.z)), false, land.ground)
 	for q in towns.home_pads.slice(hp): land._bucket(land.pads, q, q[0] - q[2] - 10, q[1] - q[2] - 10, q[0] + q[2] + 10, q[1] + q[2] + 10)
+	works = load("res://game/works.gd").new(); works.world = self; add_child(works)
 	# one long main line: the sea, the home valley, the mountains
 	off = (S.size() / 3) * 2.0; var P := S.duplicate(); P.append_array(track.P); P.append_array(NN); var home_len: float = track.length + 2.0; track.set_points(P)
 	info.tunnel = [info.tunnel[0] + off, info.tunnel[1] + off]; info.bridge = [info.bridge[0] + off, info.bridge[1] + off]; info.home = info.stations; var st := []
@@ -402,6 +403,8 @@ func _wires(xs: Array) -> void:
 	if not any: return
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/wire.gdshader"); mi.material_override = m; mi.visibility_range_end = 330.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
+var tun_mat: ShaderMaterial
+var works: Node3D
 func _tunnel() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var a: float = info.tunnel[0] + 1.0; var b: float = info.tunnel[1] - 1.0; var k := int((b - a) / 4.0); var seg := 16; var prof := []
 	prof.append(Vector2(2.72, -.75)); for i in seg + 1: prof.append(Vector2(cos(PI * i / seg) * 2.72, 3.1 + sin(PI * i / seg) * 2.86))
@@ -414,10 +417,11 @@ func _tunnel() -> void:
 	var m := prof.size()
 	for i in k: for j in m - 1: for q in [0, 1, m, 1, m + 1, m]: st.add_index(i * m + j + q)
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); var mt := ShaderMaterial.new(); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode cull_disabled, ambient_light_disabled; uniform sampler2DArray tex : source_color, filter_linear_mipmap, repeat_enable; varying float ed; uniform vec2 rng; void vertex(){ ed = min(UV.x - 0.0, rng.y - UV.x) / 0.22; } void fragment(){ vec3 c = texture(tex, vec3(UV, 2.0)).rgb; ALBEDO = c * 0.55; ROUGHNESS = 0.75; EMISSION = c * (0.004 + 0.32 * exp(-ed * 0.16)); }"; mt.shader = sh; mt.set_shader_parameter("tex", load("res://tex/mat_arr.jpg")); mt.set_shader_parameter("rng", Vector2(0, k * 4.0 * .22)); mi.material_override = mt; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+	tun_mat = mt
 
 func in_tunnel(s: float) -> float:
 	var r := clampf(minf(s - info.tunnel[0], info.tunnel[1] - s) / 14.0, 0.0, 1.0)
-	for t in info.get("works", []): if t[0] == "tunnels": r = maxf(r, clampf(minf(s - t[1], t[2] - s) / 14.0, 0.0, 1.0))
+	for t in info.get("tunnels", []): r = maxf(r, clampf(minf(s - t[0], t[1] - s) / 14.0, 0.0, 1.0))
 	return r
 
 func season() -> int: return int((day - 1) / 6) % 4       # spring, summer, autumn, winter
@@ -452,7 +456,7 @@ func update(dt: float, cam: Vector3, budget := 2) -> void:
 	for g in signals:
 		var clear: bool = not g.red; g.node.rotation.x = lerpf(g.node.rotation.x, (.75 if clear else 0.0), clampf(dt * 2, 0, 1))
 	env.fog_height = lerpf(env.fog_height, (land.height(cam.x, cam.z) if land else 40.0) - 14.0, 1.0 if dt > .5 else dt * .6)
-	if land: land.update(dt, cam, budget > 100); towns.update(dt, cam, budget > 100)
+	if land: land.update(dt, cam, budget > 100); towns.update(dt, cam, budget > 100); works.update(dt, cam, budget > 100)
 	tick -= dt; if tick > 0.0 and cam.distance_to(last_cam) < 9.0: return
 	tick = .12
 	var hv := maxf(absf(cam.x), absf(cam.z)) < 7000.0 or land == null

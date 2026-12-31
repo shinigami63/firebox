@@ -10,6 +10,7 @@ var moved := 0.0
 var pinch := 0.0
 var sel := ""
 var plan := {}
+var law := {}                # owners you go to court against
 var info: VBoxContainer
 var grade := .022
 var from_id := ""
@@ -43,6 +44,7 @@ func side() -> void:
 		btn("Ask Amos what it takes", ask, plan.is_empty())
 	if not plan.is_empty(): show_plan()
 func ask() -> void:
+	law.clear()
 	var f: Dictionary = start(); var e := end(); if f.is_empty(): plan = {}; return
 	var p: Dictionary = load("res://game/survey.gd").new(game.world).plan(f, S(), grade, e); if e == "" and p.has("P"): p.ok = false; p.why.append("The last stake has to stand within a kilometre of a village without a railway.")
 	plan = p; side(); game.say("f_ok" if p.ok and p.tun + p.brg < 300 else ("f_tight" if p.get("radius", 999.0) < 150.0 else ("f_steep" if p.get("tun", 0.0) > 200.0 else "f_surv1")), true)
@@ -59,12 +61,23 @@ func show_plan() -> void:
 	lab("%s to %s, %.1f km" % [game.st.life.nm(plan.from), game.st.life.nm(plan.end) if plan.end != "" else "nowhere yet", plan.L / 1000.0], 24, D.CREAM, F7); var pr := Profile.new(); pr.p = plan; pr.custom_minimum_size = Vector2(0, 120); info.add_child(pr); lab("Steepest %.1f%%, sharpest bend %d m, climbs %d m." % [plan.grade * 100.0, int(minf(plan.radius, 2000.0)), int(plan.climb)])
 	for s in plan.spots.slice(0, 7): btn(s[2], func(): c = s[0]; z = maxf(z, .12))
 	for q in [["track", "Rails and sleepers"], ["dig", "Digging and banks"], ["bridge", "Bridges"], ["tunnel", "Tunnels"], ["land", "Land"]]: if plan.cost[q[0]] > 0: var h: HBoxContainer = game.ui.hb(8); info.add_child(h); var l: Label = game.ui.lab(q[1], 20, D.DIM); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(game.ui.lab(game.ui.money(plan.cost[q[0]]), 21, D.CREAM, F7))
+	if plan.owners.size(): lab("Whose land it crosses", 23, D.CREAM, F7)
+	for o in plan.owners:
+		var P: Dictionary = game.st.life.D.p.get(o.who, {}); var nm: String = "Government land" if o.who == "" else "%s, %s" % [game.st.life.full(P) if P.met else ("A " + game.pages.job(P)), game.st.life.nm(P.t)]; var forced: bool = law.has(o.who)
+		var h: HBoxContainer = game.ui.hb(8); info.add_child(h); var l: Label = game.ui.wrapl(game.ui.lab("%s, %d m" % [nm, int(o.m)], 20, D.EMBER if o.no and not forced else D.DIM)); h.add_child(l); h.add_child(game.ui.lab("by law" if forced else ("won't sell" if o.no else (game.ui.money(o.price) if o.price > 0 else "free")), 21, D.CREAM, F7))
+		if o.no and not forced: btn("Take it by law, $150", func(): law[o.who] = 1; _law(); side())
+	if plan.owners.any(func(o): return o.no and not law.has(o.who)): plan.ok = false; lab("Somebody won't have a railway on his land. Win him over, go around, or use the law. The village will remember which.", 21, D.EMBER)
 	for w in plan.why: lab(w, 22, D.EMBER)
 	var d: Dictionary = game.st.d; var can: bool = plan.ok and d.own and d.cash + maxf(0.0, d.credit - d.loan) >= plan.total; btn("Build it, %s" % game.ui.money(plan.total), build, true, can)
 	if not d.own: lab("You need your own engine first. Nobody builds a railway for a hired driver.")
 	elif plan.ok and not can: lab("You have %s, and the bank would lend %s." % [game.ui.money(d.cash), game.ui.money(maxf(0.0, d.credit - d.loan))])
 	lab("Takes about %d days." % plan.days)
+func _law() -> void: plan.total += 150.0; plan.cost.land += 150.0; plan.ok = plan.why.is_empty()
 func build() -> void:
+	for o in plan.owners:
+		var P: Dictionary = game.st.life.D.p.get(o.who, {}); if P.is_empty(): continue
+		if law.has(o.who): P.u = -80.0; game.st.life.remember(P, "wronged", "me", 5.0); game.st.life.D.t[P.t].u = float(game.st.life.D.t[P.t].u) - 15.0; for q in game.st.life.here(P.t): q.u -= 6.0
+		else: P.c += o.price; P.u = minf(100, P.u + 5.0)
 	var d: Dictionary = game.st.d; game.st.charge(plan.total, "Railway to %s" % game.st.life.nm(plan.end)); var sl: float = plan.L - 130.0
 	d.building = {id = "p%d" % (d.lines.size() + 1), P = Array(plan.P), route = plan.route, js = plan.js, dir = plan.dir, end = plan.end, stops = [{id = plan.end, name = game.st.life.nm(plan.end), s = sl}], ready = int(d.day) + plan.days, cost = plan.total}; game.st.note("Work has started on your line to %s." % game.st.life.nm(plan.end)); d.book.append([int(d.day), "line", "You started a railway to %s." % game.st.life.nm(plan.end), ""]); plan = {}; d.stakes = []; game.sound.ui("coin", -4.0); game._keep(); side()
 class Profile extends Control:

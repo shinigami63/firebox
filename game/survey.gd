@@ -73,13 +73,32 @@ func plan(from: Dictionary, stakes: Array, grade: float, end_id: String) -> Dict
 			run = k; rl = 0
 		rl += 1
 		if k == "" and absf(dh) > 7.5 and (spots.is_empty() or B[i].distance_to(spots[-1][0]) > 500.0): spots.append([B[i], "cut" if dh < 0 else "bank", "%s, %d m" % ["Deep cutting" if dh < 0 else "High bank", int(absf(dh))]])
-	c.track = L * .42; c.land = L * .07; var total := 0.0; for k in c: c[k] = roundf(c[k]); total += c[k]
+	var own := owners(B, step); c.track = L * .42; c.land = 0.0; for o in own: c.land += o.price
+	var total := 0.0; for k in c: c[k] = roundf(c[k]); total += c[k]
 	if tight > 1.0 / 150.0: why.append("A bend is too sharp. Give it more room.")
 	if L < 900.0: why.append("That's hardly a line. It should be at least a kilometre.")
 	var P := PackedFloat32Array(); var fine := B; var tot := int(L / 2.0) + 1; P.resize(tot * 3)
 	for i in tot:
 		var u := i * 2.0 / step; var a := mini(int(u), n - 2); var t := u - a; var p0 := fine[maxi(0, a - 1)]; var p1 := fine[a]; var p2 := fine[a + 1]; var p3 := fine[mini(n - 1, a + 2)]; var q := p1.cubic_interpolate(p2, p0, p3, t); P[i * 3] = q.x; P[i * 3 + 2] = q.y; P[i * 3 + 1] = cubic_interpolate(y[a], y[a + 1], y[maxi(0, a - 1)], y[mini(n - 1, a + 2)], t)
-	return {ok = why.is_empty(), why = why, P = P, js = best.s, dir = best.d, cost = c, total = total, spots = spots, L = L, tun = tun, brg = brg, grade = mxg, climb = climb, y = y, g = g, B = B, radius = 1.0 / maxf(tight, .0001), days = maxi(1, int(ceilf(L / 1600.0 + tun / 120.0 + brg / 180.0))), from = from.id, route = from.route, end = end_id}
+	return {ok = why.is_empty(), why = why, P = P, js = best.s, dir = best.d, cost = c, total = total, spots = spots, L = L, tun = tun, brg = brg, grade = mxg, climb = climb, y = y, g = g, B = B, radius = 1.0 / maxf(tight, .0001), owners = own, days = maxi(1, int(ceilf(L / 1600.0 + tun / 120.0 + brg / 180.0))), from = from.id, route = from.route, end = end_id}
 func _water(p: Vector2) -> float:
 	var best := -999.0; for q in world.land.rivers.get(world.land.ck(p.x, p.y), []): var d: Vector2 = world.land._seg(p.x, p.y, q[0], q[1], q[2], q[3]); if d.x < q[4] * .5 + 8.0: best = maxf(best, lerpf(q[5], q[6], d.y))
 	return best
+
+# whose fields does it cross: real people from the nearest place, and empty government land
+func owners(B: PackedVector2Array, step: float) -> Array:
+	var life = world.get_parent().st.life; var out := {}
+	for i in range(12, B.size() - 20):
+		var c := Vector2i(int(floorf(B[i].x / 1700.0)), int(floorf(B[i].y / 1700.0))); if out.has(c): out[c].m += step; continue
+		var h := absi(hash(c)); var best := ""; var bd := 1e18
+		for q in life.places: var d := Vector2(q.x, q.z).distance_squared_to(B[i]); if d < bd: bd = d; best = q.id
+		var L: Array = life.here(best).filter(func(P): return life.age(P) > 21.0); var g: bool = sqrt(bd) > 4200.0 or h % 5 == 0 or L.is_empty()
+		out[c] = {m = step, who = "" if g else L[h % L.size()].id, town = best, x = B[i].x, z = B[i].y, price = 0.0, no = false}
+	var R := []
+	for c in out:
+		var o: Dictionary = out[c]; if o.m < 60.0: continue
+		if o.who == "": o.price = roundf(o.m * .04)
+		else:
+			var P: Dictionary = life.D.p[o.who]; var k: float = 1.15 + P.n[3] * .8 - P.n[1] * .3; k *= .0 if P.sp == "me" or "me" in P.par or P.u > 62.0 else (.45 if P.u > 28.0 else (1.0 if P.u > -10.0 else 2.2)); o.price = roundf(o.m * .22 * k); o.no = P.u < -30.0 or (P.n[4] > .86 and P.u < 20.0)
+		R.append(o)
+	return R

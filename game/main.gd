@@ -81,7 +81,9 @@ func _ready() -> void:
 	var hl := CanvasLayer.new(); hl.layer = 2; add_child(hl); hud = Hud.new(); hud.tr = tr; hud.world = world; hud.game = self; hl.add_child(hud); hud.pressed.connect(_press); hud.visible = false
 	ui = Ui.new(); ui.game = self; add_child(ui); pages = load("res://game/pages.gd").new(); pages.setup(self); st.biz_income = pages.biz_income; foot = load("res://game/foot.gd").new(); add_child(foot); foot.setup(self); traffic = load("res://game/traffic.gd").new(); add_child(traffic); traffic.setup(self); crowd = load("res://game/crowd.gd").new(); add_child(crowd); crowd.game = self; quality(int(st.d.quality)); st.apply(tr.steam); tr.livery = LIVERY[int(st.d.livery)]; _stand(); world.update(1.0, tr.loco_tf().origin, 9999); await get_tree().process_frame; await get_tree().process_frame
 	await _warm(); splash.done(); to_title(false); ui.root.modulate.a = 0.0; var tw := create_tween(); tw.tween_interval(.6); tw.tween_property(ui.root, "modulate:a", 1.0, .5); _probe()
+var held: Array = []
 func _warm() -> void:
+	for f in ["res://people/horse.glb", "res://people/horse.png", "res://people/horse_n.png", "res://shaders/horse.gdshader", "res://game/map.gd", "res://ui/country.jpg"]: held.append(load(f))
 	splash.set_p("Raising steam", .92); var keep := world.hour; tr.steam.psi = 165.0; tr.steam.chest = 60.0; tr.whistle = true; tr.steam.safety = true; hud.visible = true; mode = "warm"
 	var spots := [[station("millbrook").s, 11.0], [world.off + 2700.0, 11.0], [world.off + 2950.0, 18.4], [station("pinegate").s, 11.0], [world.off + 7300.0, 11.0], [world.info.tunnel[0] - 60.0, 22.0], [world.info.tunnel[0] + 40.0, 11.0], [station("highcrag").s, 11.0], [station(st.d.at).s, keep]]
 	for i in spots.size():

@@ -19,6 +19,9 @@ func _ready():
 	g.world.set_time(10.0, true)
 	for w in W.split(" "):
 		match w:
+			"sit":
+				g.world.set_time(20.0, true); await into("millbrook", "saloon", Vector3(-.4, 0, 1.6)); g.foot.yaw -= .9; for i in 30: g.foot.tf.tick = 0.0; await get_tree().process_frame
+				await shot("sit"); g.world.set_time(11.0, true); await into("millbrook", "hotel", Vector3(-4.3, 0, 10.6)); await shot("porch")
 			"look": for q in OS.get_environment("LOOK").split(";"): var a := q.split(","); var T: Dictionary = g.world.towns.town(a[0]); await goto_(T.base * Vector3(float(a[1]), 0, float(a[2])), T.base.basis.get_euler().y + float(a[3])); await shot(q)
 			"start": await shot("platform")
 			"street": var T: Dictionary = g.world.towns.town("millbrook"); await goto_(T.base * Vector3(-52, 0, T.zs), T.base.basis.get_euler().y - PI / 2); await shot("street")
@@ -47,6 +50,16 @@ func _ready():
 				g.pages.map(); await shot("m"); var m = g.ui.root.get_children()[-1]; m.ask(); var pl: Dictionary = m.plan; print("PLAN ok ", pl.ok, " ", pl.why, " total ", pl.total, " L ", pl.L, " grade ", pl.grade, " R ", pl.radius, " tun ", pl.tun, " brg ", pl.brg, " cost ", pl.cost, " dir ", pl.dir, " days ", pl.days); m.c = Vector2((a.x + v.x) / 2, (a.z + v.z) / 2); m.z = .1; await shot("plan"); m.build(); g.ui.close()
 				g.st.d.building.ready = int(g.st.d.day) + 1; await g.pages.sleep(.9); await get_tree().create_timer(2.0).timeout; print("lines ", g.st.d.lines.size(), " routes ", g.world.routes.keys(), " reach ", g.world.reach("millbrook").map(func(q): return q.id + "/" + q.route)); print("cash ", g.st.d.cash)
 				var id: String = g.st.d.lines[0].id; for s in [300.0, 1500.0, pl.L - 160.0]: var f: Transform3D = g.world.land.frame(id, s); g.world.set_time(10.0, true); await goto_(f.origin + Vector3(0, 0, 0) - f.basis.x * 24.0 + f.basis.z * 9.0, atan2(-f.basis.x.x, -f.basis.x.z)); g.foot.gy = maxf(g.foot.gy, f.origin.y) + 4.0; g.foot.cam_t = Transform3D(); await shot("line at %d" % int(s))
-				var j: Dictionary = g.st._job("goods", g.world.reach("millbrook").filter(func(q): return q.id == "millbrook")[0], g.world.reach("millbrook").filter(func(q): return q.id == OS.get_environment("TO"))[0], RandomNumberGenerator.new()); print(j); g.accept(j); await get_tree().create_timer(3.0).timeout; g.board(); await get_tree().create_timer(3.0).timeout; g.view = 2; await shot("train ready"); print("route ", g.world.route, " s ", g.tr.s_front(), " next ", g.next_station())
+				var j: Dictionary = g.st._job("goods", g.world.reach("millbrook").filter(func(q): return q.id == "millbrook")[0], g.world.reach("millbrook").filter(func(q): return q.id == OS.get_environment("TO"))[0], RandomNumberGenerator.new()); print(j); g.accept(j); await get_tree().create_timer(3.0).timeout; g.board(); await get_tree().create_timer(3.0).timeout; g.view = 2; await shot("train ready"); var tt: Array = g.world.info.tunnels[-1]; print("tunnels ", g.world.info.tunnels, " bridges ", g.world.info.bridges)
+				for q in [[tt[0] - 40.0, 2], [(tt[0] + tt[1]) / 2, 0], [tt[1] + 30.0, 2], [g.world.info.bridges[-1][0] + 20.0, 2]]:
+					var of: float = q[0] - g.tr.s_front()
+					for vv in g.tr.con.veh: vv.s += of
+					g.view = q[1]; g.orbit = Vector2(2.4, .25); g.world.update(1.0, g.tr.loco_tf().origin, 9999); await get_tree().create_timer(1.0).timeout; await shot("at %d" % int(q[0]))
+				var br: Array = g.world.land.lines[id].bridges; var bb: Array = br[-1]
+				for sd in [[60.0, 0.3], [-30.0, 0.9]]:
+					var bf: Transform3D = g.world.land.frame(id, lerpf(bb[0], bb[1], sd[1])); var cp: Vector3 = bf.origin + bf.basis.z * sd[0] - bf.basis.x * 40.0; cp.y = maxf(g.world.height(cp.x, cp.z) + 3.0, bf.origin.y - 14.0)
+					var c := Camera3D.new(); add_child(c); c.far = 4000; c.global_position = cp; c.look_at(bf.origin - Vector3(0, 5, 0)); c.current = true; g.hud.visible = false; await get_tree().create_timer(.5).timeout; c.current = true; await shot("side"); c.queue_free()
+				var tm: Transform3D = g.world.land.frame(id, tt[0] + 30.0); var c2 := Camera3D.new(); add_child(c2); c2.global_position = tm.origin + Vector3(0, 2.4, 0); c2.look_at(tm.origin + tm.basis.x * 40 + Vector3(0, 2.4, 0)); c2.current = true; await get_tree().create_timer(.5).timeout; c2.current = true; await shot("tun")
+				print("route ", g.world.route, " s ", g.tr.s_front(), " next ", g.next_station())
 			"note": g.pages.notebook(); await shot("note"); g.pages.notebook("news"); await shot("news"); g.ui.close()
 	print("DONE"); get_tree().quit()
