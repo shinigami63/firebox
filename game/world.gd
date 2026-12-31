@@ -87,9 +87,9 @@ func _home_towns() -> void:     # level the ground under the three home towns be
 	for o in sw: var e: Array = sw[o]; hts[o] = lerpf(e[1] / e[0], hts[o], smoothstep(1.0, 10.0, e[2]))
 	im.generate_mipmaps(); splat = ImageTexture.create_from_image(im); home_pads = towns.home_pads.duplicate()
 var home_pads: Array = []
-func _clear_trees(B: PackedFloat32Array) -> PackedFloat32Array:     # no trees standing in houses and streets
-	for k in B.size() / 16:
-		var o := k * 16; var x := B[o + 3]; var z := B[o + 11]
+func _clear_trees(B: PackedFloat32Array, wd := 16) -> PackedFloat32Array:     # no trees standing in houses and streets
+	for k in B.size() / wd:
+		var o := k * wd; var x := B[o + 3]; var z := B[o + 11]
 		for q in home_pads: if absf(q[0] - x) < q[2] + 2.0 and absf(q[1] - z) < q[2] + 2.0: B[o] = 0; B[o + 2] = 0; B[o + 5] = 0; B[o + 8] = 0; B[o + 10] = 0; break
 	return B
 func wet(x: float, z: float) -> bool:      # too deep to wade
@@ -137,7 +137,7 @@ func built(L: Dictionary) -> void:        # a line you paid for: rails, ground, 
 		var t: Dictionary = towns.T[q.id]; var b := _level(land.frame(L.id, float(q.s))); if (t.mid - b.origin).dot(b.basis.z) < 0.0: b = Transform3D(Basis(-b.basis.x, Vector3.UP, -b.basis.z), b.origin)
 		t.sbase = b; t.sline = [L.id, float(q.s)]; t.erase("nope")
 		for k in range(-7, 8): for m in 2: var w := b * Vector3(k * 9.0, 0, 6.0 + m * 9.0); land._bucket(land.pads, [w.x, w.z, 9.0, b.origin.y], w.x - 20, w.z - 20, w.x + 20, w.z + 20)
-		if towns.live.has(q.id): towns.live[q.id].extra = true; towns.live[q.id].st_only = true
+		towns.redo(q.id)
 	_carve_home(P, land.lines[L.id].tunnels + land.lines[L.id].bridges); for q in land.lines[L.id].tunnels: _mouth(land.frame(L.id, q[0]), 1.0); _mouth(land.frame(L.id, q[1]), -1.0)
 	land.refresh(x0 - 90, z0 - 90, x1 + 90, z1 + 90); compose(L.id, L.route, L.js, int(L.dir), L.id, L.stops)
 var mouths: Array = []
@@ -325,7 +325,7 @@ func _forest() -> void:
 		trees[key] = {nodes = nodes, vis = false, keys = tree_idx[key].keys()}
 	bufs.clear()
 	# rocks
-	var rb := FileAccess.get_file_as_bytes("res://world/rocks.bin").to_float32_array(); var rk := Kit.mesh_of("rock")
+	var rb := _clear_trees(FileAccess.get_file_as_bytes("res://world/rocks.bin").to_float32_array(), 12); var rk := Kit.mesh_of("rock")
 	var rbk := {}
 	for o in range(0, rb.size(), 12):
 		var kk := Vector2i(int(floorf(rb[o + 3] / 128.0)), int(floorf(rb[o + 11] / 128.0))); var pa: PackedFloat32Array = rbk.get(kk, PackedFloat32Array()); pa.append_array(rb.slice(o, o + 12)); rbk[kk] = pa
@@ -383,8 +383,8 @@ func _props() -> void:
 			for n in c.find_children("*", "GeometryInstance3D", true, false): n.visibility_range_end = 700.0
 			Solid.add("yard", c.transform, -6.2, -1.45, 6.2, 1.45, -.5, 4.0)
 			j += 2 if kind != "coach" else 3
-	var mill := _level(at_track(info.stations[1].s + 20.0, Vector3(0, 0, -34.0))); mill.origin.y = height(mill.origin.x, mill.origin.z) + .2; _place("sawmill", mill * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO), .5)
-	var mine := _level(at_track(info.stations[2].s + 30.0, Vector3(9.0, 0, -4.6 - 14.0))); mine.origin.y -= .3; _lit(_place("mine", mine, .5))
+	var mill := _level(at_track(info.stations[1].s + 20.0, Vector3(0, 0, -34.0))); mill.origin.y = height(mill.origin.x, mill.origin.z) + .2; _place("sawmill", mill * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO), .5); towns.parts("yard", "sawmill", prop_nodes[-1].transform); Solid.add("yard", prop_nodes[-1].transform, -12.2, -5.3, 12.2, 5.3, -.5, 4.0)
+	var mine := _level(at_track(info.stations[2].s + 30.0, Vector3(9.0, 0, -4.6 - 14.0))); mine.origin.y -= .3; _lit(_place("mine", mine, .5)); towns.parts("yard", "mine", mine)
 	_place("portal", _level(at_track(info.tunnel[0]))); _place("portal", _level(at_track(info.tunnel[1], Vector3.ZERO, true))); _tunnel()
 	var bo: Array = JSON.parse_string(FileAccess.get_file_as_string("res://world/bridge.json")); _place("bridge", Transform3D(Basis(), Vector3(bo[0], bo[1], bo[2])), .2)
 	# telegraph line and fences

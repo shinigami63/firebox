@@ -3,7 +3,7 @@ var g; var F; var n := 0
 func w(s): await get_tree().create_timer(s).timeout
 func shot(nm): 
 	for k in 4: await get_tree().process_frame
-	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("/tmp/lf%02d.jpg" % n, .9); print("shot ", n, " ", nm); n += 1
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("/tmp/A/lf%02d.jpg" % n, .9); print("shot ", n, " ", nm); n += 1
 func go(p: Vector3, look: Vector3, t := .6):
 	F.pos = F._loc(p); F.air = false; F.climb = {}; F.gy = g.world.height(p.x, p.z) + 1.4; F.gy = F.floor_at(F.pos)[0]; F.under = F.floor_at(F.pos); var d: Vector3 = look - Vector3(p.x, F.gy + 1.62, p.z); F.yaw = atan2(-d.x, -d.z) - F.base.basis.get_euler().y; F.pitch = atan2(d.y, Vector2(d.x, d.z).length()); F.ease = 1.0; F.cam_t = Transform3D(); g.world.update(1.0, p, 9999); g.hush()
 	for i in 12: F.tf.tick = 0.0; await get_tree().process_frame
