@@ -41,7 +41,7 @@ func meet(id: String) -> void:
 	var p := P(id); if p.is_empty(): return
 	pid = id; game.greet_person(id, game.speech.hello(p, life(), me(), game.world.hour)); if not p.met: p.met = true; p.u += 2.0; st().d.book.append([int(st().d.day), "met", "You met %s, %s in %s." % [life().full(p), job(p), life().nm(p.t)], p.m])
 	person()
-func job(p: Dictionary) -> String: return life().JOBS[p.j][0]
+func job(p: Dictionary) -> String: return "hotel keeper" if game.foot.tf.hosts(game.foot.here()).has(p.id) else life().JOBS[p.j][0]
 func bye(id: String) -> void: var p := P(id); if not p.is_empty() and p.j != "child" and game.speaker != "" and randf() < .8: game.greet_person(id, game.speech.pick(p, "bye_" + ("love" if p.get("love", "") == "me" or p.sp == "me" else ("high" if p.u > 34 else ("low" if p.u < -8 else "mid")))))
 func fresh_talk(p: Dictionary) -> int:       # how often you have already talked today
 	if int(p.get("td", -1)) != int(st().d.day): p.td = int(st().d.day); p.tn = 0
@@ -152,7 +152,11 @@ func place(k: String) -> void:
 			else:
 				var O = st().d.get("order"); if st().d.said.has("f_works"): say_as("smith", one("works_") if O == null or O.at != t else ("works_wait1" if int(O.ready) > int(st().d.day) else "works_done1"))
 				works()
-		"hotel": say_as("nurse", one("hotel_")); hotel(nm)
+		"hotel":
+			var id: String = game.foot.tf.host_of(t, q); game.sound.one("deskbell", q.t * Vector3(1.5, 1.6, -.88), -4.0); hotel(nm); await game.get_tree().create_timer(.55).timeout
+			if cur != "hotel": return
+			if P(id).is_empty(): say_as("nurse", one("hotel_"))
+			else: game.greet_person(id, one("hotel_"))
 		"house0", "house1", "house2", "house3", "farm": house(t, q)
 		"church": church(t)
 		_: market(t, nm if nm != "" else k.capitalize())
@@ -225,8 +229,9 @@ func _bring() -> void:
 	H.x = w.x; H.z = w.z; if not H.has("yaw"): H.yaw = 0.0
 	game.foot._horse()
 func hotel(nm: String) -> void:
-	open("hotel", nm, "Rooms by the night"); own_row(game.foot.here(), game.foot.door, func(): hotel(nm)); offer("A room until morning", "A real bed. You wake at six.", "$1", func(): if pay(1.0, "A night at the %s" % nm): sleep(.92))
+	open("hotel", nm, "Rooms by the night"); own_row(game.foot.here(), game.foot.under[3], func(): hotel(nm)); offer("A room until morning", "A real bed. You wake at six.", "$1", func(): if pay(1.0, "A night at the %s" % nm): sleep(.92))
 	if game.foot.pos.length() > 700.0: offer("The mail coach back to your train", "%s, %d km." % [game.station(st().d.at).name, int(game.foot.pos.length() / 1000.0)], "$2", func(): if pay(2.0, "Mail coach"): coach())
+	var id: String = game.foot.tf.host_of(game.foot.here(), game.foot.under[3]); if game.foot.tf.nodes.has(id): offer("Talk to %s" % (life().full(P(id)) if P(id).met else "the keeper"), "Behind the desk, and never far from it.", "Talk", func(): game.foot.with = id; game.foot.ease = 0.0; meet(id))
 func coach() -> void: ui.close(); game._fade(func(): game._pass(game.foot.pos.length() / 9000.0); game.foot._tie_up() if game.foot.horse else null; game.foot.pos = Vector2(game.foot.cab_point().x, 6.0); game.foot.gy = game.foot.floor_at(game.foot.pos)[0]; game.world.update(1.0, game.foot.wp(), 9999))
 func sleep(q: float) -> void:
 	ui.close(); await game._fade(func():

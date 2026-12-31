@@ -1,6 +1,6 @@
 # Town sounds made from scratch: a honky-tonk piano tune, murmur of voices, anvil, saw, rooster, church bell.
 import numpy as np, soundfile as sf, subprocess, json, io, random
-SR=44100; R=np.random.default_rng(7); O='/root/firebox/audio/'
+SR=44100; R=np.random.default_rng(7); O='/root/fbC/audio/'
 def out(n,a,q=4):
     a=a/np.abs(a).max()*.8; sf.write('/tmp/snd/%s.wav'%n,a.astype('f4'),SR); subprocess.run(['ffmpeg','-v','error','-y','-i','/tmp/snd/%s.wav'%n,'-c:a','libvorbis','-q:a',str(q),O+n+'.ogg'],check=True); print(n,round(len(a)/SR,1))
 def note(m,d,v):
@@ -31,7 +31,7 @@ def piano():
 def murmur():
     n=SR*24; A=np.zeros(n+SR*8); vs=['am_michael','am_fenrir','am_puck','bm_lewis','bf_emma','af_kore','am_onyx','bm_daniel']
     for v in vs:
-        ix=json.load(open('/root/firebox/voice/pk_%s.json'%v)); b=open('/root/firebox/voice/pk_%s.bin'%v,'rb').read(); ks=list(ix)
+        ix=json.load(open('/root/fbC/voice/pk_%s.json'%v)); b=open('/root/fbC/voice/pk_%s.bin'%v,'rb').read(); ks=list(ix)
         for lay in range(3):
             t=R.uniform(0,3)
             while t<24:

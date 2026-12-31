@@ -9,6 +9,7 @@ const RAILS := {"saloon": .84, "hotel": .72, "farm": 1.30}      # the opening in
 # rooms you can walk into: [x0, z0, x1, z1], the door [x0, x1], and what stands in the way
 const ROOM := {
 	"saloon": {r = [-5.2, -5.7, 5.2, 5.85], door = [-.85, .85], block = [[-5.2, -5.4, -2.75, .5], [.75, 2.65, 2.05, 3.95], [2.95, .55, 4.25, 1.85], [.85, -1.55, 2.15, -.25], [2.95, -3.85, 4.25, -2.55], [-1.05, -5.05, -.15, -4.15], [3.3, -5.7, 5.2, -4.8]]},
+	"hotel": {r = [-6.335, -2.4, 6.335, 5.35], door = [-.62, .62], block = [[-6.4, -2.4, -1.33, -1.22], [-.20, -2.4, 2.55, -.60], [2.55, -2.4, 6.34, -1.55], [3.34, 1.0, 4.96, 1.88], [2.20, -.62, 3.04, .40], [5.20, -.62, 6.04, .40], [3.78, -.32, 4.52, .42], [-5.46, 2.70, -4.44, 4.94], [-3.26, 2.70, -2.24, 4.94], [-4.56, -.38, -3.34, 1.88], [-5.08, .14, -2.82, 1.36], [-6.4, 1.70, -5.80, 3.10], [5.10, 3.02, 6.4, 4.18], [5.75, 4.70, 6.4, 5.4], [-6.4, 4.70, -5.75, 5.4], [1.42, 4.82, 1.82, 5.4], [-.98, 4.62, -.76, 5.4], [.76, 4.62, .98, 5.4]]},
 	"store": {r = [-3.72, -5.2, 3.72, 5.35], door = [-.5, .5], block = [[-2.5, -4.1, 2.5, -3.1], [-2.4, .7, -1.2, 1.8], [1.1, 1.0, 2.7, 2.0], [1.4, -.8, 2.1, 0.0], [-2.1, -1.2, -1.4, -.5]]},
 	"stable": {r = [-2.55, -7.7, 2.55, 7.9], door = [-1.9, 1.9], block = []},
 	"shed": {r = [-3.7, -11.2, 3.7, 11.3], door = [-2.5, 2.5], block = [[-1.6, -9.4, 1.6, 9.5], [2.8, -7.2, 3.7, -1.9], [-3.7, 4.8, -2.9, 6.5], [-3.7, 3.4, -2.9, 4.4]]}}
@@ -123,12 +124,23 @@ func _build(id: String, v: Dictionary, q: Dictionary) -> void:
 	if q.m == "saloon":
 		var lv := m.find_child("swing1", true, false); var rv := m.find_child("swing3", true, false); swings = swings.filter(func(s): return is_instance_valid(s[1])); if lv and rv: swings.append([q, lv, rv, 0.0, 0.0, 0.0, id])
 		_pic(m, Vector3(5.258, 2.45, 0), Vector2(1.26, .76), h % 3 * 2 % 3); _pic(m, Vector3(5.258, 2.45, -3.4), Vector2(.66, .86), 1)
+	if q.m == "hotel": _lobby(m, q, id, ins, h)
 	if q.m == "store": _pic(m, Vector3(3.62, 2.35, 4.6), Vector2(.62, .8), 3, -PI / 2)
 	if q.m == "windpump": var fan := m.find_child("fan", true, false); var tw := fan.create_tween().set_loops(); tw.tween_property(fan, "rotation:z", TAU, 5.0).from(0.0)
 static var pmat: Array = []
 func _pic(m: Node3D, at: Vector3, sz: Vector2, k: int, turn := -PI / 2) -> void:       # a painting or a poster, one of six on a sheet
 	if pmat.is_empty(): for i in 6: var t := StandardMaterial3D.new(); t.albedo_texture = load("res://tex/pics.jpg"); t.uv1_scale = Vector3(1 / 3.0, .5, 1); t.uv1_offset = Vector3((i % 3) / 3.0, (i / 3) * .5, 0); t.roughness = .5; t.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; t.albedo_color = Color(.62, .56, .48); pmat.append(t)
 	var q := MeshInstance3D.new(); var me := QuadMesh.new(); me.size = sz; q.mesh = me; q.material_override = pmat[k]; q.position = at; q.rotation.y = turn; q.visibility_range_end = 24.0; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.add_child(q)
+const PAPER := [Color(.30, .36, .27), Color(.42, .25, .20), Color(.24, .31, .37), Color(.46, .37, .21)]      # wallpaper
+const CLOTH := [Color(.34, .06, .06), Color(.10, .20, .16), Color(.36, .09, .05), Color(.13, .15, .27)]      # chairs, curtains and rugs
+static var fmat: ShaderMaterial
+func _lobby(m: Node3D, q: Dictionary, id: String, ins: MeshInstance3D, h: int) -> void:       # the hotel downstairs: its door, pictures, a clock that keeps time and a fire
+	ins.set_instance_shader_parameter("livery", PAPER[h % 4]); ins.set_instance_shader_parameter("body", CLOTH[h % 4]); ins.set_instance_shader_parameter("wear", .0)
+	hinged = hinged.filter(func(s): return is_instance_valid(s[1])); hinged.append([q, m.find_child("swing1", true, false), m.find_child("swing3", true, false), 0.0, 0.0, 0.0, id]); clocks = clocks.filter(func(s): return is_instance_valid(s[0])); clocks.append([m.find_child("swing_h", true, false), m.find_child("swing_m", true, false)])
+	_pic(m, Vector3(4.15, 2.47, -1.978), Vector2(.92, .68), [0, 2, 5][h % 3], 0.0); _pic(m, Vector3(6.284, 2.35, -.55), Vector2(.60, .80), 1); _pic(m, Vector3(-6.284, 2.35, -.35), Vector2(.82, .56), [2, 0, 3][h % 3], PI / 2)
+	if fmat == null: fmat = ShaderMaterial.new(); fmat.shader = load("res://shaders/flame.gdshader")
+	var f: MeshInstance3D = m.find_child("swing_f", true, false); f.material_override = fmat; f.visibility_range_end = 24.0; for k in f.mesh.get_surface_count(): f.set_surface_override_material(k, null)
+	var l := OmniLight3D.new(); l.light_color = Color(1, .56, .24); l.light_energy = .8; l.omni_range = 3.6; l.omni_attenuation = 1.4; l.shadow_enabled = false; l.light_specular = .2; l.distance_fade_enabled = true; l.distance_fade_begin = 11.0; l.distance_fade_length = 4.0; l.position = Vector3(4.15, .95, -1.35); m.add_child(l)
 func _thing(v: Dictionary, n: String, t: Transform3D, far := 260.0) -> Node3D:
 	var m := Kit.model(n); m.transform = t; add_child(m); v.nodes.append(m); Kit.paint(m, Color(.11, .19, .15), Color(.30, .07, .05), .3)
 	for g in m.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = far
@@ -196,7 +208,23 @@ func _extras(id: String, v: Dictionary) -> void:
 	for n in v.nodes: for q in n.find_children("*", "GeometryInstance3D", true, false): if q.visibility_range_end == 0.0: q.visibility_range_end = 420.0
 # ---------- the saloon's swing doors: pushed open by whoever walks through, then they swing to and fro until they hang still
 var swings: Array = []       # [building, left leaf, right leaf, angle, speed, side it was pushed from, town]
+# ordinary doors on hinges open into the room before whoever comes up to them, wait until he is through, and fall shut behind him
+const HUNG := {"hotel": [5.42, 1.25, 1.75, 1.52]}      # where the door is, from how near it opens outside and inside, how far it turns
+var hinged: Array = []       # [building, left leaf, right leaf (or null), angle, speed, how long it still waits, town]
+var clocks: Array = []       # [hour hand, minute hand]
+func _hung(dt: float, who: Array) -> void:
+	for s in hinged:
+		if not is_instance_valid(s[1]): continue
+		var H: Array = HUNG[s[0].m]; var inv: Transform3D = s[0].t.affine_inverse(); var at: Vector3 = s[0].t * Vector3(0, 1.5, H[0])
+		for p in who: var l: Vector3 = inv * p; if absf(l.x) < 1.05 and l.z - H[0] < H[1] and H[0] - l.z < H[2] and absf(l.y - .45) < 1.6: s[5] = .7; break
+		var want: float = H[3] if s[5] > 0.0 else 0.0; s[5] -= dt; if s[3] == 0.0 and want == 0.0: continue
+		if want > 0.0 and s[3] < .02 and s[4] <= 0.0: world.get_parent().sound.one("hinge0", at, -7.0); s[4] = .6
+		var k: float = 90.0 if want > 0.0 else 15.0; s[4] += ((want - s[3]) * k - s[4] * 2.0 * sqrt(k) * (.95 if want > 0.0 else .72)) * dt; s[3] = minf(s[3] + s[4] * dt, H[3] + .04)
+		if want == 0.0 and s[3] <= .012: s[3] = 0.0; s[4] = 0.0; world.get_parent().sound.one("hinge1", at, -8.0)
+		s[1].rotation.y = s[3]; if s[2]: s[2].rotation.y = -s[3]
+	for c in clocks: if is_instance_valid(c[0]): c[0].rotation.z = -fposmod(world.hour, 12.0) / 12.0 * TAU; c[1].rotation.z = -fposmod(world.hour, 1.0) * TAU
 func doors(dt: float, who: Array) -> void:        # who = where people stand near here
+	_hung(dt, who)
 	for s in swings:
 		if not is_instance_valid(s[1]): continue
 		var inv: Transform3D = s[0].t.affine_inverse(); var want := 0.0; var push := false

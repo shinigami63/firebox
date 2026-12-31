@@ -4,6 +4,11 @@ const Towns = preload("res://game/towns.gd")
 const Solid = preload("res://game/solid.gd")
 const SEATS := [[1.25, 2.36, .16], [.46, 3.45, 1.73], [1.55, 4.24, 3.3], [2.34, 3.15, 4.87], [4.39, .67, 5.3], [3.07, .41, .59], [2.81, 1.73, 2.16], [4.13, 1.99, 3.73], [1.64, -1.84, 6.13], [.56, -1.04, 1.42], [1.36, .04, 2.99], [2.44, -.76, 4.56], [2.76, -3.65, 1.08], [3.15, -2.36, 2.65]]
 const BAR := [[-2.22, -1.05], [-2.22, -2.35], [-2.22, -3.65]]      # standing at the bar, between the stools
+# the hotel: x, z, facing, what the seat is for (d a meal, l the fire, w writing), and the way there from the door, the last point beside the chair
+const HOTEL := [[-4.95, 4.58, PI, "d", [[-1.6, 2.29], [-3.85, 2.29], [-3.85, 4.4]]], [-4.95, 3.06, 0.0, "d", [[-1.6, 2.29], [-3.85, 2.29], [-3.85, 3.0]]], [-2.75, 4.58, PI, "d", [[-1.75, 4.4]]], [-2.75, 3.06, 0.0, "d", [[-1.75, 3.2]]], [-3.95, 1.63, PI, "d", [[-1.6, 2.29], [-3.95, 2.29]]], [-3.07, .75, -PI / 2, "d", [[-1.6, 1.6], [-2.3, .75]]], [-3.95, -.13, 0.0, "d", [[-1.6, -.6], [-3.95, -.8]]], [-4.83, .75, PI / 2, "d", [[-1.6, -.6], [-5.44, -.8], [-5.44, .6]]],
+	[3.815, 1.42, PI, "l", [[2.6, 1.5], [3.4, .71]]], [4.485, 1.42, PI, "l", [[2.6, 2.4], [5.5, 2.3], [5.0, .72]]], [2.62, -.12, 1.99, "l", [[2.4, .78]]], [5.62, -.12, -1.99, "l", [[2.6, 2.4], [5.6, 2.3], [5.6, .75]]], [5.42, 3.60, PI / 2, "w", [[2.6, 3.4], [4.6, 3.6]]]]
+const DESK := [1.20, -1.62]      # where the keeper of the hotel stands
+const STAY := [[[6.6, 8.4, "d"], [8.4, 10.6, "l"], [18.0, 19.6, "d"], [19.6, 22.4, "l"]], [[7.0, 8.9, "d"], [12.1, 13.3, "d"], [18.4, 20.1, "d"]], [[7.3, 9.4, "d"], [13.9, 16.8, "l"], [20.0, 22.6, "l"]], [[6.7, 7.9, "d"], [10.3, 12.0, "l"], [12.0, 13.6, "d"], [18.2, 20.4, "d"]], [[8.0, 9.5, "d"], [15.0, 18.1, "w"], [18.6, 20.2, "d"], [20.2, 21.9, "l"]], [[12.2, 13.9, "d"], [16.0, 18.0, "l"], [18.9, 20.5, "d"]], [[9.0, 11.0, "w"], [18.0, 19.8, "d"], [20.5, 22.9, "l"]]]      # the day of each guest who sleeps here
 const TUNES := {"tune_valley": "Red River Valley", "tune_range": "Home on the Range", "tune_susanna": "Oh! Susanna", "tune_camptown": "Camptown Races", "tune_rag1": "The Crossfield Rag", "tune_rag2": "Rosalind's Two-Step"}
 const PORCH := {"saloon": [[3.4, 7.0, .05], [4.4, 7.1, -.2]], "hotel": [[-4.8, 6.7, .1], [-3.9, 6.7, -.1], [3.6, 6.7, .1], [4.6, 6.7, -.1]], "farm": [[-3.0, 4.5, .1]]}
 var game
@@ -25,6 +30,8 @@ func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] 
 	var out := func(q: Dictionary, dx: float, dz := .8) -> Array:
 		if q.is_empty(): return []
 		var B: Array = Towns.B[q.m]; return [q.t * Vector3(clampf(dx, -B[0] + .6, B[0] - .6), 0, B[1] + maxf(B[3], .0) * .5 + dz * (0.0 if B[3] > 0 else 1.0)), q.t.basis.get_euler().y + (k % 7 - 3) * .16, false]
+	var hi := hosts(P.t).find(P.id); if hi >= 0 and h > 5.7 and h < 23.6: var q: Dictionary = T.b.filter(func(z): return z.m == "hotel" and z.x < 0)[hi]; return [q.t * Vector3(DESK[0], .45, DESK[1]), q.t.basis.get_euler().y, true, true, "desk"]
+	if hi >= 0: return []
 	var wake: float = 5.6 + (k % 9) * .15; if P.j == "barkeep": wake = 6.3
 	if h < wake or h > (23.8 if P.j == "barkeep" else 21.4 + (k % 5) * .3): return []
 	var off: float = (k % 100) * .05 - 2.5; var dd: int = int(game.st.d.day); var sal := _b(T, ["saloon"], hash(P.t))
@@ -35,6 +42,10 @@ func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] 
 			"idle", "driver", "fireman": go = h > 9.5 and h < 16.5 and (k + dd) % 3 == 0
 			"smith", "carpenter", "miner", "logger", "docker", "hand", "fisher", "farmer", "stable": go = h > 12.0 and h < 13.3 and (k + dd * 3) % 4 == 0
 		if go: return [sal.t * Vector3(0, .45, 0), 0.0, true, true, "sal", sal]
+	var hot := _b(T, ["hotel"], k); if hot.size() and P.j != "child" and P.j != "barkeep":      # and those who can afford it eat at the hotel
+		var eat := ""; if P.j in ["teacher", "doctor", "nurse", "preacher", "seamstress", "baker", "clerk", "owner", "driver"] and h > 12.0 and h < 13.2 and (k + dd * 2) % 3 == 0: eat = "d"
+		elif (k + dd * 7) % 5 == 3 and h > 18.1 and h < 21.2: eat = "d" if h < 19.7 else "l"
+		if eat != "": return [hot.t * Vector3(0, .45, 0), 0.0, true, true, "hot", hot, eat]
 	if h < 17.5 + (k % 5) * .2 or P.j == "barkeep":
 		match P.j:
 			"barkeep": var q := _b(T, ["saloon"], k); if q.size(): return [q.t * Vector3(-4.6, .45, -2.2 - (k % 3) * .7), q.t.basis.get_euler().y + PI / 2, true]
@@ -54,25 +65,54 @@ func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] 
 func pianist(t: String) -> String:          # somebody in every town with a saloon can play
 	var key := t + str(int(game.st.d.day) / 6); if key == pi_key: return pi_id
 	pi_key = key; pi_id = ""; var bv := 1 << 40
-	for P in game.st.life.here(t): if P.j not in ["child", "barkeep", "keeper", "old"]: var v := absi(hash(P.id + "piano")); if v < bv: bv = v; pi_id = P.id
+	for P in game.st.life.here(t): if P.j not in ["child", "barkeep", "keeper", "old"] and not hosts(t).has(P.id): var v := absi(hash(P.id + "piano")); if v < bv: bv = v; pi_id = P.id
 	return pi_id
 var pi_key := ""; var pi_id := ""
+var ho_key := ""; var ho_ids: Array = []
+func hosts(t: String) -> Array:            # who keeps the hotels of a town: one of its own people, or somebody who came for the work
+	var key := t + str(int(game.st.d.day) / 6); if key == ho_key: return ho_ids
+	ho_key = key; ho_ids = []; var n: int = game.world.towns.town(t).get("b", []).filter(func(q): return q.m == "hotel" and q.x < 0).size(); if n == 0: return ho_ids
+	var L: Array = game.st.life.here(t).filter(func(P): return P.sp != "me" and P.j in ["wife", "owner", "seamstress", "baker", "clerk", "nurse", "idle", "teacher"] and game.st.life.age(P) >= 20); var rank := func(P) -> int: return ["wife", "owner", "seamstress", "baker", "clerk", "idle", "nurse", "teacher"].find(P.j) * 1000 + absi(hash(P.id + "desk")) % 1000
+	if L.size() < n: L = game.st.life.D.p.values().filter(func(P): return P.sp != "me" and (P.t == t or not game.world.towns.town(P.t).get("rail", false)) and P.j not in ["child", "old", "barkeep", "keeper", "preacher", "doctor"] and game.st.life.age(P) >= 20); rank = func(P) -> int: return (0 if P.t == t else 100000) + absi(hash(P.id + t)) % 100000
+	L.sort_custom(func(a, b): return rank.call(a) < rank.call(b)); for P in L.slice(0, n): ho_ids.append(P.id)
+	return ho_ids
+func host_of(t: String, q) -> String:      # the keeper of this very hotel
+	var L: Array = game.world.towns.town(t).get("b", []).filter(func(z): return z.m == "hotel" and z.x < 0); var i := L.find(q); var H := hosts(t); return H[i] if i >= 0 and i < H.size() else ""
 func playing(h: float) -> bool: return (h > 7.7 and h < 10.2) or (h > 11.6 and h < 13.6) or (h > 17.3 and h < 23.4)
 func visitors(t: String, h: float) -> Array:       # people from other places who happen to be here today. You never know who
 	var key := t + str(int(game.st.d.day)); if key != vi_key:
-		vi_key = key; vi = []; var all: Array = game.st.life.D.p.values(); var rng := RandomNumberGenerator.new(); rng.seed = hash(key) + 5
-		for i in 40:
-			if vi.size() >= 7 or all.is_empty(): break
-			var P: Dictionary = all[rng.randi() % all.size()]; if P.t == t or P.sp == "me" or P.j in ["child", "old", "barkeep", "keeper"] or game.st.life.age(P) < 18 or vi.any(func(q): return q.id == P.id): continue
-			vi.append(P)
+		vi_key = key; vi = []; stay = []; var all: Array = game.st.life.D.p.values(); var rng := RandomNumberGenerator.new(); rng.seed = hash(key) + 5
+		var beds: int = 7 * game.world.towns.town(t).get("b", []).filter(func(q): return q.m == "hotel" and q.x < 0).size(); for i in 40 + beds * 6:
+			if (vi.size() >= 7 and stay.size() >= beds) or all.is_empty(): break
+			var P: Dictionary = all[rng.randi() % all.size()]; if P.t == t or P.sp == "me" or P.j in ["child", "old", "barkeep", "keeper"] or game.st.life.age(P) < 18 or hosts(t).has(P.id) or (vi + stay).any(func(q): return q.id == P.id): continue
+			if vi.size() < 7: vi.append(P)
+			else: stay.append(P)      # those who have a room at the hotel
 	var W := [[6.5, 12.4], [10.8, 18.4], [15.5, 23.0], [7.1, 11.0], [11.6, 14.4], [17.8, 23.6], [18.6, 23.2]]; var o := []; for i in vi.size(): if h > W[i][0] and h < W[i][1]: o.append(vi[i])
 	return o
-var vi_key := ""; var vi := []
+var vi_key := ""; var vi := []; var stay := []
+func lodgers(t: String, h: float) -> Array:      # [person, which hotel, what for] of everybody who stays the night and is downstairs now
+	visitors(t, h); var H: Array = game.world.towns.town(t).b.filter(func(q): return q.m == "hotel" and q.x < 0); var o := []
+	for i in stay.size(): for w in STAY[i % 7]: if h > w[0] and h < w[1] and i / 7 < H.size(): o.append([stay[i], H[i / 7], w[2]])
+	return o
+var bed := {}                # person id -> [which hotel, which seat, what for]
+func _tables(L: Array) -> void:             # and so does everybody in the hotel. Who finds no seat stays upstairs
+	var here := {}; for e in L: if e[2].size() > 6: here[e[1].id] = [int(e[2][5].i), e[2][6]]
+	for id in bed.keys(): if not here.has(id) or here[id][0] != bed[id][0] or here[id][1] != bed[id][2]: bed.erase(id)
+	for e in L.duplicate():
+		if e[2].size() < 7: continue
+		var id: String = e[1].id; var S: Dictionary = e[2][5]; var n := HOTEL.size(); var kind: String = e[2][6]
+		if not bed.has(id):
+			var k := absi(hash(id + str(int(game.st.d.day)))) % n; var used := {}; for b in bed.values(): if b[0] == int(S.i): used[b[1]] = 1
+			for want in [kind, "l", "w"] if kind != "d" else ["d"]:
+				for i in n: var c := (k + i * 5) % n; if not used.has(c) and HOTEL[c][3] == want: bed[id] = [int(S.i), c, kind]; break
+				if bed.has(id): break
+			if not bed.has(id): L.erase(e); continue
+		var q: Array = HOTEL[bed[id][1]]; e[2] = [S.t * Vector3(q[0], .45, q[1]), S.t.basis.get_euler().y + q[2], true, true, "table" if q[3] != "l" else "chair"]
 func _chairs(L: Array) -> void:             # everybody in the saloon gets a place of his own
-	var here := {}; for e in L: if e[2].size() > 5: here[e[1].id] = 1
+	var here := {}; for e in L: if e[2].size() == 6: here[e[1].id] = 1
 	for id in seat.keys(): if not here.has(id): seat.erase(id)
 	for e in L:
-		if e[2].size() < 6: continue
+		if e[2].size() != 6: continue
 		var id: String = e[1].id; var S: Dictionary = e[2][5]; var n := SEATS.size() + BAR.size()
 		if not seat.has(id):
 			var k := absi(hash(id + str(int(game.st.d.day)))) % n; var used: Array = seat.values(); for i in n: if not used.has((k + i * 5) % n): seat[id] = (k + i * 5) % n; break
@@ -82,9 +122,10 @@ func _chairs(L: Array) -> void:             # everybody in the saloon gets a pla
 		else: var b: Array = BAR[c - SEATS.size()]; e[2] = [S.t * Vector3(b[0], .45, b[1]), y - PI / 2, true]
 func body(P: Dictionary) -> String: return P.m + "2" if P.j == "child" and P.m in ["boy", "girl"] and game.st.life.age(P) >= 8.6 else P.m
 func _put(f: Folk, s: Array) -> void:
-	f.position = s[0]; f.rotation.y = s[1]; f.set_amb(.24 if s[2] else 1.0); f.set_meta("in", s[2]); f.sit = s.size() > 3
-	if f.sit: f.pose = "piano" if s.size() > 4 and s[4] is String and s[4] == "piano" else "lap"; f.top = .66 if f.pose == "lap" else .80
-	elif f.pose in ["lap", "piano"]: f.pose = "side"
+	f.position = s[0]; f.rotation.y = s[1]; f.set_amb(.24 if s[2] else 1.0); f.set_meta("in", s[2]); var how: String = s[4] if s.size() > 4 and s[4] is String else ""; f.sit = s.size() > 3 and how != "desk"
+	if f.sit: f.pose = how if how in ["piano", "table"] else "lap"; f.top = .66 if f.pose == "lap" else (.80 if f.pose == "piano" else .775)
+	elif how == "desk": f.pose = "counter"; f.top = 1.11
+	elif f.pose in ["lap", "piano", "table", "counter"]: f.pose = "side"
 	_ground(f)
 func _ground(f: Folk) -> void: f.gy = game.world.towns.feel(f.position)[0]; f.position.y = f.gy
 func open_at(f, p: Vector3) -> bool:          # can somebody walk here
@@ -108,9 +149,28 @@ func _route(a: Vector3, b: Vector3) -> Array:       # out to the edge of the str
 	var z: float = T.zs + s * 2.0; var e := signf(q.x - p.x); return [T.base * Vector3(p.x + e * 1.5, 0, z), T.base * Vector3(q.x - e * 1.5, 0, z), b]
 func _door(s: Array) -> Array:             # the way in from the street to somebody's place indoors or on a porch
 	var q = game.world.towns.feel(s[0])[3]; if q == null: return []
+	if q.m == "hotel" and s.size() > 0 and (q.t.affine_inverse() * s[0]).z < 5.3:      # in at the door and round the furniture to the chair
+		var l: Vector3 = q.t.affine_inverse() * s[0]; var o := [q.t * Vector3(0, 0, 9.0), q.t * Vector3(0, 0, 6.3), q.t * Vector3(0, 0, 4.0)]; var way: Array = [[-.75, .3], [-.75, -1.4]] if l.z < -1.3 else []
+		for c in HOTEL: if absf(c[0] - l.x) < .3 and absf(c[1] - l.z) < .3: way = c[4]
+		for w in way: o.append(q.t * Vector3(w[0], 0, w[1]))
+		return o
 	var B: Array = Towns.B[q.m]; if Towns.ROOM.has(q.m) and Towns.ROOM[q.m].r[3] > 5.0 and q.m != "shed": var n: float = Towns.ROOM[q.m].r[3]; return [q.t * Vector3(0, 0, B[1] + maxf(B[3], 0.0) + .7), q.t * Vector3(0, 0, B[1] + .7), q.t * Vector3(0, 0, n - 1.4)]
 	return [q.t * Vector3(0, 0, B[1] + maxf(B[3], 0.0) + .7)] + ([q.t * Vector3(0, 0, B[1] + B[3] * .5)] if B[3] > 0.0 else [])
 var au := {}
+var in_h := 0.0; var fork := 3.0
+func _hotel_sounds(dt: float, at: Vector3, T: Dictionary, h: float) -> void:       # clock, fire, low talk and cutlery at meals
+	if not au.has("h_talk"):
+		for q in [["h_talk", "murmur_loop", 4.0, 26.0], ["h_fire", "fire_loop", 1.6, 12.0], ["h_clock", "room_loop", 1.8, 11.0]]:
+			var p := AudioStreamPlayer3D.new(); p.bus = "World"; p.unit_size = q[2]; p.max_distance = q[3]; p.volume_db = -60.0; p.attenuation_filter_cutoff_hz = 9000.0; add_child(p); au[q[0]] = p; var s: AudioStreamOggVorbis = load("res://audio/%s.ogg" % q[1]).duplicate(); s.loop = true; p.stream = s
+	var S := {}; if not T.is_empty(): for q in T.b: if q.m == "hotel" and q.x < 0 and at.distance_to(q.t.origin) < 34.0: S = q; break
+	var l: Vector3 = S.t.affine_inverse() * at if not S.is_empty() else Vector3(99, 0, 99); var inside: bool = absf(l.x) < 6.4 and l.z > -2.5 and l.z < 5.4; in_h = move_toward(in_h, 1.0 if inside else 0.0, dt * 2.2); var n := 0; var eat := 0
+	if not S.is_empty(): for id in bed: if bed[id][0] == int(S.i) and nodes.has(id) and nodes[id].sit: n += 1; eat += 1 if HOTEL[bed[id][1]][3] == "d" else 0
+	for q in [["h_talk", Vector3(-3.5, 1.5, 2.5) if eat > 1 else Vector3(4.1, 1.5, .6), lerpf(-30.0, -21.0, clampf(n / 7.0, 0, 1)) + lerpf(-9.0, 0.0, in_h), n > 1], ["h_fire", Vector3(4.15, .7, -1.9), lerpf(-20.0, -10.0, in_h), true], ["h_clock", Vector3(1.12, 3.0, -2.2), lerpf(-24.0, -13.0, in_h), true]]:
+		var p: AudioStreamPlayer3D = au[q[0]]; var on: bool = q[3] and not S.is_empty(); if on: p.global_position = S.t * q[1]
+		p.volume_db = lerpf(p.volume_db, q[2] if on else -60.0, minf(1.0, dt * 2.2))
+		if on and not p.playing: p.play(randf() * 12.0)
+		elif not on and p.playing and p.volume_db < -52.0: p.stop()
+	if eat > 0: fork -= dt * (.5 + eat * .22); if fork < 0.0: fork = randf_range(1.6, 5.0); var c: Array = bed.values().filter(func(b): return b[0] == int(S.i) and HOTEL[b[1]][3] == "d").pick_random(); var e: Array = HOTEL[c[1]]; game.sound.one("cutlery%d" % (randi() % 3), S.t * Vector3(e[0] + sin(e[2]) * .5, 1.25, e[1] + cos(e[2]) * .5), lerpf(-24.0, -14.0, in_h), randf_range(.94, 1.08))
 var bell_h := -1
 var tk := 3.0
 var tune := ""; var gap := 2.0; var clink := 4.0; var blow := 9.0; var near_in := 0.0; var chat_t := 0.0; var was_z := 99.0
@@ -139,6 +199,7 @@ func _sounds(dt: float, at: Vector3) -> void:       # the piano, voices, glasses
 		elif not on and p.playing and p.volume_db < -52.0: p.stop()
 	if sal and guests > 0:
 		clink -= dt * (.4 + guests * .16); if clink < 0.0: clink = randf_range(3.0, 9.0); var n: String = ["glass0", "glass1", "glass1", "glass2", "chair0"][randi() % 5]; game.sound.one(n, S.t * Vector3(randf_range(-3.0, 4.0), 1.2, randf_range(-4.0, 3.5)), lerpf(-19.0, -10.0, near_in), randf_range(.92, 1.1))
+	_hotel_sounds(dt, at, T, h)
 	# company: two at a time talk, and look at each other while they do
 	chat_t -= dt; if chat_t < 0.0:
 		chat_t = randf_range(2.5, 5.0); var G := []; for f in nodes.values(): f.chat = false; f.mate = null; if f.get_meta("in") and f.walk_to.is_empty() and f.pose != "piano": G.append(f)
@@ -176,7 +237,11 @@ func update(dt: float, at: Vector3) -> void:
 		if int(P.b) > int(game.st.d.day) - 13: continue                # babies stay indoors
 		var s := spot(P, h); if s.is_empty(): continue
 		L.append([Vector2(s[0].x - at.x, s[0].z - at.z).length(), P, s])
-	_chairs(L); L.sort_custom(func(a, b): return a[0] < b[0]); var keep := {}
+	for e in lodgers(t, h): var q: Dictionary = e[1]; L.append([Vector2(q.t.origin.x - at.x, q.t.origin.z - at.z).length(), e[0], [q.t * Vector3(0, .45, 0), 0.0, true, true, "hot", q, e[2]]])
+	for i in hosts(t).size():      # a keeper who came from elsewhere is not on the list of the town
+		var P: Dictionary = game.st.life.D.p.get(hosts(t)[i], {}); if P.is_empty() or P.t == t or h <= 5.7 or h >= 23.6: continue
+		var q: Dictionary = T0.b.filter(func(z): return z.m == "hotel" and z.x < 0)[i]; var w: Vector3 = q.t * Vector3(DESK[0], .45, DESK[1]); L.append([Vector2(w.x - at.x, w.z - at.z).length(), P, [w, q.t.basis.get_euler().y, true, true, "desk"]])
+	_chairs(L); _tables(L); L.sort_custom(func(a, b): return a[0] < b[0]); var keep := {}
 	for e in L.slice(0, most):
 		if e[0] > 130.0: break
 		var P: Dictionary = e[1]; keep[P.id] = 1; var f: Folk = nodes.get(P.id)
@@ -186,12 +251,15 @@ func update(dt: float, at: Vector3) -> void:
 			f = Folk.make(mo, "idle"); f.pose = (["clasp", "side", "clasp"] if P.s == "f" else ["side", "hip", "side", "clasp"])[absi(hash(P.id)) % 3]; add_child(f); nodes[P.id] = f; f.clear = open_at; _put(f, e[2]); _room(f); f.mood = _mood(P); f.set_meta("s", e[2][0])
 			if P.j == "child": f.scale = Vector3.ONE * clampf((.80 + game.st.life.age(P) * .0585) / f.h, .7, 1.16)
 			return           # one new face at a time, so nothing stutters
+		elif f.position.distance_to(e[2][0]) < .7 and f.walk_to.is_empty() and game.foot.with != P.id and e[2][2]:      # still where he belongs: after a talk he turns back to what he did
+			if f.get_meta("s") != e[2][0]: f.set_meta("s", e[2][0]); _put(f, e[2])
 		elif f.get_meta("s").distance_to(e[2][0]) > .6 and game.foot.with != P.id:
-			f.set_meta("s", e[2][0]); var far: float = f.position.distance_to(at); var s: Array = e[2]; var D := _door(s); var hid: bool = s[2] or s.size() > 3
+			f.set_meta("s", e[2][0]); var far: float = f.position.distance_to(at); var s: Array = e[2]; var D := _door(s); var pre := []; var hid: bool = s[2] or s.size() > 3
 			if far > 45.0 and s[0].distance_to(at) > 25.0: _put(f, s)
 			else:
-				if f.get_meta("in") or f.sit: var o := _door([f.position]); f.pose = "side" if f.pose in ["lap", "piano"] else f.pose; f.sit = false; f.set_meta("in", false); if o.size(): f.position = o[-1]; _ground(f)
-				f.set_amb(1.0); var P2: Array = _route(f.position, D[0] if D.size() else s[0]); if D.size(): P2 += D.slice(1); if not hid: P2.append(s[0])
+				if f.get_meta("in") or f.sit: var o := _door([f.position]); f.pose = "side" if f.pose in ["lap", "piano", "table", "counter"] else f.pose; f.sit = false; f.set_meta("in", false); if o.size(): f.position = o[-1]; _ground(f); o.reverse(); pre = o.slice(1)
+				if pre.size() and D.size() > 2 and pre[-1].distance_to(D[0]) < .1: D = [pre[-3]] + D.slice(3) if D.size() > 3 else [pre[-3]]; pre = pre.slice(0, -3)      # from one chair to another in the same house
+				f.set_amb(1.0); var P2: Array = pre + _route(pre[-1] if pre.size() else f.position, D[0] if D.size() else s[0]); if D.size(): P2 += D.slice(1); if not hid: P2.append(s[0])
 				f.go(P2, _arrive.bind(f, s, hid))
 	for id in nodes.keys(): if not keep.has(id) and game.foot.with != id: nodes[id].queue_free(); nodes.erase(id)
 	# strangers

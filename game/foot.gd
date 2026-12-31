@@ -226,6 +226,7 @@ func _near() -> void:
 	for id in tf.nodes:
 		var f: Folk = tf.nodes[id]; var v := _loc(f.position) - pos; var d := v.length(); var P = game.st.life.D.p.get(id)
 		if P != null and not riding and d < bd and absf(f.position.y - gy) < 1.2 and fw.dot(v / maxf(d, .01)) > .5: bd = d; act = "Talk to %s" % (P.f if P.met else ("her" if P.s == "f" else "him")); act_id = id
+	if under.size() > 3 and under[3] != null and under[2] and under[3].m == "hotel" and at_desk(under[3]): act = "Ask at the desk" if game.world.hour > 5.7 and game.world.hour < 23.6 else "Ring the bell"; act_id = "in_hotel"
 	var c := cab_point(); if act == "" and pos.distance_to(c) < 2.4 and game.st.d.job != null and not riding: act = "Climb aboard"; act_id = "cab"
 	if riding:
 		if absf(hs) < .6: act = "Get off"; act_id = "horse"
@@ -240,6 +241,8 @@ func _near() -> void:
 				if not DOOR.has(k.m): continue
 				var B: Array = game.world.towns.B[k.m]; var l: Vector3 = k.t.affine_inverse() * w; if absf(l.x) < 1.7 and l.z > B[1] and l.z < B[1] + B[3] + 1.9: act = DOOR[k.m]; act_id = "at_" + k.m; door = k; break
 	if act == "" and not riding and vel < .3 and shore(wp()): act = "Fish here"; act_id = "fish"
+func at_desk(q: Dictionary) -> bool:   # before the desk of the hotel, and looking at it
+	var l: Vector3 = q.t.affine_inverse() * wp(); var d := Vector2(clampf(l.x, .1, 2.2) - l.x, -.9 - l.z); var fw: Vector3 = q.t.basis.inverse() * (base.basis * Vector3(-sin(yaw), 0, -cos(yaw))); return l.z > -.6 and d.length() < 2.0 and Vector2(fw.x, fw.z).dot(d.normalized()) > .5
 var shore_at := Vector3.INF
 var shore_is := false
 func shore(w: Vector3) -> bool:        # is there water a step or two ahead
@@ -247,7 +250,7 @@ func shore(w: Vector3) -> bool:        # is there water a step or two ahead
 	shore_at = w; shore_is = false; for a in 8: var p := w + Vector3(cos(a * PI / 4), 0, sin(a * PI / 4)) * 5.0; if game.world.wet(p.x, p.z): shore_is = true
 	return shore_is
 var door: Dictionary = {}
-const DOOR := {"hotel": "Go into the hotel", "house0": "Knock on the door", "house1": "Knock on the door", "house2": "Knock on the door", "house3": "Knock on the door", "farm": "Knock on the door", "smithy": "Look into the smithy", "church": "Go into the church", "sawmill": "Ask at the sawmill", "mine": "Ask at the mine", "warehouse": "Ask at the warehouse", "elevator": "Ask at the elevator"}
+const DOOR := {"house0": "Knock on the door", "house1": "Knock on the door", "house2": "Knock on the door", "house3": "Knock on the door", "farm": "Knock on the door", "smithy": "Look into the smithy", "church": "Go into the church", "sawmill": "Ask at the sawmill", "mine": "Ask at the mine", "warehouse": "Ask at the warehouse", "elevator": "Ask at the elevator"}
 func do_act() -> void:
 	if act_id == "": return
 	if act_id == "cab":
