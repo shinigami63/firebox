@@ -104,3 +104,5 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - Each kind of work gives something besides money (skill, friends, standing, information) and has its own risk.
 - Other characters have their own work, money and aims too: about a dozen people in depth, the rest lightly. Side work in the first slice: horses and cards.
 - Map size proposed (not confirmed): about 280 km of possible line, 40 villages; sketch in plan_country.jpg. Start region: Millbrook, Pinegate, Highcrag and about 6 villages around them; only today's line exists on day one.
+- Map scale confirmed by him: about 280 km, 40 villages, a 2-hour crossing (mountains to desert, two game days) feels right.
+- Aging at the agreed pace: one game day is about 2.5 months of age, a birthday about every 5 game days (about 5 h of play). Never show months, only birthdays.
