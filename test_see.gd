@@ -38,5 +38,12 @@ func _ready():
 				for q in T.b: if q.m == "stable": await go(q.t * Vector3(0, 0, 6.0), q.t * Vector3(3.4, 1.4, 1.6), .8); await shot("stable"); await go(q.t * Vector3(0, 0, .5), q.t * Vector3(-3.4, 1.4, -1.8), .5); await shot("stall")
 			"road": await go(b * Vector3(-46, 0, T.zs + 4), b * Vector3(-30, 0, T.zs - 1)); await shot("road 1"); await go(b * Vector3(30, 0, T.zs - 3), b * Vector3(10, 0, T.zs + 2)); await shot("road 2")
 			"hitch": for q in T.b: if q.m in ["saloon", "store"]: await go(q.t * Vector3(0, 0, 13.5), q.t * Vector3(2.8, .4, 9.8)); await shot("hitch")
+			"pine":
+				var G: Dictionary = g.world.towns.town("pinegate"); g.world.set_time(9.8, true)
+				for q in [[6, 40, 0, 62], [-14, 56, 10, 64], [14, 50, -10, 66], [0, 30, 0, 60], [-60, 40, -80, 70]]: await go(G.base * Vector3(q[0], 0, q[1]), G.base * Vector3(q[2], .6, q[3]), 1.0); await shot("pine")
+				var mb: Transform3D = g.world._level(g.world.at_track(g.world.info.stations.filter(func(z): return z.id == "pinegate")[0].s + 20.0, Vector3(0, 0, -34.0))); await go(mb * Vector3(20, 0, 14), mb * Vector3(0, 2, 0), 1.0); await shot("mill 1"); await go(mb * Vector3(-22, 0, -14), mb * Vector3(0, 2, 0), 1.0); await shot("mill 2")
+			"wood":
+				g.world.set_time(8.2, true); for ss in [g.world.off + 2700.0, g.world.off + 3400.0]: var t: Transform3D = g.world.at_track(ss); await go(t * Vector3(0, 0, 14), t * Vector3(6, 1, 34), 1.0); await shot("wood"); await go(t * Vector3(0, 0, 22), t * Vector3(30, 1, 26), 1.0); await shot("wood")
+				g.world.set_time(14.0, true); var t2: Transform3D = g.world.at_track(g.world.off + 2700.0); await go(t2 * Vector3(0, 0, 22), t2 * Vector3(30, 1, 26), 1.0); await shot("wood noon")
 			"walkers": for f in F.tf.walkers.slice(0, 2): await go(f.position + Vector3(3, 0, 1), f.position + Vector3(0, 1, 0), .2); await shot("walker")
 	print("DONE"); get_tree().quit()

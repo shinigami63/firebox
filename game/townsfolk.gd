@@ -100,7 +100,9 @@ func _tread(dt: float) -> void:            # everybody's feet follow the ground,
 			var r: Array = game.world.towns.feel(f.position); f.gy = r[0]; if r[2] != f.get_meta("lit_in", not r[2]): f.set_meta("lit_in", r[2]); f.set_amb(.24 if r[2] else 1.0)
 		f.position.y = lerpf(f.position.y, f.gy, minf(1.0, dt * 12.0)) if absf(f.position.y - f.gy) < 2.0 else f.gy
 func _arrive(f: Folk, s: Array, hid: bool) -> void:
-	if hid: _put(f, s)
+	if hid and f.position.distance_to(s[0]) < 4.5:      # the last step round the chair
+		var tw := f.create_tween(); tw.set_parallel(); tw.tween_property(f, "position", s[0], .25 + f.position.distance_to(s[0]) * .32); tw.tween_property(f, "rotation:y", f.rotation.y + wrapf(float(s[1]) - f.rotation.y, -PI, PI), .5); tw.chain().tween_callback(func(): if is_instance_valid(f): _put(f, s))
+	elif hid: _put(f, s)
 	else: f.rotation.y = s[1]
 func carry_on(f: Folk) -> void:            # the talk is over: walk on along the same way, or turn back to the work
 	var w: Array = f.get_meta("way", []); f.set_meta("way", [])
