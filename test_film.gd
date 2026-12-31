@@ -62,8 +62,11 @@ func s_people():
 func go_people(): g.crowd.board()
 func f_people(t, _d): var b := base_at("pinegate"); var u := eio(t / D); look(b * Vector3(lerpf(12.6, 11.2, u), 2.25, lerpf(6.6, 6.2, u)), b * Vector3(0.0, 1.75, 3.6), 50)
 func s_ada(): g.st.d.at = "millbrook"; train(["loco", "tender"], g.station("millbrook").s + 34.0, 0.0); w.set_time(9.5, true); g.foot.begin(true); g.foot.layer.visible = false; g.foot.pos = Vector2(-5.8, 11.35); g.foot.with = "clerk"; g.foot.cam_t = g.foot.base * Transform3D(Basis(), Vector3(-5.7, 2.05, 11.9)); g.mode = "foot"
-func go_ada(): g.voice.stream = load("res://voice/c_first.ogg"); g.saying = "c_first"; g.voice.play(float(OS.get_environment("ADA") if OS.get_environment("ADA") != "" else "7.6"))
-func f_ada(t, _d): var b: Transform3D = g.foot.base; g.foot.with = "clerk"; g.foot.ease = 1.0; var u := eio(t / D); var f = g.foot.folk.clerk; var c := b * Vector3(lerpf(-5.45, -5.6, u), .55 + f.h - .10, lerpf(11.95, 12.15, u)); g.foot.cam_t = Transform3D(Basis(), c); look(c, b * Vector3(-6.0 + .06, .55 + f.h - .19, 13.75), 33)
+func go_ada(): g.voice.stream = load("res://voice/c_first.ogg"); g.saying = "c_first"; g.voice.play(float(OS.get_environment("ADA") if OS.get_environment("ADA") != "" else "3.22"))
+func f_ada(t, _d):
+	var b: Transform3D = g.foot.base; g.foot.with = "clerk"; g.foot.ease = 1.0; var u := eio(t / D); g.foot.folk.clerk.visible = false
+	if not st.has("f"): set_node.global_transform = b * Transform3D(Basis(), Vector3(0, .55, 0)); st.f = folk("clerk", Vector3(-6, 0, 13.75), PI, "idle2"); st.f.set_amb(.22)
+	var f = st.f; var c := b * Vector3(lerpf(-5.45, -5.62, u), .55 + f.h - .10, lerpf(12.05, 12.25, u)); g.foot.cam_t = Transform3D(Basis(), c); f.look_at_pt = c; f.talking = filming and g.voice.playing; look(c, b * Vector3(-6.0 + .10, .55 + f.h - .20, 13.75), 30)
 func x_ada(): g.voice.stop(); g.saying = ""; g.foot.end(); g.mode = "drive"
 func s_crash(): g.st.d.at = "millbrook"; train(["loco", "tender", "boxcar", "boxcar", "boxcar", "boxcar"], float(OS.get_environment("CRS") if OS.get_environment("CRS") != "" else "2350"), 20.0); w.set_time(16.5, true); physics_on = false
 func go_crash(): g.st.d.job = {g = "wheat", to = "pinegate", toname = "Pinegate", cars = 4, t = 20.0, pay = 100.0, mins = 60, left = 60.0, up = true, second = -1}; tr.place(); g._derail("Too fast", false)
