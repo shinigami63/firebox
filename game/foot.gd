@@ -61,7 +61,10 @@ func end() -> void:
 	for q in pegs: if is_instance_valid(q): q.queue_free()
 	pegs.clear(); riding = false
 func wp(p := pos) -> Vector3: return base * Vector3(p.x, 0, p.y)
-func here() -> String: return game.world.towns.nearest(wp(), 330.0)      # the town you stand in
+func here() -> String:                   # the town you stand in. Asked several times a frame, looked up once
+	var w := wp(); if w != here_w: here_w = w; here_t = game.world.towns.nearest(w, 330.0)
+	return here_t
+var here_w := Vector3.INF; var here_t := ""
 func _horse() -> void:            # your horse is where you left it
 	var H = game.st.d.get("horse"); if horse: horse.queue_free(); horse = null
 	if H == null: return
@@ -238,7 +241,7 @@ func _near() -> void:
 		elif q == null or not under[2]:
 			var id := here()
 			if id != "": for k in game.world.towns.town(id).b:
-				if not DOOR.has(k.m): continue
+				if absf(k.t.origin.x - w.x) > k.r + 6.0 or absf(k.t.origin.z - w.z) > k.r + 6.0 or not DOOR.has(k.m): continue
 				var B: Array = game.world.towns.B[k.m]; var l: Vector3 = k.t.affine_inverse() * w; if absf(l.x) < 1.7 and l.z > B[1] and l.z < B[1] + B[3] + 1.9: act = DOOR[k.m]; act_id = "at_" + k.m; door = k; break
 	if act == "" and not riding and vel < .3 and shore(wp()): act = "Fish here"; act_id = "fish"
 var shore_at := Vector3.INF

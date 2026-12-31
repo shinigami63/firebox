@@ -198,7 +198,7 @@ func _extras(id: String, v: Dictionary) -> void:
 var swings: Array = []       # [building, left leaf, right leaf, angle, speed, side it was pushed from, town]
 func doors(dt: float, who: Array) -> void:        # who = where people stand near here
 	for s in swings:
-		if not is_instance_valid(s[1]): continue
+		if not is_instance_valid(s[1]) or (s[3] == 0.0 and s[4] == 0.0 and s[5] == 0.0 and (who.is_empty() or absf(s[0].t.origin.x - who[0].x) > 200.0 or absf(s[0].t.origin.z - who[0].z) > 200.0)): continue
 		var inv: Transform3D = s[0].t.affine_inverse(); var want := 0.0; var push := false
 		for p in who:
 			var l: Vector3 = inv * p; if absf(l.x) > 1.0 or absf(l.z - 5.9) > 1.1 or absf(l.y - .45) > 1.6: continue
