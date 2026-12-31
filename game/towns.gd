@@ -9,13 +9,14 @@ const Labour = preload("res://game/labour.gd")
 const B := {"saloon": [5.6, 6.1, .45, 2.6], "store": [4.6, 5.6, .45, 2.4], "stable": [6.1, 8.1, .1, 0], "church": [4.1, 7.1, .4, 0], "hotel": [6.6, 5.6, .45, 2.8], "smithy": [4.4, 4.1, .1, 0], "barn": [5.2, 7.2, .1, 0], "shed": [4.2, 11.6, .0, 0], "warehouse": [11.2, 5.6, .9, 2.6], "elevator": [4.4, 4.4, .2, 0], "windpump": [1.6, 1.6, 0, 0], "farm": [4.8, 3.6, .4, 2.2], "house0": [4.2, 3.2, .15, 2.0], "house1": [4.7, 3.4, .15, 0], "house2": [3.7, 3.0, .15, 2.0], "house3": [5.7, 3.7, .15, 0], "sawmill": [12.35, 5.4, .14, 0], "mine": [10.0, 8.0, .2, 0], "factory": [14.0, 9.0, .2, 0]}
 const PAD := {"sawmill": [24.0, 13.4], "mine": [21.0, 14.5]}      # stacks and heaps around these need level ground too
 # parts of the works that stand outside their walls: log piles, stacks of boards, the engine house
-const PARTS := {"elevator": [[4.2, -2.6, 10.7, 2.6]]}
-static func parts(key, m: String, t: Transform3D) -> void: for k in PARTS.get(m, []): Solid.add(key, t, k[0], k[1], k[2], k[3], -.5, 2.6)
+const PARTS := {"elevator": [[4.2, -2.55, 5.3, 2.55], [10.2, -2.55, 10.8, 2.55], [4.2, -2.55, 10.7, 2.55, .21]], "warehouse": [[-10.4, 5.75, -8.6, 6.75], [8.75, 5.75, 10.4, 6.75], [4.2, 5.85, 5.0, 6.7], [-5.25, 5.75, -3.3, 6.45], [-1.2, 8.1, 1.2, 8.42, .60], [-1.2, 8.1, 1.2, 8.75, .34]]}
+static func parts(key, m: String, t: Transform3D) -> void: for k in PARTS.get(m, []): Solid.add(key, t, k[0], k[1], k[2], k[3], -.5, k[4] if k.size() > 4 else 2.6, k.size() < 5)      # a fifth number: a floor of that height to step on
 const RAILS := {"saloon": .84, "hotel": .72, "farm": 1.30}      # the opening in the porch railing, to each side of the door
 # rooms you can walk into: [x0, z0, x1, z1], the door [x0, x1], and what stands in the way
 const ROOM := {
 	"saloon": {r = [-5.2, -5.7, 5.2, 5.85], door = [-.85, .85], block = [[-5.2, -5.4, -2.75, .5], [.75, 2.65, 2.05, 3.95], [2.95, .55, 4.25, 1.85], [.85, -1.55, 2.15, -.25], [2.95, -3.85, 4.25, -2.55], [-1.05, -5.05, -.15, -4.15], [3.3, -5.7, 5.2, -4.8]]},
 	"store": {r = [-3.72, -5.2, 3.72, 5.35], door = [-.5, .5], block = [[-2.5, -4.1, 2.5, -3.1], [-2.4, .7, -1.2, 1.8], [1.1, 1.0, 2.7, 2.0], [1.4, -.8, 2.1, 0.0], [-2.1, -1.2, -1.4, -.5]]},
+	"warehouse": {r = [-10.75, -5.3, 10.75, 5.35], door = [-1.25, 1.25], block = [[-10.4, -5.1, -6.4, -3.1], [-10.3, 3.6, -7.1, 4.75], [9.2, -5.0, 10.6, -1.8], [7.3, 2.75, 9.9, 3.65], [4.95, -4.3, 6.25, -3.1], [1.1, -5.1, 2.5, -4.7], [-7.35, -.15, -7.05, .15], [-3.75, -.15, -3.45, .15], [3.45, -.15, 3.75, .15], [7.05, -.15, 7.35, .15]]},
 	"stable": {r = [-2.55, -7.7, 2.55, 7.9], door = [-1.9, 1.9], block = []},
 	"shed": {r = [-3.7, -11.2, 3.7, 11.3], door = [-2.5, 2.5], block = [[-1.6, -9.4, 1.6, 9.5], [2.8, -7.2, 3.7, -1.9], [-3.7, 4.8, -2.9, 6.5], [-3.7, 3.4, -2.9, 4.4]]}}
 const NAMES := {"saloon": ["The Iron Horse", "The Silver Spur", "Red Lantern", "The Last Chance", "Golden Bell", "The Blue Door"], "store": ["General Store", "Dry Goods", "Trading Post"], "stable": ["Livery Stable"], "hotel": ["Grand Hotel", "Railway Hotel", "Union House"], "smithy": ["Blacksmith"], "warehouse": ["Harbour Company", "Import and Export", "Customs"], "elevator": ["Grain"], "sawmill": ["Saw Mill"]}
@@ -91,7 +92,7 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 	for q in out:      # a house stands at the height of the street before its own door
 		var l: Vector3 = base.affine_inverse() * q.t.origin; if absf(l.z - zs) > 30.0 or n_main < 2 or l.x < ends[0] - 5.0 or l.x > ends[1] + 5.0: continue
 		var at := func(x: float) -> float: var u := clampf((x - (ends[0] - 22.0)) / 8.0, 0.0, n_main - 1.001); return lerpf(S[int(u)].y, S[int(u) + 1].y, u - int(u))
-		var sy: float = at.call(l.x); var lo := sy - .15; if B[q.m][2] < .2: lo = maxf(lo, maxf(at.call(l.x - B[q.m][0]), at.call(l.x + B[q.m][0])) - (.12 if q.m in ["smithy", "stable"] else .3))      # a floor near the ground: no earth coming in at the uphill corner
+		var sy: float = at.call(l.x); var lo := sy - .15; if B[q.m][2] < .2: lo = maxf(lo, maxf(at.call(l.x - B[q.m][0]), at.call(l.x + B[q.m][0])) - (.12 if q.m == "stable" else (.0 if q.m == "smithy" else .3)))      # a floor near the ground: no earth coming in at the uphill corner
 		q.t.origin.y = clampf(q.t.origin.y, lo, maxf(lo, sy + .3))
 	T[id] = {id = id, name = nm, kind = kind, size = size, base = base, b = out, rail = rail, street = S, mid = base * Vector3(0, 0, zs * .6), x0 = ends[0], x1 = ends[1], zs = zs}
 	for j in S.size(): home_pads.append([S[j].x, S[j].z, (5.5 if j > 1 and j < n_main - 3 else 3.2) if j < n_main else 2.9, S[j].y])      # the lane from the station is narrow, houses stand close beside it

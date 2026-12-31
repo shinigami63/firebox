@@ -23,7 +23,7 @@ def log(p,a,b,r,seg=9,flat=None,rim=True):      # a felled trunk: bark round it,
 def heap(p,c,r,h,mat,n=14,s=1,lumps=0):       # sawdust, coal, waste rock: a heap that slumped by itself
     random.seed(s); R=[(0,.0),(.28,.10),(.55,.38),(.80,.75),(1.,1.),(1.12,1.18)]; v=[V(c)+V((0,0,h))]; f=[]; n=8 if kit.FAR else n; ph=random.random()*6
     for t,k in R[1:]:
-        for i in range(n): a=2*pi*i/n; q=r*t*(1+.10*math.sin(3*a+ph)+random.uniform(-.05,.05)); v.append(V(c)+V((math.cos(a)*q,math.sin(a)*q,h*(1-k)+random.uniform(-.02,.02)*h)))
+        for i in range(n): a=2*pi*i/n; q=r*t*(1+.10*math.sin(3*a+ph)+random.uniform(-.05,.05)); v.append(V(c)+V((math.cos(a)*q,math.sin(a)*q,h*(1-k)+random.uniform(-.035,.035)*h)))
     for i in range(n): f.append((0,1+i,1+(i+1)%n))
     for j in range(len(R)-2):
         for i in range(n): q=(i+1)%n; f.append((1+j*n+i,1+(j+1)*n+i,1+(j+1)*n+q,1+j*n+q))
@@ -221,7 +221,7 @@ def mine():
     for k in range(3): p.cyl((mx+2.3+k*.02,1.2+k*.32,0.02),(mx+2.7,1.25+k*.32,1.35),.022,'wood',5); p.box((mx+2.72,1.25+k*.32,1.36),(.42,.05,.05),'iron',0,M.Rotation(.25,4,'Y'))      # picks against a rack
     p.box((mx+2.75,1.6,1.15),(.08,1.5,.08),'wood'); [p.box((mx+2.75,1.6+s*.7,.5),(.08,.08,1.4),'wood') for s in(-1,1)]
     log_=[(random.uniform(-.08,.08),j,k) for k in range(3) for j in range(4-k)]; [log(p,(mx-6.4+o,8.0+j*.27+k*.135,.12+k*.23),(mx-3.6+o,8.0+j*.27+k*.135,.12+k*.23),.125,7) for o,j,k in log_]      # pit props
-    heap(p,(-6,13,-.8),5.2,4.3,'slack',20,16,190); heap(p,(13.2,9.5,-.7),3.2,2.5,'slack',16,12,130)
+    heap(p,(-6,13,-.8),5.2,4.3,'slack',26,16,300); heap(p,(13.2,9.5,-.7),3.2,2.5,'slack',20,12,210)
     W=Part('swing_sheave',(0,0,H+1.7)); c=V((0,0,H+1.7)); W.lathe([(-.12,1.45),(-.12,1.62),(-.04,1.54),(.04,1.54),(.12,1.62),(.12,1.45),(-.12,1.45)],c,(0,1,0),'iron',28); [W.tube([c+V((math.cos(t)*.1,0,math.sin(t)*.1)),c+V((math.cos(t)*1.5,0,math.sin(t)*1.5))],.045,'iron',5) for t in[2*pi*i/8 for i in range(8)]]; W.cyl((0,-.5,H+1.7),(0,.5,H+1.7),.08,'steel',8)
     return finish([p,W],O+'mine.glb',samples=20,dist=3)
 def pitcart():       # a small wagon for the mine, on its own four wheels

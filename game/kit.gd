@@ -6,7 +6,7 @@ const DEF := {
 	"paint":[.035,.12,.07,.30,.0,-1,0], "black":[.028,.029,.032,.38,.25,-1,0], "steel":[.52,.52,.54,.30,.95,-1,0], "brass":[.82,.54,.18,.24,1.,-1,0], "red":[.42,.05,.025,.42,.0,-1,0],
 	"wood":[.62,.60,.58,.75,.0,4,.8], "glass":[.05,.075,.085,.06,.0,-1,0], "glow":[.02,.01,.0,1.,.0,-1,0], "coal":[.017,.017,.019,.42,.0,-1,0], "dark":[.03,.03,.032,.7,.0,-1,0], "dial":[1,1,1,.5,0,-1,0],
 	"white":[.72,.72,.68,.6,.0,-1,0], "brick":[.62,.6,.6,.92,.0,0,.42], "roof":[.6,.6,.62,.85,.0,1,.36], "stone":[.62,.62,.62,.92,.0,2,.30], "plank":[.62,.62,.62,.9,.0,3,.45], "iron":[.075,.066,.062,.68,.35,-1,0], "leaf":[.1,.2,.05,1,0,-1,0], "cream":[.66,.58,.42,.6,.0,-1,0], "lamp":[.9,.75,.5,.4,.0,-1,0], "canvas":[.20,.12,.07,.8,.0,-1,0], "sign":[.5,.5,.5,.8,0,-1,0], "pane":[.5,.5,.5,.8,0,-1,0], "uber":[.5,.5,.5,.8,0,-1,0],
-	"fresh":[.55,.36,.17,.95,.0,-1,0], "bark":[.34,.25,.19,1.,.0,2,1.3], "dust":[.50,.31,.13,1.,.0,-1,0], "blade":[.30,.29,.27,.55,.20,-1,0], "soot":[.032,.029,.027,.85,.0,-1,0], "slack":[.022,.021,.020,.92,.0,-1,0], "waste":[.40,.34,.27,1.,.0,2,1.1]}      # sawn wood, bark, sawdust, saw steel, sooty iron, coal, waste rock: none of them mirrors the sky, or they turn blue in the shade
+	"fresh":[.55,.36,.17,.95,.0,-1,0], "bark":[.48,.35,.25,1.,.0,2,1.3], "dust":[.50,.31,.13,1.,.0,-1,0], "blade":[.36,.30,.23,.55,.10,-1,0], "soot":[.032,.029,.027,.85,.0,-1,0], "slack":[.022,.021,.020,.92,.0,-1,0], "waste":[.40,.34,.27,1.,.0,2,1.1]}      # sawn wood, bark, sawdust, saw steel, sooty iron, coal, waste rock: none of them mirrors the sky, or they turn blue in the shade
 static var uber: ShaderMaterial
 static var outer: ShaderMaterial      # the cheap version for everything seen only from outside
 static var pane: StandardMaterial3D

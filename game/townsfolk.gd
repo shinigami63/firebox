@@ -43,7 +43,9 @@ func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] 
 			"idle", "driver", "fireman": go = h > 9.5 and h < 16.5 and (k + dd) % 3 == 0
 			"smith", "carpenter", "miner", "logger", "docker", "hand", "fisher", "farmer", "stable": go = h > 12.0 and h < 13.3 and (k + dd * 3) % 4 == 0
 		if go: return [sal.t * Vector3(0, .45, 0), 0.0, true, true, "sal", sal]
-	if lab: var wk: Array = lab.place(P, T, h); if wk.size(): return wk
+	if lab:
+		var wk: Array = lab.place(P, T, h); if wk.is_empty(): wk = lab.store(P, T, h)
+		if wk.size(): return wk
 	if h < 17.5 + (k % 5) * .2 or P.j == "barkeep":
 		match P.j:
 			"barkeep": var q := _b(T, ["saloon"], k); if q.size(): return [q.t * Vector3(-4.6, .45, -2.2 - (k % 3) * .7), q.t.basis.get_euler().y + PI / 2, true]

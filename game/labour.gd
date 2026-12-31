@@ -59,6 +59,7 @@ func hire(t: String) -> void:       # a mill needs hands. If the town has too fe
 		var j: String = TRADE[q.m][0]; var n: int = L.here(t).filter(func(P): return P.j == j).size()
 		while n < (1 if q.m == "smithy" else 3) and L.D.p.size() < 190: var id: String = L._person(t, L.r.randf_range(21.0, 47.0), "m"); L.D.p[id].j = j; L._look(L.D.p[id]); n += 1
 		var i := 0; for P in L.here(t): if P.j == j and P.s == "m" and not P.met: P.m = WEAR[(i + absi(hash(t))) % WEAR.size()]; i += 1
+		for P in L.here(t): if TRADE[q.m].has(P.j) and P.m == "lady" and not P.met: P.m = ["nora", "rose", "grace"][absi(hash(P.id)) % 3]
 func place(P: Dictionary, T: Dictionary, h: float) -> Array:       # [] = this one does not work at such a place
 	for q in works_of(T):
 		if not TRADE[q.m].has(P.j): continue
@@ -71,6 +72,11 @@ func place(P: Dictionary, T: Dictionary, h: float) -> Array:       # [] = this o
 			return [q.t * Vector3(p[0], 0, p[1]), y + p[2], false]
 		var r: Array = REST[q.m][i]; return [q.t * Vector3(r[0], 0, r[1]), y + r[2], false]
 	return []
+func store(P: Dictionary, T: Dictionary, h: float) -> Array:       # the men in the warehouse
+	if not P.j in ["docker", "fisher"] or not at_work(h): return []
+	var L: Array = T.b.filter(func(q): return q.m == "warehouse"); if L.is_empty(): return []
+	var w: Array = game.st.life.here(T.id).filter(func(p): return p.j in ["docker", "fisher"]); w.sort_custom(func(a, b): return a.id < b.id); var i := w.find(P); if i < 0 or i / 3 >= L.size(): return []
+	var q: Dictionary = L[i / 3]; var p: Array = [[-5.75, -4.1, -PI / 2], [8.5, 2.25, 0.0], [5.6, -2.5, PI]][i % 3]; return [q.t * Vector3(p[0], .9, p[1]), q.t.basis.get_euler().y + p[2], true]
 func same(a: Vector3, b: Vector3) -> bool: var x = game.world.towns.feel(a)[3]; return x != null and FLOOR.has(x.m) and x == game.world.towns.feel(b)[3]
 func gate(p: Vector3, at: Vector3) -> Vector3:        # where somebody who comes from far away walks into the yard: on the side away from you
 	for q in works_of(game.world.towns.town(tf.town)):
