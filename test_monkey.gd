@@ -23,7 +23,7 @@ func _ready():
 				4: var L = g.st.life.here(T.id); if L.size(): var id: String = L[r.randi() % L.size()].id; g.foot.with = id; g.pages.meet(id)
 				5: g.pages.notebook(["you", "people", "news", "book"][r.randi() % 4])
 				6: g.pages.map()
-				7: g.foot.with = ["clerk", "master", "banker", "mech"][r.randi() % 4]; g.ui.solo = g.foot.with; g.ui.office(["jobs", "contract", "bank", "shop", "trains", "books"][r.randi() % 6])
+				7: g.foot.with = ["clerk", "master", "banker", "mech"][r.randi() % 4]; g.ui.solo = g.foot.with; g.ui.office(["jobs", "contracts", "bank", "garage", "trains", "books"][r.randi() % 6])
 				8: g._pass(r.randf_range(1.0, 9.0)); if r.randf() < .3: g.pages.fish()
 		elif g.mode == "drive": g.st.d.job = null; g._stand(); g.enter_office()
 		await get_tree().process_frame

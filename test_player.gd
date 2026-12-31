@@ -124,8 +124,9 @@ func _ready():
 	get_window().size = Vector2i(1600, 720); r.seed = int(OS.get_environment("SEED")); seed(r.seed); lim = maxi(60, int(OS.get_environment("SECS"))) * 1000; var part := OS.get_environment("PART"); if part == "": part = "all"
 	g = load("res://game/main.tscn").instantiate(); add_child(g); while g.mode != "title": await f(1)
 	await f(30); F = g.foot; g.st.path = "user://player_%d.json" % r.seed; T0 = Time.get_ticks_msec(); var hired: bool = OS.get_environment("WAY") != "owner"; print("screen ", g.ui.root.size)
-	g.ui.begin(false); await f(3); g.ui.who(hired); await f(3); for b in buttons(): if label(b) == "Another name": b.pressed.emit()
-	for b in buttons(): if label(b) == "Begin": b.pressed.emit()
+	g.ui.begin(false); await f(3); var two := buttons().filter(func(b): return label(b) == "Start here"); two[0 if hired else 1].pressed.emit(); await f(3); for b in buttons(): if label(b) == "Another name": b.pressed.emit()
+	for b in buttons(): if not label(b) in ["Begin", "Back"]: b.pressed.emit()
+	await f(2); for b in buttons(): if label(b) == "Begin": b.pressed.emit()
 	await get_tree().create_timer(3.0).timeout; print("new game, cash ", g.st.d.cash, " mode ", g.mode)
 	var done := {}; var who := {}
 	if part in ["all", "station"]: await station()
@@ -140,6 +141,7 @@ func _ready():
 			if n == 6: wed(id)
 			await town(id); if part != "towns": await folk(id, who)
 			if part != "people": await places(id, h, done)
+	if part in ["all", "engines"]: await engines()
 	if part in ["all", "ride"]: await ride()
 	if part in ["all", "line"]: await line()
 	if part in ["all", "books"]: await books()
@@ -187,6 +189,28 @@ func drive() -> void:
 		await put_at(g.st.d.job.to); await f(10); if g.action_id != "arrive": tell("CANT", "arrive (%s) off by speed %.2f" % [g.action_id, g.tr.con.speed()]); await home(); continue
 		g._press("action"); await f(220 if g.st.d.job != null and g.st.d.job.g == "people" else 10); if g.mode != "result": tell("STUCK", "arrived but mode is " + g.mode)
 		look("result"); await out("result"); await f(30); print("   now at ", g.st.d.at, " mode ", g.mode, " cash ", int(g.st.d.cash))
+func engines() -> void:                    # a contract to the end, another engine to drive, your father's engine, and one built to order
+	g.st.d.own = true; g.st.d.cash = 20000.0; g.enter_office(); await f(3); for k in 3: await crawl(func(): g.ui.solo = "master"; F.with = "master"; g.ui.office("contracts"), "master with an offer", 0, 5); if g.st.d.contract != null: break
+	if g.st.d.contract == null: g.st.make_offer(g.world.reach(g.st.d.at)); g.sign_contract(); await out("contract")
+	var c: Dictionary = g.st.d.contract; for i in int(c.n):
+		g.st.d.at = c.from; g._stand(); g.enter_office(); g.st.make_jobs(g.world.reach(c.from)); await f(2); var J: Array = g.st.d.jobs.filter(func(j): return j.get("contract", false)); if J.is_empty(): tell("CANT", "find the contract load"); break
+		g.accept(J[0]); await f(40); F.board(); await f(60); await put_at(c.to); g._press("action"); await f(10); look("result"); await out("result"); await f(20)
+	print("   contract over: ", g.st.d.contract == null, " ", g.st.d.last_done); if await face("master"): await do_(); await out("master")
+	g.st.d.offer = null; g.st.make_offer(g.world.reach(g.st.d.at)); g.sign_contract(); await out("contract"); for i in 12: g._pass(24.0)
+	g.enter_office(); await f(5); print("   late contract gone: ", g.st.d.contract == null)
+	if g.st.d.fleet.is_empty(): g.buy_second(); await out("trains")
+	var e: Dictionary = g.st.d.fleet[0]; e.at = g.st.d.at; e.on = false; g.traffic.sync(); g.ui.office("trains"); await f(2); var B := buttons().filter(func(b): return label(b) == "Drive her"); if B.is_empty(): tell("CANT", "drive the other engine")
+	else: await press(B[0], "trains"); await f(60); print("   now driving ", g.st.d.ename)
+	g.st.d.father = {told = [], parts = [], seen = false, done = false}; g.world.towns.redo("millbrook"); await town("millbrook"); var sh: Dictionary = {}; for q in g.world.towns.town("millbrook").b: if q.m == "shed": sh = q
+	await reach(sh); await do_(); for i in 7: B = buttons().filter(func(b): return label(b).begins_with("$") or label(b) == "Light the fire"); if B.size(): await press(B[0], "your father's shed"); await f(10)
+	print("   Rosalind done: ", g.st.d.father.done); await out("shed"); await reach(sh); if F.act_id == "in_shed": await do_(); await out("shed")
+	for id in ["port", "cen"]:
+		g.st.d.cash = 30000.0; g.st.d.order = null; await town(id); for q in g.world.towns.town(id).b: if q.m == "shed": sh = q
+		if await reach(sh) == "": tell("CANT", "reach the works at " + id); continue
+		await do_(); B = buttons().filter(func(b): return label(b).begins_with("Pay ")); if B.is_empty(): tell("CANT", "order an engine"); continue
+		await press(B[-1], "works"); await out("works"); for i in 7: g._pass(24.0); await f(12)
+		await reach(sh); await do_(); B = buttons().filter(func(b): return label(b).begins_with("Pay ")); if B.is_empty(): tell("CANT", "take the engine out"); continue
+		await press(B[0], "works"); await f(60); print("   driving ", g.st.d.ename, " from ", g.st.d.at, " mode ", g.mode); g.st.make_jobs(g.world.reach(id)); g.accept(g.st.d.jobs[0]); await f(40); F.board(); await f(200); await home()
 func out_wreck() -> void:
 	look("wreck"); var B := buttons(); if B.is_empty(): tell("STUCK", "wreck: mode %s kind %s" % [g.mode, g.ui.kind]); return
 	await press(B[-1], "wreck"); await f(60); if g.mode != "foot": tell("STUCK", "after the wreck: " + g.mode)

@@ -104,7 +104,7 @@ func update(dt: float, cam: Vector3, fast := false) -> void:
 		if not fast and n <= 0: break
 func redo(id: String) -> void:
 	if live.has(id): for n in live[id].nodes: n.queue_free()
-	Solid.drop(id); live.erase(id)
+	Solid.drop(id); live.erase(id); if not world.KINDS.has(id): world.spouts.erase(id)
 func _build(id: String, v: Dictionary, q: Dictionary) -> void:
 	var m := Kit.model(q.m); m.transform = q.t; add_child(m); v.nodes.append(m); var h := hash(id + str(q.i)); var reds := [Color(.40, .10, .07), Color(.34, .23, .13), Color(.20, .30, .33), Color(.44, .33, .15), Color(.32, .17, .19)]; var greens := [Color(.30, .42, .34), Color(.33, .43, .52), Color(.52, .36, .22), Color(.50, .50, .30)]
 	Kit.paint(m, greens[h % 4], reds[(h / 7) % 5], .3); Kit.param(m, "lit", 1.0)

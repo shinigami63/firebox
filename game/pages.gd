@@ -259,7 +259,7 @@ func _family_to(t: String) -> void:
 	var s := P(me().sp); s.t = t; for k in s.kid: if not P(k).is_empty() and life().age(P(k)) < 17: P(k).t = t
 func visit(id: String) -> void:          # they come to the door
 	var p := P(id); var f: Folk = game.foot.tf.nodes.get(id); if f == null: f = Folk.make(game.foot.tf.body(p), "idle"); game.foot.tf.add_child(f); game.foot.tf.nodes[id] = f; f.set_meta("in", false); f.set_meta("s", Vector3.ZERO); if p.j == "child": f.scale = Vector3.ONE * clampf(.62 + life().age(p) * .028, .62, 1.05)
-	var q: Dictionary = game.foot.door; var B: Array = game.world.towns.B[q.m]; f.walk_to.clear(); f.position = q.t * Vector3(0, 0, B[1] + .5); f.position.y = game.world.towns.feel(f.position)[0]; f.rotation.y = q.t.basis.get_euler().y; f.set_amb(1.0); f.set_meta("s", f.position); game.foot.with = id; game.foot.ease = 0.0; meet(id)
+	var q: Dictionary = game.foot.door; var B: Array = game.world.towns.B[q.m]; f.walk_to.clear(); f.sit = false; f.chat = false; f.mate = null; f.pose = "side" if f.pose in ["lap", "piano"] else f.pose; f.position = q.t * Vector3(0, 0, B[1] + .5); f.position.y = game.world.towns.feel(f.position)[0]; f.rotation.y = q.t.basis.get_euler().y; f.set_amb(1.0); f.set_meta("s", f.position); game.foot.with = id; game.foot.ease = 0.0; meet(id)
 func church(t: String) -> void:
 	open("church", "The church", life().nm(t)); say_as("preacher", "job_preacher1"); offer("Put something in the box", "It buys coal for whoever is short this winter.", "$2", func(): _box(t))
 	for e in life().D.news.slice(0, 20):
