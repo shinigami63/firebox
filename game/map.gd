@@ -19,7 +19,7 @@ var F7: Font = load("res://fonts/b7.woff2")
 func open(g) -> void:
 	game = g; set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_STOP; var w: Vector3 = game.foot.wp(); c = Vector2(w.x, w.z); clip_contents = true
 	var p := PanelContainer.new(); p.theme = game.ui.th; add_child(p); p.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE); p.offset_left = -486; p.offset_right = -14; p.offset_top = 14; p.offset_bottom = -14
-	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; p.add_child(sc); info = game.ui.vb(9); info.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(info); side()
+	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; p.add_child(sc); info = game.ui.vb(9); info.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var mg := MarginContainer.new(); mg.add_theme_constant_override("margin_right", 16); mg.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(mg); mg.add_child(info); side()
 func S() -> Array: return game.st.d.stakes
 func to_px(x: float, y: float) -> Vector2: return (Vector2(x, y) - c) * z + Vector2(size.x * .5 - 230.0, size.y * .5)
 func to_w(p: Vector2) -> Vector2: return (p - Vector2(size.x * .5 - 230.0, size.y * .5)) / z + c

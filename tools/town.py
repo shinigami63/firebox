@@ -105,6 +105,9 @@ def saloon():
     porch(p,-w/2,w/2,y0,2.6,z,3.0,posts=6,gap=0.0); porch_up=z+3.0+.95
     for u0,u1,v0,v1 in fh[1:]: sash(p,'x',(u0+u1)/2,y0,(v0+v1)/2,u1-u0,v1-v0,-1,bars=(3,1),pane='pane')
     for u0,u1,v0,v1 in up: sash(p,'x',(u0+u1)/2,y0,(v0+v1)/2,u1-u0,v1-v0,-1,sh='paint')
+    for x in(-3.6,0,3.6): sash(p,'x',x,d/2,z+4.8,1.0,1.5,1)
+    for x in(-3.6,3.6): sash(p,'x',x,d/2,z+1.8,1.0,1.4,1)
+    rdoor(p,'x',0,d/2,z,1.1,2.2,1,'wood'); p.box((0,d/2+.5,z/2),(1.8,1.0,z),'stone',.02); [barrel(p,x,d/2+.45,0) for x in(-1.6,-2.3,1.7)]; crate(p,2.5,d/2+.5,0,.62,.2)
     for sg in(-1,1):
         for yy in(-2.5,1.5): sash(p,'y',yy,sg*w/2,z+1.75,1.0,1.5,sg,pane='pane')
         for yy in(-4,-1,2,4.4): sash(p,'y',yy,sg*w/2,z+4.8,.9,1.4,sg)
@@ -146,6 +149,8 @@ def saloon():
 def store():
     reset(); random.seed(5); p=Part('body'); I=Part('inside'); w,d,h,z=9.0,11.0,3.6,.45; y0=-d/2; H=[(-.65,.65,z,z+2.5),(-3.8,-1.3,z+.6,z+2.6),(1.3,3.8,z+.6,z+2.6)]
     shell(p,w,d,h,H,[(-1,0,z+1.1,z+2.4)],[],ext='cream',trim='paint',z=z); siding(p,'x',y0-.14,-w/2-.1,w/2+.1,z+h-.05,z+h+1.7,-1,'cream'); p.box((0,y0-.03,z+h+.82),(w+.2,.2,1.75),'plank'); cornice(p,-w/2-.1,w/2+.1,y0-.16,z+h+1.8,'paint',9); p.box((0,y0-.2,z+h+.78),(6.4,.08,1.0),'paint',.02); p.quad([(-3.05,y0-.25,z+h+.36),(3.05,y0-.25,z+h+.36),(3.05,y0-.25,z+h+1.12),(-3.05,y0-.25,z+h+1.12)],'sign')
+    for x in(-2.9,2.9): sash(p,'x',x,d/2,z+1.8,.9,1.2,1)
+    rdoor(p,'x',0,d/2,z,1.1,2.2,1,'wood'); p.box((0,d/2+.5,z/2),(1.8,1.0,z),'stone',.02); crate(p,1.6,d/2+.5,0,.7,.1); crate(p,1.75,d/2+.55,.7,.5,.5); crate(p,-1.7,d/2+.5,0,.6,-.2)
     porch(p,-w/2,w/2,y0,2.4,z,2.75,'paint',4,False,brk=True); rdoor(p,'x',0,y0,z,1.3,2.5,-1,fr='paint',open_=True)
     for u0,u1,v0,v1 in H[1:]: sash(p,'x',(u0+u1)/2,y0,(v0+v1)/2,u1-u0,v1-v0,-1,fr='paint',bars=(2,1),pane='pane')
     for sg in(-1,1): sash(p,'y',-.5,sg*w/2,z+1.75,1.0,1.3,sg,fr='paint',pane='pane')
@@ -223,6 +228,11 @@ def hotel():
         for s in(-1,1):
             for yy in(-3.6,-1.2,1.2,3.6): sash(p,'y',yy,s*w/2,z+1.75+f*3.1,.95,1.6,s)
     rdoor(p,'x',0,y0,z,1.6,2.6,-1,'wood',glass=True); porch(p,-w/2,w/2,y0,2.8,z,2.9,posts=7,gap=0.0,brk=True); zz=z+3.95
+    for f in range(3):      # the back: windows, a kitchen door and outside stairs
+        for x in (-5.1,-3.06,-1.02,1.02,3.06,5.1):
+            if f>0 or abs(x)>2: sash(p,'x',x,d/2,z+1.75+f*3.1,.95,1.6,1)
+    rdoor(p,'x',0,d/2,z,1.1,2.2,1,'wood'); p.box((0,d/2+.5,z/2),(1.8,1.0,z),'stone',.02); p.box((0,d/2+.55,z+2.55),(2.2,1.1,.08),'roof',.01); [p.box((s_*1.0,d/2+.5,z+2.3),(.08,.9,.08),'wood') for s_ in(-1,1)]
+    for s_ in(-1,1): p.cyl((s_*(w/2-.12),d/2+.12,z),(s_*(w/2-.12),d/2+.12,z+h),.06,'iron',8)
     p.box((0,y0-1.4,zz),(w,2.6,.1),'plank'); [p.box((x,y0-2.6,zz+.5),(.1,.1,1.0),'white') for x in(-6.4,-4.3,-2.1,0,2.1,4.3,6.4)]; p.box((0,y0-2.6,zz+1.0),(w,.08,.07),'white'); [p.cyl((-6.4+k*.2,y0-2.6,zz+.1),(-6.4+k*.2,y0-2.6,zz+1.0),.016,'white',5) for k in range(65)]
     p.box((0,0,z+h+.3),(w+.3,d+.3,.6),'plank'); cornice(p,-w/2-.1,w/2+.1,y0-.1,z+h+.6,n=15); [p.box((s*(w/2+.15),0,z+h+.62),(.4,d+.3,.2),'white',.03) for s in(-1,1)]; p.box((0,0,z+h+.7),(w,d,.1),'roof'); p.box((0,y0-.25,z+h-.35),(6.2,.08,.8),'white',.02); p.quad([(-3,y0-.31,z+h-.68),(3,y0-.31,z+h-.68),(3,y0-.31,z+h-.02),(-3,y0-.31,z+h-.02)],'sign')
     chimney(p,4,2,z+h,z+h+2.6); chimney(p,-4,2,z+h,z+h+2.6); [chair(p,x,y0-1.2,z,3.1) for x in(-4.8,-3.9,3.6,4.6)]; [lamp(p,s*1.15,y0-.25,z+2.2) for s in(-1,1)]

@@ -91,6 +91,11 @@ func detail(x: float, z: float, h: float, mt: float, ds: float, pl: float) -> fl
 func ground(x: float, z: float) -> float:      # natural ground, no rails or rivers
 	if absf(x) < 2047.9 and absf(z) < 2047.9: return world.height(x, z)
 	var c := coarse(x, z); var k := kind(x, z); return c + detail(x, z, c, k.a, k.g, k.b)
+var jobs: Array = []
+func _task(c: Callable) -> void:
+	for j in jobs.duplicate(): if WorkerThreadPool.is_task_completed(j): WorkerThreadPool.wait_for_task_completion(j); jobs.erase(j)
+	jobs.append(WorkerThreadPool.add_task(c))
+func _exit_tree() -> void: for j in jobs: WorkerThreadPool.wait_for_task_completion(j)
 func height(x: float, z: float) -> float:      # the ground you stand on
 	if absf(x) < 2047.9 and absf(z) < 2047.9: return world.height(x, z)
 	var c := Vector2i(int(floorf(x / 256.0)), int(floorf(z / 256.0))); var r = nodes.get(Vector3i(c.x, c.y, 256)); 
@@ -260,7 +265,7 @@ func update(dt: float, c: Vector3, fast := false) -> void:
 	want.sort_custom(func(a, b): return a[0] < b[0]); var room: int = (6 if fast else maxi(1, OS.get_processor_count() / 2 - 1)) - busy.size()
 	for q in want:
 		if room <= 0: break
-		room -= 1; busy[q[1]] = stamp; _index(64); _index(32); WorkerThreadPool.add_task(_make.bind(q[1]))
+		room -= 1; busy[q[1]] = stamp; _index(64); _index(32); _task(_make.bind(q[1]))
 	if nodes.size() > 230:
 		for k in nodes.keys(): if stamp - int(nodes[k].t) > 15000: _drop(k)
 	_rails(); _trees(fast); _turf()
@@ -304,7 +309,7 @@ func _mat_for(key: Vector3i) -> Material:      # pieces with a tunnel mouth get 
 func refresh(x0: float, z0: float, x1: float, z1: float) -> void:      # the ground here has changed: make it again
 	for k in nodes.keys():
 		var s := float(k.z)
-		if k.x * s < x1 and k.y * s < z1 and (k.x + 1) * s > x0 and (k.y + 1) * s > z0 and k.z <= 2048: busy[k] = Time.get_ticks_msec(); WorkerThreadPool.add_task(_make.bind(k))
+		if k.x * s < x1 and k.y * s < z1 and (k.x + 1) * s > x0 and (k.y + 1) * s > z0 and k.z <= 2048: busy[k] = Time.get_ticks_msec(); _task(_make.bind(k))
 	for k in tcells.keys():
 		var tx: float = k.x * 128.0; var tz: float = k.y * 128.0
 		if tx < x1 and tz < z1 and tx + 128 > x0 and tz + 128 > z0: _fell(k)
@@ -349,7 +354,7 @@ func _trees(fast: bool) -> void:
 	L.sort_custom(func(a, b): return a[0] < b[0])
 	for q in L:
 		if room <= 0: break
-		room -= 1; tbusy[q[1]] = 1; WorkerThreadPool.add_task(_grow.bind(q[1]))
+		room -= 1; tbusy[q[1]] = 1; _task(_grow.bind(q[1]))
 	for k in tcells.keys(): if Vector2(k.x * 128.0 + 64 - cam.x, k.y * 128.0 + 64 - cam.z).length() > R + 420.0: _fell(k)
 func _tune(t: Dictionary, d: float, R: float) -> void:
 	var frac := clampf((1.02 - (d - 20.0) / R) / .72, .04, 1.0); frac = ceilf(frac * 8.0) / 8.0; var fl := d > 48.0; var sh: bool = d < 70.0 and world.quality > 0

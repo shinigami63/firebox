@@ -178,10 +178,14 @@ func hand(h: Array) -> Array:
 	var c := {}; for x in h: c[x] = int(c.get(x, 0)) + 1
 	var v := c.values(); v.sort(); v.reverse(); var hi := 0; for x in c: if c[x] == v[0]: hi = maxi(hi, x)
 	var r: int = 6 if v[0] >= 4 else (5 if v[0] == 3 and v[1] == 2 else (3 if v[0] == 3 else (2 if v[0] == 2 and v[1] == 2 else (1 if v[0] == 2 else 0)))); return [r * 20 + hi, ["Nothing", "A pair", "Two pairs", "Three of a kind", "", "Full house", "Four of a kind"][r]]
+func _keep_card(i: int) -> void:
+	if card.keep.has(i): card.keep.erase(i)
+	else: card.keep.append(i)
+	_cards()
 func _cards() -> void:
 	const N := ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]; open("cards", "Cards for %s" % cash(card.s), "Tap the ones you keep, then change the rest", "Fold", func(): st().money(-card.s, "Folded at cards"); place("saloon"))
 	var h: HBoxContainer = ui.hb(12); body.add_child(h)
-	for i in 5: var b: Button = ui.btn(N[card.h[i]], func(): (card.keep.erase(i) if card.keep.has(i) else card.keep.append(i)); _cards(), card.keep.has(i)); b.custom_minimum_size = Vector2(96, 132); b.add_theme_font_size_override("font_size", 46); h.add_child(b)
+	for i in 5: var b: Button = ui.btn(N[card.h[i]], _keep_card.bind(i), card.keep.has(i)); b.custom_minimum_size = Vector2(96, 132); b.add_theme_font_size_override("font_size", 46); h.add_child(b)
 	text("You hold: %s" % hand(card.h)[1], D.CREAM, 24); body.add_child(ui.btn("Change the others and show", func(): show_cards(), true))
 func show_cards() -> void:
 	for i in 5: if not card.keep.has(i): card.h[i] = randi() % 13
@@ -227,7 +231,7 @@ func sleep(q: float) -> void:
 		game._pass(n); me().rest = q; me().hp = minf(1.0, me().hp + .05); if bag("food") > 0: put("food", -1); me().ate = int(st().d.day)
 		game._keep()); ui.toast("Day %d, %s" % [int(st().d.day), st().SEASONS[st().season()].to_lower()])
 func house(t: String, q: Dictionary) -> void:
-	var key := "%s/%d" % [t, int(q.i)]; var O: Dictionary = st().d.houses; var pr: float = roundf({"house0": 380.0, "house1": 620.0, "house2": 240.0, "house3": 880.0, "farm": 760.0}[q.m] * clampf(.55 + life().D.t[t].good, .6, 1.4) / 10.0) * 10.0
+	var key := "%s/%d" % [t, int(q.i)]; var O: Dictionary = st().d.houses; var pr: float = roundf({"house0": 380.0, "house1": 620.0, "house2": 240.0, "house3": 880.0, "farm": 760.0}.get(q.m, 620.0) * clampf(.55 + life().D.t[t].good, .6, 1.4) / 10.0) * 10.0
 	if O.has(key):
 		var H: Dictionary = O[key]; open("house", "Your house", life().nm(t)); offer("Go to bed", "You wake at six.", "Sleep", func(): sleep(.80 + .05 * H.comfort))
 		var U := {0: ["A proper stove and coal store", 60], 1: ["Good beds, curtains and lamps", 110], 2: ["A pump and a bath", 180], 3: ["A garden and a porch swing", 240]}; if U.has(int(H.comfort)): var u: Array = U[int(H.comfort)]; offer(u[0], "Makes it a home. You rest better, and so does everyone in it.", cash(u[1]), func(): if pay(u[1], u[0]): H.comfort = int(H.comfort) + 1; house(t, q), st().d.cash >= u[1], false)

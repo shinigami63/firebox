@@ -698,7 +698,7 @@ func _process(dt: float) -> void:
 	var c3 := Time.get_ticks_usec(); world.update(dt, cam.global_position); var c4 := Time.get_ticks_usec(); sound.cab = mode == "drive" and view == 0; sound.update(dt); var c5 := Time.get_ticks_usec(); if has_meta("demo"): cost[0] += c1 - c0; cost[1] += c2 - c1; cost[2] += c4 - c3; cost[3] += c5 - c4; cost[4] = maxi(cost[4], c5 - c0)
 	if has_meta("bench") and Time.get_ticks_usec() - c0 > 25000: _log("SLOW train %d foot %d world %d sound %d us" % [c1 - c0, c2 - c1, c4 - c3, c5 - c4])
 	shake = move_toward(shake, 0.0, dt * 2.2); if mode == "drive": _firsts(dt)
-	far_t -= dt; if far_t < 0.0: far_t = .7; _far_train()
+	far_t -= dt; if far_t < 0.0: far_t = .7; _far_train(); if int(st.d.get("quality", 1)) == 1: world.sun.directional_shadow_max_distance = 42.0 if mode == "drive" and view == 0 else 68.0
 	alive += dt; if alive > 8.0 and alive < 900.0: alive = 1000.0; load("res://boot.gd").confirm()
 	# keep the frame rate steady: lower the 3D resolution a little when the phone struggles
 	fps_t += dt; fps_n += 1
