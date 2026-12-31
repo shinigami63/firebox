@@ -183,10 +183,12 @@ func _extras(id: String, v: Dictionary) -> void:
 	var room := func(x: float, z: float, r: float) -> bool:      # not on top of one another, and not where people come out of a door
 		if used.any(func(u): return Vector2(u[0] - x, u[1] - z).length() < u[2] + r) or (t.rail and absf(x) < 4.5): return false
 		for q in t.b: var l: Vector3 = t.base.affine_inverse() * q.t.origin; if ROOM.has(q.m) and absf(l.x - x) < 2.2 + r * .5: return false
+		var w: Vector3 = t.base * Vector3(x, 0, z); if Solid.hit(w.x, w.z, r * .5, world.height(w.x, w.z)) != -INF: return false      # a trough, a lamp post
 		return true
 	var place := func(z0: float, z1: float, r: float) -> Vector2:
 		for k in 24: var x := rng.randf_range(t.x0, t.x1); var z: float = t.zs + rng.randf_range(z0, z1) * (1 if rng.randf() < .5 else -1); if room.call(x, z, r): used.append([x, z, r]); return Vector2(x, z)
 		return Vector2.INF
+	for q in Street.furnish(world, id, t, B, rng, func(q): return stands(id, q)): add_child(q); v.nodes.append(q)
 	for i in 1 + t.size:
 		var c: Vector2 = place.call(2.6, 3.4, 2.8); if c == Vector2.INF: continue
 		var m: Transform3D = lie.call(c.x, c.y, rng.randf_range(-.12, .12) + (PI if i % 2 else 0.0), 1.2, .7); _thing(v, "cart", m); Solid.add(id, m, -1.68, -.94, 1.75, .94, 0, 1.78); Solid.add(id, m, 1.75, -.10, 3.9, .10, 0, .9)
@@ -204,7 +206,6 @@ func _extras(id: String, v: Dictionary) -> void:
 		var cw: Vector3 = t.base * Vector3(cx, 0, cz); if Solid.hit(cw.x, cw.z, 1.6, world.height(cw.x, cw.z)) != -INF: continue
 		used.append([cx, cz, 1.6]); var c := prop("cow"); c.transform = g.call(cx, cz, rng.randf() * TAU); add_child(c); v.nodes.append(c); var bb: AABB = c.get_meta("box"); Solid.add(id, c.transform, -bb.size.x * .4, -bb.size.z * .45, bb.size.x * .4, bb.size.z * .45, 0, 1.45)
 	var fs := Street.footing(t, B, func(q): return stands(id, q)); add_child(fs); v.nodes.append(fs)
-	for q in Street.furnish(world, id, t, B, rng, func(q): return stands(id, q)): add_child(q); v.nodes.append(q)
 	for q in t.b: if q.m == "stable": for k in 2:      # somebody's horses in the stalls
 		var ho := Horse.make(["bay", "grey", "chestnut", "black"][(hash(id) + k * 3) % 4] if Horse.COATS.has("bay") else Horse.COATS.keys()[k], false); add_child(ho); v.nodes.append(ho); var sd := 1.0 if k else -1.0; ho.transform = q.t * Transform3D(Basis(Vector3.UP, -sd * PI / 2), Vector3(sd * 4.35, .1, [1.82, -1.82][k])); ho.idle = k * 11.0; ho.mesh.visibility_range_end = 40.0
 	if t.rail or t.has("sbase"): var sp := Street.steps(t.get("sbase", t.base)); add_child(sp); v.nodes.append(sp)
