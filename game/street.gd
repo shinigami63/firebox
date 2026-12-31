@@ -100,6 +100,6 @@ const STONE := 14.0
 static func footing(t: Dictionary, B: Dictionary, stands: Callable) -> MeshInstance3D:       # stone under every building, down into the slope it stands on
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for q in t.b:
-		if q.m == "windpump" or not stands.call(q): continue
+		if q.m in ["windpump", "mine"] or not stands.call(q): continue
 		var d: Array = B[q.m]; box(st, q.t, Vector3(0, -1.17, 0), Vector3(d[0] * 2 - .16, 2.4, d[1] * 2 - .16), STONE, .8); if d[3] > 0.0: box(st, q.t, Vector3(0, -.72, d[1] + d[3] * .5), Vector3(d[0] * 2 - .3, 1.3, d[3] - .2), STONE, .6)
 	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = Kit.outer; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = 700.0; m.set_instance_shader_parameter("lit", 1.0); return m

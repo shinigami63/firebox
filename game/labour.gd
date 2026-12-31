@@ -24,6 +24,7 @@ const TRADE := {"sawmill": ["logger", "carpenter"], "smithy": ["smith", "carpent
 # stacks outside, each set down on the ground where it lies: [model, x, z, turn, half length, half width, height]
 const YARD := {"sawmill": [["logpile", -8.2, 10.2, 0.0, 4.65, 1.95, 1.9], ["logpile", -19.4, 4.6, PI / 2, 4.65, 1.95, 1.9], ["boards", 8.2, 9.4, .04, 2.35, .80, 1.6], ["boards", 16.4, -3.0, 0.0, 2.35, .80, 1.6], ["boards", 16.3, .1, .03, 2.35, .80, 1.6], ["boards", 16.5, 5.0, -.03, 2.35, .80, 1.6]], "smithy": [], "mine": []}
 var game; var tf
+const WEAR := ["tom", "stan", "hero", "matteo", "eli"]      # nobody saws in his Sunday suit
 var S := {}                  # building -> its moving parts and what they are doing
 var hum: AudioStreamPlayer3D; var cut: AudioStreamPlayer3D
 static func at_work(h: float, m := "sawmill") -> bool: return (h > (7.0 if m != "smithy" else 7.3) and h < 12.0) or (h > 13.0 and h < 17.5)
@@ -57,6 +58,7 @@ func hire(t: String) -> void:       # a mill needs hands. If the town has too fe
 	for q in works_of(T):
 		var j: String = TRADE[q.m][0]; var n: int = L.here(t).filter(func(P): return P.j == j).size()
 		while n < (1 if q.m == "smithy" else 3) and L.D.p.size() < 190: var id: String = L._person(t, L.r.randf_range(21.0, 47.0), "m"); L.D.p[id].j = j; L._look(L.D.p[id]); n += 1
+		var i := 0; for P in L.here(t): if P.j == j and P.s == "m" and not P.met: P.m = WEAR[(i + absi(hash(t))) % WEAR.size()]; i += 1
 func place(P: Dictionary, T: Dictionary, h: float) -> Array:       # [] = this one does not work at such a place
 	for q in works_of(T):
 		if not TRADE[q.m].has(P.j): continue
@@ -107,7 +109,7 @@ func stop(f: Folk) -> void:
 var clock := 0.0; var beat := 0; var smoke := {}
 func _state(q: Dictionary) -> Dictionary:
 	var m: Node3D = q.node; if S.has(m): return S[m]
-	var s := {q = q, run = 0.0, t = 0.0, a = 0.0, b = 0.0}; for n in ["swing_saw", "swing_fly", "swing_rod", "swing_carr", "swing_board", "swing_lever", "swing_bel", "swing_wheel", "coals", "fire"]: var c = m.find_child(n, true, false); if c: s[n] = c; s[n + "0"] = c.position
+	var s := {q = q, run = 0.0, t = 0.0, a = 0.0, b = 0.0}; for n in ["swing_saw", "swing_fly", "swing_rod", "swing_carr", "swing_board", "swing_lever", "swing_bel", "swing_sheave", "coals", "fire"]: var c = m.find_child(n, true, false); if c: s[n] = c; s[n + "0"] = c.position
 	S[m] = s; return s
 func update(dt: float, at: Vector3) -> void:
 	clock += dt; for m in S.keys(): if not is_instance_valid(m): S.erase(m)
@@ -116,6 +118,7 @@ func update(dt: float, at: Vector3) -> void:
 		for q in works_of(T):
 			var d: float = q.t.origin.distance_to(at); if not is_instance_valid(q.get("node")): continue
 			_smoke(q, d, h); if d > 130.0: continue
+			if q.m == "smithy" and q.node.get_node_or_null("coals") == null: continue
 			var s := _state(q); s.d = d; var w: bool = at_work(h, q.m); s.run = move_toward(s.run, 1.0 if w else 0.0, dt / (5.0 if d < 60.0 else .1)); on[q.m] = s
 			match q.m:
 				"sawmill": _mill(s, dt, d); if mill.is_empty() or d < mill.d: mill = s
@@ -134,7 +137,7 @@ func _mill(s: Dictionary, dt: float, d: float) -> void:       # the log goes out
 	var a: float = s.a; s.swing_saw.rotation.z = -s.b; s.swing_fly.rotation.z = -a; var py := sin(-a) * .18; s.swing_rod.position = s.swing_fly0 + Vector3(cos(-a) * .18, py, s.swing_rod0.z - s.swing_fly0.z); s.swing_rod.rotation.z = asin(py / 1.13)
 	s.swing_lever.rotation.z = lerpf(s.swing_lever.rotation.z, (-.13 if t > 1.6 and t < 12.0 else (.13 if t > 13.2 and t < 18.0 else 0.0)) * s.run, minf(1.0, dt * 4.0))
 func _wind(s: Dictionary, dt: float) -> void:       # up with a full load, a pause, and down again
-	s.t = fmod(s.t + dt * s.run, 44.0); var t: float = s.t; var v := smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(14.0, 18.0, t)) - smoothstep(22.0, 26.0, t) * (1.0 - smoothstep(36.0, 40.0, t)); s.v = v * s.run; s.swing_wheel.rotation.z = fmod(s.swing_wheel.rotation.z + v * s.run * dt * 2.6, TAU)
+	s.t = fmod(s.t + dt * s.run, 44.0); var t: float = s.t; var v := smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(14.0, 18.0, t)) - smoothstep(22.0, 26.0, t) * (1.0 - smoothstep(36.0, 40.0, t)); s.v = v * s.run; s.swing_sheave.rotation.z = fmod(s.swing_sheave.rotation.z + v * s.run * dt * 2.6, TAU)
 func _forge(s: Dictionary, dt: float) -> void:
 	s.b = move_toward(s.b, 1.0 if s.get("pump", false) else 0.0, dt * .8); var fl := .80 + .13 * sin(clock * 11.0) * sin(clock * 7.3 + 1.0) + .09 * sin(clock * 23.0) * sin(clock * 3.1); var up: float = lerpf(.30, 1.0, s.run) * (1.0 + s.b * .35 * (.5 + .5 * sin(clock * 3.4)))
 	if coal_m: var k: float = fl * up; coal_m.albedo_color = Color(1.25 * k, 1.1 * k * lerpf(.7, 1.0, s.run), k)
@@ -166,7 +169,7 @@ func _do(f: Folk, s: Dictionary, w: String, _dt: float) -> void:
 		"saw": var a: float = s.swing_lever.rotation.z; _give(f, "", ""); f.grip = [null, Vector3(-.20 + sin(a) * 1.02, cos(a) * 1.02, .56) / z]
 		"tail": var u: float = smoothstep(12.0, 12.9, s.t) * (1.0 - smoothstep(13.4, 14.6, s.t)); _give(f, "", ""); f.grip = [Vector3(.13, 1.05 + u * .14, .46) / z, Vector3(-.13, 1.05 + u * .14, .46) / z]
 		"bench": _give(f, "", ""); var u := sin(c * 2.6) * smoothstep(-.2, .4, sin(c * .31)); f.grip = [Vector3(.17, .97, .42) / z, Vector3(-.13 + u * .05, .985, .40 + u * .07) / z]
-		"stack": _give(f, "", ""); var u := maxf(0.0, sin(c * .5)); f.grip = [Vector3(.30, 1.42 - u * .05, .38 + u * .04) / z, Vector3(-.30, 1.42 - u * .05, .38 + u * .04) / z]
+		"stack": _give(f, "", ""); var u := maxf(0.0, sin(c * .5)); f.grip = [Vector3(.22, 1.16, .44 + u * .03) / z, Vector3(-.22, 1.16, .44 + u * .03) / z]
 		"hook": _give(f, "hook", ""); var u := sin(c * .8) * .03; f.grip = [Vector3(-.10 + u, .93, .34) / z, Vector3(-.12 + u, 1.14, .34) / z]; f.tool_d = [Vector3.UP, Vector3(u, 1, .02)]
 		"cart": _give(f, "", ""); var u := sin(c * .6) * .012; f.grip = [Vector3(.22, 1.13, .44 + u) / z, Vector3(-.22, 1.13, .44 + u) / z]
 		"gate": _give(f, "", ""); f.grip = [null, Vector3(-.14, 1.16, .46) / z]

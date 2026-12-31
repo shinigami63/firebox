@@ -1,6 +1,6 @@
 import bpy,bmesh,math
 from mathutils import Vector as V, Matrix as M
-MATS=['paint','black','steel','brass','red','wood','glass','glow','coal','dark','dial','white','brick','roof','stone','plank','iron','leaf','cream','lamp','canvas','sign','pane','uber','fresh','bark','dust']
+MATS=['paint','black','steel','brass','red','wood','glass','glow','coal','dark','dial','white','brick','roof','stone','plank','iron','leaf','cream','lamp','canvas','sign','pane','uber','fresh','bark','dust','blade','soot','slack','waste']
 SEP=('dial','sign','pane','uber')
 import os
 SUB=.9      # long faces are cut into pieces of about this length, so that the baked shade has points to sit on
@@ -152,7 +152,7 @@ def finish(parts,path,ao=True,dist=1.2,samples=48,skip=()):
     print(path.split('/')[-1],'objects',len(obs),'tris',sum(len(p.vertices)-2 for o in obs for p in o.data.polygons))
     return obs
 def preview(path,loc,tgt,res=(1100,620),lens=40,col=None):
-    sc=bpy.context.scene; C={'paint':(.03,.09,.05),'black':(.02,.02,.022),'steel':(.45,.45,.46),'brass':(.75,.5,.16),'red':(.45,.04,.02),'wood':(.25,.12,.05),'glass':(.3,.4,.45),'glow':(1,.35,.05),'coal':(.012,.012,.012),'dark':(.05,.05,.05),'dial':(.9,.88,.8),'white':(.8,.8,.76),'brick':(.35,.12,.07),'roof':(.12,.12,.13),'stone':(.35,.33,.3),'plank':(.3,.2,.12),'iron':(.12,.1,.09),'cream':(.75,.68,.5),'lamp':(1,.8,.4),'leaf':(.1,.2,.05),'canvas':(.5,.45,.35),'fresh':(.6,.38,.17),'bark':(.13,.09,.06),'dust':(.62,.42,.2)}
+    sc=bpy.context.scene; C={'paint':(.03,.09,.05),'black':(.02,.02,.022),'steel':(.45,.45,.46),'brass':(.75,.5,.16),'red':(.45,.04,.02),'wood':(.25,.12,.05),'glass':(.3,.4,.45),'glow':(1,.35,.05),'coal':(.012,.012,.012),'dark':(.05,.05,.05),'dial':(.9,.88,.8),'white':(.8,.8,.76),'brick':(.35,.12,.07),'roof':(.12,.12,.13),'stone':(.35,.33,.3),'plank':(.3,.2,.12),'iron':(.12,.1,.09),'cream':(.75,.68,.5),'lamp':(1,.8,.4),'leaf':(.1,.2,.05),'canvas':(.5,.45,.35),'fresh':(.6,.38,.17),'bark':(.13,.09,.06),'dust':(.62,.42,.2),'blade':(.3,.3,.3),'soot':(.03,.03,.03),'slack':(.02,.02,.02),'waste':(.3,.27,.22)}
     for m in bpy.data.materials:
         b=m.node_tree.nodes.get('Principled BSDF')
         if not b: continue

@@ -6,7 +6,10 @@ func _ready():
 	seed(4); g = load("res://game/main.tscn").instantiate(); add_child(g)
 	while g.mode != "title": await get_tree().process_frame
 	g.st.path = "user://ws.json"; g.start(true, true); await w(1.0); F = g.foot; var A := OS.get_environment("WHAT").split("/"); var T: Dictionary = g.world.towns.town(A[0]); var q: Dictionary = T.b.filter(func(z): return z.m == A[1])[0]; g.world.set_time(float(A[2]), true)
-	var first := true
+	var first := true; var B0: Vector3 = q.t.origin; for i in 240:      # until the ground is really there
+		F.pos = F._loc(B0); g.world.update(.1, B0, 1); await get_tree().process_frame; if i > 20 and (g.world.land == null or g.world.land.firm(T)): break
+		await w(.4)
+	print("ground ready")
 	for v in OS.get_environment("LOOK").split(";"):
 		var e := v.split(">"); var a := e[0].split(","); var b := e[1].split(","); var p: Vector3 = q.t * Vector3(float(a[0]), 0, float(a[1])); var look: Vector3 = q.t * Vector3(float(b[0]), float(b[1]), float(b[2]))
 		F.pos = F._loc(p); F.air = false; F.climb = {}; F.gy = g.world.height(p.x, p.z) + .6; F.gy = F.floor_at(F.pos)[0]; F.under = F.floor_at(F.pos); g.world.update(1.0, p, 9999); g.hush()

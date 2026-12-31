@@ -187,7 +187,7 @@ func free_at(p: Vector2) -> bool:
 	return true
 func update(dt: float) -> void:
 	if not on: return
-	tf.update(dt, wp()); var n: float = game.world.night; var inside: bool = indoors()
+	var me := wp(); me.y = gy; tf.update(dt, me); var n: float = game.world.night; var inside: bool = indoors()
 	for l in lamp: l.light_energy = lerpf(.25, 1.3, n)
 	for l in street: l.light_energy = 1.9 * n; l.visible = n > .05
 	if with == "" and not game.modal:

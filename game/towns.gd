@@ -6,7 +6,7 @@ const Solid = preload("res://game/solid.gd")
 const Yards = preload("res://game/yards.gd")
 const Labour = preload("res://game/labour.gd")
 # half width, half depth (front faces +z), floor height, how far a porch reaches out in front
-const B := {"saloon": [5.6, 6.1, .45, 2.6], "store": [4.6, 5.6, .45, 2.4], "stable": [6.1, 8.1, .1, 0], "church": [4.1, 7.1, .4, 0], "hotel": [6.6, 5.6, .45, 2.8], "smithy": [4.4, 4.1, .1, 0], "barn": [5.2, 7.2, .1, 0], "shed": [4.2, 11.6, .0, 0], "warehouse": [11.2, 5.6, .9, 2.6], "elevator": [4.4, 4.4, .2, 0], "windpump": [1.6, 1.6, 0, 0], "farm": [4.8, 3.6, .4, 2.2], "house0": [4.2, 3.2, .15, 2.0], "house1": [4.7, 3.4, .15, 0], "house2": [3.7, 3.0, .15, 2.0], "house3": [5.7, 3.7, .15, 0], "sawmill": [12.0, 7.0, .2, 0], "mine": [10.0, 8.0, .2, 0], "factory": [14.0, 9.0, .2, 0]}
+const B := {"saloon": [5.6, 6.1, .45, 2.6], "store": [4.6, 5.6, .45, 2.4], "stable": [6.1, 8.1, .1, 0], "church": [4.1, 7.1, .4, 0], "hotel": [6.6, 5.6, .45, 2.8], "smithy": [4.4, 4.1, .1, 0], "barn": [5.2, 7.2, .1, 0], "shed": [4.2, 11.6, .0, 0], "warehouse": [11.2, 5.6, .9, 2.6], "elevator": [4.4, 4.4, .2, 0], "windpump": [1.6, 1.6, 0, 0], "farm": [4.8, 3.6, .4, 2.2], "house0": [4.2, 3.2, .15, 2.0], "house1": [4.7, 3.4, .15, 0], "house2": [3.7, 3.0, .15, 2.0], "house3": [5.7, 3.7, .15, 0], "sawmill": [12.35, 5.4, .14, 0], "mine": [10.0, 8.0, .2, 0], "factory": [14.0, 9.0, .2, 0]}
 const PAD := {"sawmill": [24.0, 13.4], "mine": [21.0, 14.5]}      # stacks and heaps around these need level ground too
 # parts of the works that stand outside their walls: log piles, stacks of boards, the engine house
 const PARTS := {"elevator": [[4.2, -2.6, 10.7, 2.6]]}
@@ -44,7 +44,8 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 	for side in 2:
 		var xs := {1: 2.0, -1: -2.0}; var n := 0
 		for m in row[side]:
-			var d: Array = B[m]; var s: int = 1 if n % 2 == 0 else -1; n += 1; var x: float = xs[s] + s * (d[0] + rng.randf_range(1.6, 3.6)); xs[s] = x + s * d[0]; ends[0] = minf(ends[0], x - d[0]); ends[1] = maxf(ends[1], x + d[0])
+			var d: Array = B[m]; var s: int = 1 if n % 2 == 0 else -1; n += 1; var x: float = xs[s] + s * (d[0] + rng.randf_range(1.6, 3.6)); if m == "smithy" and id == "pinegate": x += s * 2.6; xs[s] = x + s * 2.6      # steep there: a level floor needs room to the neighbours
+			xs[s] = (xs[s] if m == "smithy" and id == "pinegate" else x) + s * d[0]; ends[0] = minf(ends[0], x - d[0]); ends[1] = maxf(ends[1], x + d[0])
 			var z: float = zs + (1 if side else -1) * (6.5 + d[3] + d[1] + rng.randf_range(0, 1.2)); L.append([m, x, z, PI if side else 0.0, d])
 	var L2 := []        # room to grow: houses that stand only when enough people live here
 	for i in 14:

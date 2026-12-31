@@ -1,12 +1,12 @@
 extends RefCounted
 # Shared materials and model loading.
-const MATS := ["paint","black","steel","brass","red","wood","glass","glow","coal","dark","dial","white","brick","roof","stone","plank","iron","leaf","cream","lamp","canvas","sign","pane","uber","fresh","bark","dust"]
+const MATS := ["paint","black","steel","brass","red","wood","glass","glow","coal","dark","dial","white","brick","roof","stone","plank","iron","leaf","cream","lamp","canvas","sign","pane","uber","fresh","bark","dust","blade","soot","slack","waste"]
 # r,g,b, rough, metal, layer, scale
 const DEF := {
 	"paint":[.035,.12,.07,.30,.0,-1,0], "black":[.028,.029,.032,.38,.25,-1,0], "steel":[.52,.52,.54,.30,.95,-1,0], "brass":[.82,.54,.18,.24,1.,-1,0], "red":[.42,.05,.025,.42,.0,-1,0],
 	"wood":[.62,.60,.58,.75,.0,4,.8], "glass":[.05,.075,.085,.06,.0,-1,0], "glow":[.02,.01,.0,1.,.0,-1,0], "coal":[.017,.017,.019,.42,.0,-1,0], "dark":[.03,.03,.032,.7,.0,-1,0], "dial":[1,1,1,.5,0,-1,0],
 	"white":[.72,.72,.68,.6,.0,-1,0], "brick":[.62,.6,.6,.92,.0,0,.42], "roof":[.6,.6,.62,.85,.0,1,.36], "stone":[.62,.62,.62,.92,.0,2,.30], "plank":[.62,.62,.62,.9,.0,3,.45], "iron":[.075,.066,.062,.68,.35,-1,0], "leaf":[.1,.2,.05,1,0,-1,0], "cream":[.66,.58,.42,.6,.0,-1,0], "lamp":[.9,.75,.5,.4,.0,-1,0], "canvas":[.20,.12,.07,.8,.0,-1,0], "sign":[.5,.5,.5,.8,0,-1,0], "pane":[.5,.5,.5,.8,0,-1,0], "uber":[.5,.5,.5,.8,0,-1,0],
-	"fresh":[1.22,.74,.30,.95,.0,4,.8], "bark":[.40,.28,.18,1.,.0,4,.9], "dust":[.62,.40,.18,1.,.0,-1,0]}      # sawn wood, bark, sawdust: warm, so that the sky does not turn them blue in the shade
+	"fresh":[.55,.36,.17,.95,.0,-1,0], "bark":[.34,.25,.19,1.,.0,2,1.3], "dust":[.50,.31,.13,1.,.0,-1,0], "blade":[.30,.29,.27,.55,.20,-1,0], "soot":[.032,.029,.027,.85,.0,-1,0], "slack":[.022,.021,.020,.92,.0,-1,0], "waste":[.40,.34,.27,1.,.0,2,1.1]}      # sawn wood, bark, sawdust, saw steel, sooty iron, coal, waste rock: none of them mirrors the sky, or they turn blue in the shade
 static var uber: ShaderMaterial
 static var outer: ShaderMaterial      # the cheap version for everything seen only from outside
 static var pane: StandardMaterial3D
@@ -49,7 +49,7 @@ static func param(r: Node, k: String, v) -> void:
 static func sign_text(r: Node, txt: String, fg := Color(.95, .92, .82), bg := Color(.05, .06, .07), aspect := 4.0) -> void:
 	var vp := SubViewport.new(); vp.size = Vector2i(512, int(512 / aspect)); vp.render_target_update_mode = SubViewport.UPDATE_ONCE; vp.disable_3d = true
 	var c := ColorRect.new(); c.color = bg; c.size = vp.size; vp.add_child(c); var l := Label.new(); l.text = txt; l.size = vp.size; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_override("font", load("res://fonts/slab.woff2")); l.add_theme_color_override("font_color", fg); var fs := 96; 
+	l.add_theme_font_override("font", load("res://fonts/slab.woff2")); l.add_theme_color_override("font_color", fg); var fs := mini(96, int(vp.size.y * .86)); 
 	while fs > 20 and load("res://fonts/slab.woff2").get_string_size(txt, 0, -1, fs).x > 470: fs -= 4
 	l.add_theme_font_size_override("font_size", fs); vp.add_child(l); r.add_child(vp)
 	var m := StandardMaterial3D.new(); m.albedo_texture = vp.get_texture(); m.roughness = .6; m.cull_mode = BaseMaterial3D.CULL_DISABLED

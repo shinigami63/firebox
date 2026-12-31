@@ -108,7 +108,7 @@ func height(x: float, z: float) -> float:      # the ground you stand on
 	var a := PackedFloat32Array([ground(x, z)]); var g := PackedByteArray([0]); _carve(a, g, x, z, 1.0, 1); return a[0]
 
 func firm(t: Dictionary) -> bool:      # is the fine ground under this whole town there, and not about to change? before that nothing can be laid on it
-	var a := {}; for x in range(int(t.x0) - 24, int(t.x1) + 64, 40): for z in ([0.0, 40.0, 84.0] if t.rail else [-24.0, 0.0, 24.0]): var w: Vector3 = t.base * Vector3(minf(x, t.x1 + 24.0), 0, z); if absf(w.x) >= 2047.9 or absf(w.z) >= 2047.9: a[Vector3i(int(floorf(w.x / 256.0)), int(floorf(w.z / 256.0)), 256)] = 1
+	var a := {}; for x in range(int(t.x0) - (78 if t.kind in ["wood", "coal", "ore", "copper", "salt"] else 24), int(t.x1) + 64, 40): for z in ([0.0, 40.0, 84.0] if t.rail else [-24.0, 0.0, 24.0]): var w: Vector3 = t.base * Vector3(minf(x, t.x1 + 24.0), 0, z); if absf(w.x) >= 2047.9 or absf(w.z) >= 2047.9: a[Vector3i(int(floorf(w.x / 256.0)), int(floorf(w.z / 256.0)), 256)] = 1
 	return a.keys().all(func(k): return nodes.has(k) and nodes[k].has("h") and not busy.has(k))
 static func yard_w(u: float) -> float: return 7.0 + 25.2 * exp(-pow(u / 176.0, 4.0))      # how far from the rails a station yard is level (add_line makes it so)
 static func graded(f: Dictionary, x: float, z: float, h: float) -> float:      # the ground of a town: gently uneven inside, sloping up or down to the country outside
