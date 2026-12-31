@@ -231,11 +231,12 @@ func _props() -> void:
 		var w := _place("watertower", _level(at_track(q.s + 92.0)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)); spouts[q.id] = w.find_child("spout", true, false)
 		_place("coalstage", _level(at_track(q.s - 82.0)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
 		for sd in [-1, 1]:
-			var g := _place("signal", _level(at_track(q.s + sd * 150.0, Vector3(0, 0, 2.9 * sd), sd < 0))); signals.append({node = g.find_child("arm", true, false), s = q.s + sd * 150.0})
+			var g := _place("signal", _level(at_track(q.s + sd * 150.0, Vector3(0, 0, 2.9 * sd), sd < 0))); signals.append({node = g.find_child("arm", true, false), s = q.s + sd * 150.0, sd = sd, red = false})
 	var cars := {"millbrook": ["boxcar", "boxcar", "coach", "flat"], "pinegate": ["flat", "flat", "boxcar", "flat"], "highcrag": ["hopper", "hopper", "hopper", "boxcar"]}
 	for i in info.sidings.size():
-		var sd: Dictionary = info.sidings[i]; var pts: Array = sd.pts; var list: Array = cars[sd.st]; var j := 11 if i % 2 == 0 else 10
-		for k in (3 if i % 2 == 0 else 2):
+		if i % 2 == 0: continue        # the first track is a passing loop, kept clear; the second has a few wagons at its far end
+		var sd: Dictionary = info.sidings[i]; var pts: Array = sd.pts; var list: Array = cars[sd.st]; var j := 23
+		for k in 2:
 			var a: Array = pts[mini(j, pts.size() - 2)]; var b: Array = pts[mini(j + 1, pts.size() - 1)]; var o := Vector3(a[0], a[1], a[2]); var x := (Vector3(b[0], b[1], b[2]) - o).normalized(); var kind: String = list[(k + i) % list.size()]
 			var c := _place(kind, Transform3D(Basis(x, x.cross(Vector3.UP).normalized().cross(x), x.cross(Vector3.UP).normalized()), o), .55, Color(.10, .05, .04)); if kind == "boxcar": Kit.sign_text(c, "F.B. & CO", Color(.92, .9, .84), Color(.26, .045, .03))
 			var ld := c.find_child("load", true, false); if ld and (k + i) % 3 == 1: ld.visible = false
@@ -321,7 +322,7 @@ func set_time(h: float, force := false) -> void:
 	RenderingServer.global_shader_parameter_set("g_sky", Vector4(f, lerpf(a[5], b[5], f) * (1.0 - rain * .35), night, az / TAU)); RenderingServer.global_shader_parameter_set("g_over", rain)
 	if force or absf(hour - sky_h) > .08: sky_h = hour; sky_mat.set_shader_parameter("stamp", hour)
 	var fc := {"day": Color(.50, .57, .68), "over": Color(.62, .60, .60), "gold": Color(.78, .55, .40), "dusk": Color(.42, .36, .42)}; var c: Color = fc[a[1]].lerp(fc[b[1]], f); c = c.lerp(Color(.55, .58, .62), rain).lerp(Color(.035, .05, .085), night); env.fog_light_color = c; env.fog_light_energy = lerpf(lerpf(a[5], b[5], f), 1.0, smoothstep(.15, .95, night)); env.fog_density = lerpf(.00040, .0016, rain); env.tonemap_exposure = lerpf(1.0, 1.25, night)
-	RenderingServer.global_shader_parameter_set("g_night", clampf(night * 1.15, 0, 1)); RenderingServer.global_shader_parameter_set("g_wet", rain); var su := sc * (se * .62); var am := c.lerp(Color(.42, .52, .68), .35 * (1.0 - night)) * lerpf(.62, 2.0, pow(night, .7)) * env.fog_light_energy; RenderingServer.global_shader_parameter_set("g_sun", su); RenderingServer.global_shader_parameter_set("g_amb", am); var gl := am * lerpf(1.15, 2.6, pow(night, .6)); gl.a = 1.0; env.ambient_light_color = gl; env.ambient_light_energy = 1.0; RenderingServer.global_shader_parameter_set("g_sund", to_sun)
+	RenderingServer.global_shader_parameter_set("g_night", clampf(night * 1.15, 0, 1)); RenderingServer.global_shader_parameter_set("g_wet", rain); var su := sc * (se * .62); var am := c.lerp(Color(.42, .52, .68), .35 * (1.0 - night)) * lerpf(.62, 2.0, pow(night, .7)) * env.fog_light_energy; RenderingServer.global_shader_parameter_set("g_sun", su); RenderingServer.global_shader_parameter_set("g_amb", am); var gl := am * lerpf(1.62, 2.7, pow(night, .6)); gl.a = 1.0; env.ambient_light_color = gl; env.ambient_light_energy = 1.0; RenderingServer.global_shader_parameter_set("g_sund", to_sun)
 	var dl := lerpf(1.0, .05, night) * lerpf(.45, 1.0, clampf(se / 2.4, 0, 1)); RenderingServer.global_shader_parameter_set("g_room", Vector4(.66 * dl + .60 * (1.0 - dl), .60 * dl + .39 * (1.0 - dl), .50 * dl + .20 * (1.0 - dl), 1.0))
 	var se2 := season(); RenderingServer.global_shader_parameter_set("g_autumn", 1.0 if se2 == 2 else 0.0); RenderingServer.global_shader_parameter_set("g_snow", .85 if se2 == 3 else 0.0)
 
@@ -333,7 +334,7 @@ func update(dt: float, cam: Vector3, budget := 2) -> void:
 	pending = false
 	cam_pos = cam; RenderingServer.global_shader_parameter_set("g_cam", cam); var sp: float = grass.get_meta("sp"); var o := Vector2(roundf(cam.x / sp) * sp, roundf(cam.z / sp) * sp); grass.position = Vector3(o.x, 0, o.y); grass_mat.set_shader_parameter("origin", Vector2.ZERO)
 	for g in signals:
-		var clear: bool = true; g.node.rotation.x = lerpf(g.node.rotation.x, (.75 if clear else 0.0), clampf(dt * 2, 0, 1))
+		var clear: bool = not g.red; g.node.rotation.x = lerpf(g.node.rotation.x, (.75 if clear else 0.0), clampf(dt * 2, 0, 1))
 	tick -= dt; if tick > 0.0 and cam.distance_to(last_cam) < 9.0: return
 	tick = .12
 	if cam.distance_to(last_cam) < 4.0 and budget < 100 and not again: return

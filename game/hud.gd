@@ -22,6 +22,7 @@ var toast_t := 0.0
 var cur_limit := 60
 var next_limit := 0
 var nudge: Array = []        # a pulsing ring on the control that needs attention
+var sig_d := 0.0            # metres to a signal at stop, 0 if none
 var nudge_b := false         # rolling back: the brake flashes
 var next_dist := 0.0
 func _ready() -> void: set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -137,9 +138,14 @@ func _draw() -> void:
 	var lim := cur_limit; var lp := Vector2(462, 49); draw_circle(lp, 25, D.CREAM, true, -1, true); draw_arc(lp, 22, 0, TAU, 32, D.RED, 5, true); txt(lp + Vector2(0, 9), str(lim), 24, D.INK, 1)
 	if next_limit > 0: # the next, lower limit
 		var np := Vector2(462, 108); panel(Rect2(np.x - 122, np.y - 22, 146, 44)); draw_circle(np, 17, D.CREAM, true, -1, true); draw_arc(np, 15, 0, TAU, 28, D.RED, 3.5, true); txt(np + Vector2(0, 6), str(next_limit), 16, D.INK, 1); txt(np + Vector2(-26, 6), "in %d m" % int(next_dist), 17, D.CREAM, 2)
+	if sig_d > 0.0: # a semaphore at stop ahead
+		var sp := Vector2(66, 108); panel(Rect2(46, 86, 226, 44), Color(.24, .06, .04, .93)); draw_rect(Rect2(sp.x, sp.y - 15, 4, 30), D.CREAM); draw_rect(Rect2(sp.x - 2, sp.y - 14, 24, 8), D.RED); txt(Vector2(sp.x + 34, sp.y + 7), "Stop signal  %d m" % int(sig_d), 20, D.CREAM)
+	if game.st.d.job != null and game.st.d.job.g == "people":
+		var cp := Rect2(W - 46 - 262, 154, 262, 40); panel(cp); var cf: float = game.comfort; txt(Vector2(cp.position.x + 14, cp.position.y + 27), "Comfort %d%%" % int(cf), 20, D.GREEN if cf > 85 else (D.BRASS if cf > 62 else D.RED)); txt(Vector2(cp.end.x - 14, cp.position.y + 27), "%d aboard" % int(game.st.d.job.pax.n), 19, D.DIM, 2, F5)
 	# route strip
 	var rs := Rect2(536, 18, W - 536 - 306, 62); panel(rs); var a := rs.position.x + 26; var b := rs.end.x - 26; var ry := rs.position.y + 40; var LEN: float = world.track.length; draw_line(Vector2(a, ry), Vector2(b, ry), Color(1, 1, 1, .25), 4, true)
 	for q in world.info.stations: var x := lerpf(a, b, q.s / LEN); var tgt: bool = game.st.d.job != null and game.st.d.job.to == q.id; draw_circle(Vector2(x, ry), 7, D.EMBER if tgt else D.CREAM, true, -1, true); txt(Vector2(x, ry - 14), q.name, 17, D.CREAM if tgt else D.DIM, 1, F5)
+	for q in game.traffic.ag: var ax := lerpf(a, b, q.s / LEN) if q.mode in ["run", "back", "broken"] else lerpf(a, b, game.traffic.S(q.at).s / LEN); draw_circle(Vector2(ax, ry + (0 if q.mode == "run" else 11)), 5, D.GREEN if q.own else D.RED, true, -1, true)
 	var tx := lerpf(a, b, s / LEN); var dd := float(tr.dir()); draw_colored_polygon(PackedVector2Array([Vector2(tx + 13 * dd, ry), Vector2(tx - 9 * dd, ry - 10), Vector2(tx - 9 * dd, ry + 10)]), D.BRASS)
 	_btn("pause", "pause", ""); _btn("phone", "phone", "", false, D.CREAM if not game.trouble else D.RED); _btn("view", "cam", "")
 	panel(Rect2(W - 46 - 262, 86, 262, 62 if game.st.d.job != null else 38)); var hh := int(world.hour); txt(Vector2(W - 60, 113), "%02d:%02d   Day %d   $%d" % [hh, int((world.hour - hh) * 60), int(game.st.d.day), int(game.st.d.cash)], 22, D.CREAM, 2)

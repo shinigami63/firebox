@@ -5,9 +5,11 @@ uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D nrm : hint_normal, filter_linear_mipmap;
 global uniform vec4 g_room; global uniform vec3 g_roomd; global uniform vec4 g_amb; global uniform float g_night;
 instance uniform float room = 0.0;
+instance uniform vec3 tint : source_color = vec3(1.0);
 instance uniform float amb = 1.0;     // 1 outside, lower indoors
 void fragment() {
 	vec4 t = texture(tex, UV);
+	t.rgb *= mix(vec3(1.0), tint, smoothstep(.78, .84, t.a));
 	ALBEDO = t.rgb; ROUGHNESS = t.a; NORMAL_MAP = texture(nrm, UV).xyz; NORMAL_MAP_DEPTH = 1.0; SPECULAR = 0.38; AO = amb;
 	float skin = smoothstep(.10, .22, t.r - t.b) * smoothstep(.45, .58, t.a) * (1.0 - smoothstep(.58, .66, t.a));
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);

@@ -38,7 +38,7 @@
 "t_hill": "Trains hate hills. One wagon more can be the difference between the top and a long walk home. Check the weight before you take a job up to Highcrag. If she can't pull it, either upgrade her, or leave a wagon behind.",
 "t_repair": "Every mile wears her out. When she's worn, she leaks steam, burns more coal, and one day she'll simply stop. A little repair often is cheaper than a big one late.",
 "t_staff": "Hire a fireman when you can afford him. He'll look after the coal and the water, and you can keep your eyes on the road. Proper drivers for more trains, that's coming soon.",
-"t_people": "Folk will pay well to ride, but they want a smooth trip and an honest clock. You'll need your own coaches for that. Start with one.",
+"t_people": "Folk will pay well to ride, but they want a smooth trip and an honest clock. Third class fills up. First class pays. Start gently, brake early, and don't forget the stops on the way.",
 "hire": "Good choice. Young Tom's a hard worker. He'll mind the fire. You mind the road.",
 "upgrade": "Now that's money well spent. You'll feel the difference on the first hill.",
 "poor": "We can't afford that yet, boss. One or two more good loads.",
@@ -109,5 +109,16 @@
 "a_hello": "Sit a minute. What's on your mind?",
 "a_foot": "Down you get. Ada's inside with the jobs, Reed's got the contracts, and the bank's through the other door. Sully looks after the engine. When you've got a load, come back and climb up.",
 "v_choked": "Stop, stop. You've buried the fire. Too much coal, and no air can get through. Rake it out, put the blower on, and build it up again, a shovel at a time.",
-"v_rollback": "She's rolling back! Brake, brake!"
+"v_rollback": "She's rolling back! Brake, brake!",
+"v_signal": "Signal's at stop. That means another train's on the line ahead. Hold her at the arm, and wait.",
+"v_spad": "That signal was against you! There's a train coming the other way! Stop her, now!",
+"v_broken": "Telegram. Your other train's broken down, out on the line. They're patching her up.",
+"v_hiredrun": "Your own train, with somebody else at the throttle. Strange feeling, isn't it? Keep an eye on her condition, and she'll keep paying you.",
+"v_second": "Two engines up front. He'll follow your lead, so open up gently, and give him a second to answer.",
+"t_traffic": "It's one track for everybody. Trains pass each other at the stations, on the second track. The signal arm tells you who goes first. If it's at stop, somebody's already out there.",
+"t_crew": "A driver's worth comes down to two things. How well he drives, and how well he looks after her. Pay for the second one, and you'll pay for fewer repairs.",
+"p_stop": "All aboard who's coming aboard! Give them a moment, then ease her away gently.",
+"p_rough": "Easy, now. You've got people back there, not potatoes. Gentle on the brake, and gentle on the bends.",
+"p_missed": "You went right past them! There's a whole platform of folk back there, shaking their fists.",
+"t_fares": "Set your ticket prices with care. Too high, and you'll haul empty seats up a mountain. Too low, and you're a charity. A smooth, punctual ride is what lets you charge more."
 }

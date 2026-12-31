@@ -10,6 +10,7 @@ var jolt := 0.0
 var clank := 0.0
 var max_force := 0.0
 var drag := 0.0
+var te2 := 0.0               # pull of a second engine, third vehicle in the train
 
 func setup(kinds: Array, s_front: float, d: int, specs: Dictionary) -> void:
 	veh.clear(); dir = d; var s := s_front; var i := 0
@@ -38,6 +39,7 @@ func step(dt: float, te: float, brake: float, brake_k: float, hand := false) -> 
 	for _s in sub:
 		var f := base.duplicate()
 		f[0] += te
+		if te2 != 0.0 and n > 3: f[2] += te2
 		for i in range(1, n):
 			var a: Dictionary = veh[i - 1]; var b: Dictionary = veh[i]
 			var ext: float = b.ext; var rel: float = a.v - b.v

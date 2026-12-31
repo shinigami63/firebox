@@ -51,6 +51,8 @@ func update(dt: float) -> void:
 		if ex > .02 or st.chest > 6.0:
 			var p: AudioStreamPlayer3D = chuffs[ci]; ci = (ci + 1) % chuffs.size(); p.stream = snd("chuff%d" % ([0, 1, 3, 4, 2, 5, 6, 7][(tr.last_beat + (randi() % 2) * 4) % 8])); p.global_position = t * Vector3(3.9, 4.8, 0); p.pitch_scale = lerpf(.80, 1.06, clampf(rate / 14.0, 0, 1)) * randf_range(.97, 1.03) * [1.0, .965, 1.02, .98][tr.last_beat % 4]; p.volume_db = linear_to_db(clampf(.10 + ex * 1.05, .03, 1.2)) + [0.0, -1.4, -.3, -1.0][tr.last_beat % 4] - clampf(rate - 9.0, 0, 9) * .55 + 2.0 - (1.0 - st.parts.valves) * [0.0, 14.0, 2.0, 9.0][tr.last_beat % 4]; p.play()
 		elif v > .4 and tr.last_beat % 2 == 0: one("clack%d" % (randi() % 4), t * Vector3(0, .7, 0), -24.0, .62)
+	if tr.beat2 and tr.steam2 and (tr.steam2.exhaust > .02):
+		var p2: AudioStreamPlayer3D = chuffs[ci]; ci = (ci + 1) % chuffs.size(); p2.stream = snd("chuff%d" % (randi() % 8)); p2.global_position = tr.nodes[2].global_transform * Vector3(3.9, 4.8, 0); p2.pitch_scale = randf_range(.88, .95); p2.volume_db = linear_to_db(clampf(.08 + tr.steam2.exhaust * .8, .03, 1.0)) - 3.0; p2.play()
 	# rail joints every 11.9 m, one for each truck
 	var n: int = mini(tr.con.veh.size(), 6)
 	for i in n:

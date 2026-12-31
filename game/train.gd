@@ -42,6 +42,15 @@ var cocks_open := 0.0
 var wreck := false          # the crash moves the vehicles, not the track
 var wisp: GPUParticles3D
 var hotsmoke: GPUParticles3D
+var steam2 = null            # the second engine, worked by its own crew
+var L2 := {}
+var base2 := {}
+var smoke2: GPUParticles3D
+var liv2 := Color(.05, .05, .06)
+var lag := 0.0
+var beat2 := false
+var lb2 := 0
+var crew_t := 0.0
 
 func setup(w) -> void:
 	world = w; track = w.track; con.track = track
@@ -68,12 +77,26 @@ func make(kinds: Array, s: float, d: int) -> void:
 	L.clear(); base.clear()
 	for n in nodes[0].find_children("*", "MeshInstance3D", true, false): L[String(n.name)] = n; base[String(n.name)] = n.position; n.set_instance_shader_parameter("org", n.position); n.set_instance_shader_parameter("cab", 1.0)
 	coal_node = nodes[1].find_child("coal", true, false); coal_y = coal_node.position.y
+	L2.clear(); base2.clear()
+	if double():
+		for n in nodes[2].find_children("*", "MeshInstance3D", true, false): L2[String(n.name)] = n; base2[String(n.name)] = n.position; n.set_instance_shader_parameter("org", n.position); n.set_instance_shader_parameter("cab", 1.0)
+		if smoke2 == null: smoke2 = _puffs(90, 3.6, .95)
+	else: steam2 = null
+	if smoke2: smoke2.visible = double()
 	repaint(); place()
-
+func double() -> bool: return con.veh.size() > 3 and con.veh[2].kind == "loco"
+func set_second(cond: float, col: Color) -> void:
+	steam2 = Steam.new(); liv2 = col; for k in steam2.parts: steam2.parts[k] = cond
+	steam2.fire = 210.0; steam2.heat = .7; steam2.psi = 142.0; steam2.water = .7; steam2.tender_coal = steam2.coal_cap; steam2.tender_water = steam2.water_cap; lag = 0.0; repaint()
+func _crew(dt: float, v: float, wet: float) -> void:      # the second crew follows your lead, a moment behind
+	var a = steam2; lag = lerpf(lag, steam.regulator if steam.brake_cyl < .25 else 0.0, clampf(dt * .9, 0, 1)); a.regulator = 0.0 if lag < .04 else lag; a.reverser = signf(steam.reverser) * clampf(.78 - absf(v) * .045, .30, .78) if absf(steam.reverser) > .05 else 0.0; a.sand = steam.sand; a.injector = a.water < .62 or (a.injector and a.water < .74); a.blower = a.psi < 110.0 and a.draft < .4
+	crew_t -= dt; if crew_t <= 0.0 and a.fire + a.fresh < 225.0 and a.fresh < 20.0: a.shovel(); crew_t = 1.6
+	a.step(dt, v, wet, 0.0)
 func repaint() -> void:
 	for i in nodes.size():
 		var k: String = con.veh[i].kind; var w := lerpf(.75, .12, steam.condition) if i < 2 else .38
-		Kit.paint(nodes[i], livery if k != "coach" else Color(.16, .035, .03), Color(.42, .05, .025), w)
+		Kit.paint(nodes[i], livery if k != "coach" else {"first": Color(.05, .10, .27), "second": Color(.06, .19, .10)}.get(con.veh[i].g, Color(.27, .06, .04)), Color(.42, .05, .025), w)
+		if double() and i in [2, 3]: Kit.paint(nodes[i], liv2, Color(.42, .05, .025), lerpf(.75, .15, steam2.condition if steam2 else .6))
 	Kit.param(nodes[0], "lit", 0.0)
 	for i in nodes.size(): if con.veh[i].kind == "coach": Kit.param(nodes[i], "lit", 1.0)
 
@@ -89,19 +112,19 @@ func place() -> void:
 		var tn: float = world.in_tunnel(q.s); if absf(tn - float(q.get("tn", -1.0))) > .02: q.tn = tn; Kit.param(nodes[i], "amb", lerpf(1.0, .05, tn)); for m in nodes[i].find_children("*", "MeshInstance3D", true, false): m.layers = 1 if tn < .6 else 2
 
 func physics(dt: float, wet: float, helper := 0.0) -> void:
-	var v := con.speed(); steam.step(dt, v, wet, 1.0 if world.season() == 3 else 0.0); con.drag = steam.drag; con.step(dt, steam.te + helper, steam.brake_cyl, steam.brake_power())
+	var v := con.speed(); steam.step(dt, v, wet, 1.0 if world.season() == 3 else 0.0); con.drag = steam.drag
+	if double() and steam2: _crew(dt, v, wet); con.te2 = steam2.te
+	else: con.te2 = 0.0
+	con.step(dt, steam.te + helper, steam.brake_cyl, steam.brake_power())
 
 func animate(dt: float) -> void:
 	if nodes.is_empty(): return
 	if not wreck: place()
 	var ph := steam.phase; var v := con.speed()
-	for i in 4: L["drv%d" % i].rotation.z = -ph
-	L["pilotw"].rotation.z = -fposmod(con.veh[0].s * con.dir / .42, TAU)
-	for sd in ["L", "R"]:
-		var th := (0.0 if sd == "L" else PI / 2) - ph; var px := cos(th) * CR; var py := sin(th) * CR
-		L["side" + sd].position = base["side" + sd] + Vector3(px, py, 0); L["main" + sd].position = base["main" + sd] + Vector3(px, py, 0); L["main" + sd].rotation.z = asin(-py / LR)
-		L["cross" + sd].position = base["cross" + sd] + Vector3(px + sqrt(LR * LR - py * py) - LR, 0, 0)
-		var ex := cos(th) * .15; var ey := sin(th) * .15; L["ecc" + sd].position = base["ecc" + sd] + Vector3(ex, ey, 0); L["ecc" + sd].rotation.z = atan2(.42 - ey, 1.5 - ex)
+	rods(L, base, ph, con.veh[0].s * con.dir)
+	if double() and steam2:
+		rods(L2, base2, steam2.phase, con.veh[2].s * con.dir); var t2: Transform3D = nodes[2].global_transform; var b2 := int(steam2.phase / (PI / 2)); beat2 = b2 != lb2 and absf(v) > .05; lb2 = b2
+		var p2: ParticleProcessMaterial = smoke2.process_material; var e2: float = steam2.exhaust * clampf(absf(v), 0, 1); smoke2.global_position = t2 * Vector3(3.92, 4.66, 0); var j3 := Vector3.UP * lerpf(1.6, 10.0, e2) + t2.basis.x * v * .75; p2.direction = j3.normalized(); p2.initial_velocity_min = j3.length() * .85; p2.initial_velocity_max = j3.length() * 1.1; smoke2.amount_ratio = clampf(.13 + e2 * .8, 0, 1); var l2 := _lum(); p2.color = Color(.62 * l2.r, .62 * l2.g, .63 * l2.b, clampf(.30 + e2 * .5, 0, .9)); smoke2.visible = tunnel < .4
 	# cab instruments and levers
 	var jit := sin(Time.get_ticks_msec() * .043) * .006 * clampf(v, 0, 1)
 	L["ndl_press"].rotation.x = deg_to_rad(-135 + 270 * clampf(steam.psi / 200.0 + jit, 0, 1)); L["ndl_chest"].rotation.x = deg_to_rad(-135 + 270 * clampf(steam.chest / 200.0 + jit, 0, 1)); L["ndl_brk"].rotation.x = deg_to_rad(-135 + 270 * clampf(steam.brake_cyl * .55, 0, 1))
@@ -131,6 +154,15 @@ func animate(dt: float) -> void:
 	# lights
 	var ft := Time.get_ticks_msec() * .001; var fl := 1.0 + .07 * sin(ft * 5.1) + .05 * sin(ft * 8.7 + 1.3); RenderingServer.global_shader_parameter_set("g_door", smoothstep(0.0, 1.0, door_open) * fl); fire_light.global_position = t * Vector3(-3.15, 2.1, 0); fire_light.light_energy = steam.heat * smoothstep(0.0, 1.0, door_open) * 1.1 * fl; fire_light.visible = door_open > .02
 	var dk := maxf(world.night, tunnel); head.global_transform = Transform3D(Basis.looking_at(t.basis.x - Vector3(0, .035, 0), Vector3.UP), t * Vector3(4.95, 3.84, 0)); head.light_energy = dk * 7.0; head.visible = dk > .03
+
+func rods(P: Dictionary, B: Dictionary, ph: float, roll: float) -> void:
+	for i in 4: P["drv%d" % i].rotation.z = -ph
+	P["pilotw"].rotation.z = -fposmod(roll / .42, TAU)
+	for sd in ["L", "R"]:
+		var th := (0.0 if sd == "L" else PI / 2) - ph; var px := cos(th) * CR; var py := sin(th) * CR
+		P["side" + sd].position = B["side" + sd] + Vector3(px, py, 0); P["main" + sd].position = B["main" + sd] + Vector3(px, py, 0); P["main" + sd].rotation.z = asin(-py / LR)
+		P["cross" + sd].position = B["cross" + sd] + Vector3(px + sqrt(LR * LR - py * py) - LR, 0, 0)
+		var ex := cos(th) * .15; var ey := sin(th) * .15; P["ecc" + sd].position = B["ecc" + sd] + Vector3(ex, ey, 0); P["ecc" + sd].rotation.z = atan2(.42 - ey, 1.5 - ex)
 
 func _lum() -> Color:
 	var s: DirectionalLight3D = world.sun; var a: Color = world.env.fog_light_color * .75; var c := a + s.light_color * clampf(s.light_energy, 0, 2) * .42; return Color(minf(c.r, 1.1), minf(c.g, 1.1), minf(c.b, 1.1))

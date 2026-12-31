@@ -1,5 +1,12 @@
 # Changes
 
+## 0.4.0
+- Passenger service: three classes of coach, your own ticket prices, a stop on the way, a comfort meter, people boarding and getting off
+- A second engine: couple her on for heavy trains, worked by her own crew
+- Hired drivers: pick by skill and care, give them an engine and a route, read their telegrams
+- Other trains on the single line, passing at stations, with working signals. Running a red one has consequences
+- Lighter shade under roofs and trees
+
 ## 0.3.0
 - On foot: step down onto the platform, walk into the station, the station master's office and the bank
 - People to talk to, with voices: Ada Finch (jobs), Harlan Reed (contracts), Mr Pruitt (bank), Sully (repairs), Amos

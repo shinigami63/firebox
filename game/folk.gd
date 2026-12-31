@@ -42,6 +42,7 @@ func play(c: String, blend := .45) -> void:
 	if cur == c or not ap.has_animation(c): return
 	cur = c; ap.play(c, blend); ap.speed_scale = speed / 1.46 if c == "walk" else 1.0
 func set_amb(v: float) -> void: mesh.set_instance_shader_parameter("amb", v); mesh.set_instance_shader_parameter("room", 1.0 if v < .9 else 0.0)
+func set_tint(c: Color) -> void: mesh.set_instance_shader_parameter("tint", c)
 func shape(k: String, v: float) -> void: if bs[k] >= 0: mesh.set_blend_shape_value(bs[k], v)
 func go(pts: Array, done := Callable()) -> void: walk_to = pts.duplicate(); walk_done = done
 func _process(dt: float) -> void:
