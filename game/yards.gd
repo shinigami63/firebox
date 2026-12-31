@@ -9,7 +9,7 @@ static func logs(st: SurfaceTool, a: Vector3, b: Vector3, r: float, ends: float)
 	var x := (b - a).normalized(); var u := x.cross(Vector3.UP).normalized(); var v := u.cross(x)
 	for k in 6:
 		var c := u * cos(k * TAU / 6) + v * sin(k * TAU / 6); var d := u * cos((k + 1) * TAU / 6) + v * sin((k + 1) * TAU / 6); st.set_color(Color(.8, 20.5 / 32.0, 0)); st.set_normal((c + d).normalized()); for q in [a + c * r, a + d * r, b + c * r, a + d * r, b + d * r, b + c * r]: st.add_vertex(q)
-		st.set_color(Color(1.0, (ends + .5) / 32.0, 0)); st.set_normal(-x); for q in [a, a + d * r, a + c * r]: st.add_vertex(q)
+		st.set_color(Color(.66, (ends + .5) / 32.0, 0)); st.set_normal(-x); for q in [a, a + d * r, a + c * r]: st.add_vertex(q)
 		st.set_normal(x); for q in [b, b + c * r, b + d * r]: st.add_vertex(q)
 static func plant(st: SurfaceTool, p: Vector3, r: float, h: float, id: float) -> void:      # a cabbage or a potato bush
 	st.set_color(Color(.8, (id + .5) / 32.0, 0)); for k in 5: var a := Vector3(cos(k * TAU / 5) * r, h * .45, sin(k * TAU / 5) * r); var b := Vector3(cos((k + 1) * TAU / 5) * r, h * .45, sin((k + 1) * TAU / 5) * r); st.set_normal((a + b + Vector3(0, h * 1.6, 0)).normalized()); for q in [a, b, Vector3(0, h, 0), a, Vector3.ZERO, b]: st.add_vertex(p + q)
