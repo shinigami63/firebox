@@ -1,5 +1,5 @@
 extends Node
-# A walk through every place with a camera. WHAT = town ids (or "all", "all:8:16" for a slice of the list), LOOK = letters: e w (along the street from the middle), i o (looking in from both ends), p (platform), b (behind the station), l (the lane up from it), t (from above).
+# A walk through every place with a camera. WHAT = town ids (or "all", "all:8:16" for a slice of the list), LOOK = letters: e w (along the street from the middle), i o (looking in from both ends), p (platform), b (behind the station), l (the lane up from it), t (from above), y (two back yards), n (the name board).
 # Pictures go to OUT (default /tmp/A) as lf_id_view.jpg.
 var g; var F; var out := "/tmp/A"
 func w(s): await get_tree().create_timer(s).timeout
@@ -33,5 +33,7 @@ func _ready():
 				"p": if t.rail: await go(b * Vector3(44, 0, 6.0), b * Vector3(0, 1.4, 6.0)); await shot(id + "_p")
 				"b": if t.rail: await go(b * Vector3(28, 0, 30.0), b * Vector3(-4, 1.0, 10.0)); await shot(id + "_b")
 				"l": if t.rail: await go(b * Vector3(0, 0, 15.0), y.call(0.0, zs, 1.0)); await shot(id + "_l")
+				"y": var ys: Array = t.b.filter(func(q): return String(q.m).begins_with("house") and g.world.towns.stands(id, q)); for k in mini(2, ys.size()): var q: Dictionary = ys[(k * 3) % ys.size()]; await go(q.t * Vector3(7.5, 0, -14.0), q.t * Vector3(-1.0, .4, -5.0)); await shot("%s_y%d" % [id, k])
+				"n": await go(b * Vector3(t.x0 - 17.0, 0, zs + .5), b * Vector3(t.x0 - 8.0, 1.2, zs + 4.0)); await shot(id + "_n")
 				"t": F.air = false; await go(b * Vector3(c, 0, zs + 1.0), y.call(c + 20.0, zs, 0.0)); g.world.sun.shadow_enabled = true; var cam := Camera3D.new(); add_child(cam); cam.fov = 60; cam.far = 3000.0; var q: Vector3 = b * Vector3(c, 0, zs + 62.0); cam.position = q + Vector3(0, 42, 0); cam.look_at(b * Vector3(c, 0, zs - 8.0)); cam.current = true; await shot(id + "_t"); cam.queue_free()
 	print("DONE"); get_tree().quit()

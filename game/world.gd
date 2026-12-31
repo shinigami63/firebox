@@ -378,8 +378,8 @@ func _props() -> void:
 			for n in c.find_children("*", "GeometryInstance3D", true, false): n.visibility_range_end = 700.0
 			Solid.add("yard", c.transform, -6.2, -1.45, 6.2, 1.45, -.5, 4.0)
 			j += 2 if kind != "coach" else 3
-	var mill := _level(at_track(info.stations[1].s + 20.0, Vector3(0, 0, -34.0))); mill.origin.y = height(mill.origin.x, mill.origin.z) + .2; _place("sawmill", mill * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO), .5)
-	var mine := _level(at_track(info.stations[2].s + 30.0, Vector3(9.0, 0, -4.6 - 14.0))); mine.origin.y -= .3; _lit(_place("mine", mine, .5))
+	var mill := _level(at_track(info.stations[1].s + 20.0, Vector3(0, 0, -34.0))); mill.origin.y = height(mill.origin.x, mill.origin.z) + .2; _place("sawmill", mill * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO), .5); towns.parts("yard", "sawmill", prop_nodes[-1].transform); Solid.add("yard", prop_nodes[-1].transform, -12.2, -5.3, 12.2, 5.3, -.5, 4.0)
+	var mine := _level(at_track(info.stations[2].s + 30.0, Vector3(9.0, 0, -4.6 - 14.0))); mine.origin.y -= .3; _lit(_place("mine", mine, .5)); towns.parts("yard", "mine", mine)
 	_place("portal", _level(at_track(info.tunnel[0]))); _place("portal", _level(at_track(info.tunnel[1], Vector3.ZERO, true))); _tunnel()
 	var bo: Array = JSON.parse_string(FileAccess.get_file_as_string("res://world/bridge.json")); _place("bridge", Transform3D(Basis(), Vector3(bo[0], bo[1], bo[2])), .2)
 	# telegraph line and fences

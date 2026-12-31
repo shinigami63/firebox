@@ -55,7 +55,7 @@ func _ready():
 			var o := Vector3(e[0], 0, e[1]); var lo := inv * o
 			for q in (t.b if absf(lo.z - zs) < 40.0 and lo.z > 16.0 or not t.rail else []):
 				if not TT.stands(id, q): continue
-				var l: Vector3 = q.t.affine_inverse() * o; var B: Array = TT.B[q.m]; if q.m in ["shed", "windpump"]: continue
+				var l: Vector3 = q.t.affine_inverse() * o; var B: Array = TT.B[q.m]; if q.m in ["shed", "windpump", "mine"]: continue
 				if absf(l.x) < B[0] - .1 and l.z > -B[1] and l.z < B[1] + B[3] - .3: say.append("thing inside %s (%.1f %.1f)" % [q.m, l.x, l.z])
 				elif absf(l.x) < .7 and l.z > 0 and l.z < B[1] + B[3] + 1.5 and l.z > B[1]: say.append("thing before the door of %s (%.1f %.1f)" % [q.m, l.x, l.z])
 		x = t.x0 - 6.0; var tr := 0

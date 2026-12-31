@@ -6,6 +6,10 @@ const Solid = preload("res://game/solid.gd")
 const Yards = preload("res://game/yards.gd")
 # half width, half depth (front faces +z), floor height, how far a porch reaches out in front
 const B := {"saloon": [5.6, 6.1, .45, 2.6], "store": [4.6, 5.6, .45, 2.4], "stable": [6.1, 8.1, .1, 0], "church": [4.1, 7.1, .4, 0], "hotel": [6.6, 5.6, .45, 2.8], "smithy": [4.4, 4.1, .1, 0], "barn": [5.2, 7.2, .1, 0], "shed": [4.2, 11.6, .0, 0], "warehouse": [11.2, 5.6, .9, 2.6], "elevator": [4.4, 4.4, .2, 0], "windpump": [1.6, 1.6, 0, 0], "farm": [4.8, 3.6, .4, 2.2], "house0": [4.2, 3.2, .15, 2.0], "house1": [4.7, 3.4, .15, 0], "house2": [3.7, 3.0, .15, 2.0], "house3": [5.7, 3.7, .15, 0], "sawmill": [12.0, 7.0, .2, 0], "mine": [10.0, 8.0, .2, 0], "factory": [14.0, 9.0, .2, 0]}
+const PAD := {"sawmill": [24.0, 13.4], "mine": [21.0, 14.5]}      # stacks and heaps around these need level ground too
+# parts of the works that stand outside their walls: log piles, stacks of boards, the engine house
+const PARTS := {"sawmill": [[-10.5, 9.0, -1.5, 13.1], [1.5, 9.6, 10.5, 13.3], [16.0, .2, 24.0, 3.8], [15.4, -11.4, 20.6, -3.2], [-16.3, -4.6, -12.7, -1.4]], "mine": [[13.9, -3.1, 21.1, 3.1], [-3.3, -2.7, 3.3, 2.7], [-13.3, 2.2, -4.7, 9.8], [2.4, -17.6, 9.6, -10.4], [-8.4, -15.4, -3.6, -10.6]], "elevator": [[4.2, -2.6, 10.7, 2.6]]}
+static func parts(key, m: String, t: Transform3D) -> void: for k in PARTS.get(m, []): Solid.add(key, t, k[0], k[1], k[2], k[3], -.5, 2.6)
 const RAILS := {"saloon": .84, "hotel": .72, "farm": 1.30}      # the opening in the porch railing, to each side of the door
 # rooms you can walk into: [x0, z0, x1, z1], the door [x0, x1], and what stands in the way
 const ROOM := {
@@ -48,14 +52,14 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 	# what the place lives from
 	var wx: float = ends[0] - 22.0; var ex: float = ends[1] + 26.0
 	match kind:
-		"farm", "rest", "market": for i in 3: L.append([["barn", "farm", "windpump"][i], wx - i * 17.0, zs + 12.0 + (i % 2) * 14.0, [0.0, PI, 0.0][i], B[["barn", "farm", "windpump"][i]]])
-		"cattle": for i in 4: L.append([["barn", "windpump", "barn", "farm"][i], wx - i * 17.0, zs + 10.0 + (i % 2) * 16.0, 0.0, B[["barn", "windpump", "barn", "farm"][i]]])
-		"grain": L.append(["elevator", ex if not rail else 78.0, 14.0 if rail else zs + 14.0, 0.0, B.elevator]); L.append(["elevator", ex + 20.0 if not rail else 98.0, 14.0 if rail else zs + 14.0, 0.0, B.elevator]); L.append(["windpump", wx, zs + 14.0, 0.0, B.windpump]); L.append(["barn", wx - 18.0, zs + 10.0, 0.0, B.barn])
-		"wood": L.append(["sawmill", wx - 14.0, zs + 6.0, 0.0, B.sawmill])
-		"coal", "ore", "copper", "salt": L.append(["mine", wx - 14.0, zs + 8.0, 0.0, B.mine])
-		"oil": L.append(["warehouse", wx - 14.0, zs + 8.0, 0.0, B.warehouse])
-		"port": for i in 3: L.append(["warehouse", wx - 16.0 - i * 27.0, zs - 8.0, 0.0, B.warehouse])
-		"fish": L.append(["barn", wx, zs + 8.0, 0.0, B.barn])
+		"farm", "rest", "market": for i in 3: L.append([["barn", "farm", "windpump"][i], wx - i * 17.0, zs + 14.5 + (i % 2) * 14.0, [PI, PI, 0.0][i], B[["barn", "farm", "windpump"][i]]])
+		"cattle": for i in 4: L.append([["barn", "windpump", "barn", "farm"][i], wx - i * 17.0, zs + 14.5 + (i % 2) * 16.0, PI, B[["barn", "windpump", "barn", "farm"][i]]])
+		"grain": L.append(["elevator", ex if not rail else 78.0, 14.0 if rail else zs + 14.0, 0.0, B.elevator]); L.append(["elevator", ex + 20.0 if not rail else 98.0, 14.0 if rail else zs + 14.0, 0.0, B.elevator]); L.append(["windpump", wx, zs + 14.0, 0.0, B.windpump]); L.append(["barn", wx - 18.0, zs + 14.5, PI, B.barn])
+		"wood": L.append(["sawmill", wx - 14.0, zs + 21.5, PI, B.sawmill])
+		"coal", "ore", "copper", "salt": L.append(["mine", wx - 14.0, zs + 19.0, PI, B.mine])
+		"oil": L.append(["warehouse", wx - 14.0, zs + 15.0, PI, B.warehouse])
+		"port": for i in 3: L.append(["warehouse", wx - 16.0 - i * 27.0, zs - 15.0, 0.0, B.warehouse])
+		"fish": L.append(["barn", wx, zs + 14.5, PI, B.barn])
 	if id == "millbrook": L.append(["shed", 128.0, 40.0, -PI / 2, B.shed])
 	if id in ["port", "cen", "iron"]: L.append(["shed", maxf(128.0, ends[1] + 26.0), 40.0, -PI / 2, B.shed])
 	var y0 := base.origin.y - .75; var prof := func(x: float) -> float:       # the height of the street at this point, evened out
@@ -72,9 +76,9 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 	for q in L + L2:
 		var t := base * Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[1], 0, q[2])); var hw: float = q[4][0]; var hd: float = q[4][1]; var ys := []
 		for c in [[0, 0], [hw, hd], [-hw, hd], [hw, -hd], [-hw, -hd]]: var w := t * Vector3(c[0], 0, c[1]); ys.append(lie.call(w.x, w.z))
-		ys.sort(); if ys[4] - ys[0] > 9.0 and q[0] != "shed": continue        # too steep to build
+		ys.sort(); if ys[4] - ys[0] > (16.0 if PAD.has(q[0]) else 9.0) and q[0] != "shed": continue        # too steep to build
 		t.origin.y = (lerpf(ys[2], y0, .9) if rail and absf(q[1]) < 125.0 else ys[2]) if absf(q[2] - zs) > 30.0 else clampf(lerpf(ys[2], prof.call(q[1]), .8), prof.call(q[1]) - .2, prof.call(q[1]) + .3); var nmx := ""; if NAMES.has(q[0]): nmx = NAMES[q[0]][(hash(id) + i) % NAMES[q[0]].size()]
-		out.append({m = q[0], t = t, name = nmx, r = Vector2(hw, hd).length() + 2.0, i = i, x = q[5] if q.size() > 5 else -1}); i += 1
+		out.append({m = q[0], t = t, name = nmx, r = Vector2(q[4][0], q[4][1]).length() + 2.0, i = i, x = q[5] if q.size() > 5 else -1}); i += 1
 	var S := []; var x0: float = ends[0] - 22.0
 	while x0 < ends[1] + 30.0: var w := base * Vector3(x0, 0, zs); S.append(Vector3(w.x, lerpf(prof.call(x0), lie.call(w.x, w.z), smoothstep(4.0, 20.0, maxf(ends[0] - x0, x0 - ends[1] - 8.0))), w.z)); x0 += 8.0      # out at the ends it comes down to the country
 	var n_main := S.size()
@@ -89,7 +93,7 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 		q.t.origin.y = clampf(q.t.origin.y, lo, maxf(lo, sy + .3))
 	T[id] = {id = id, name = nm, kind = kind, size = size, base = base, b = out, rail = rail, street = S, mid = base * Vector3(0, 0, zs * .6), x0 = ends[0], x1 = ends[1], zs = zs}
 	for j in S.size(): home_pads.append([S[j].x, S[j].z, (5.5 if j > 1 and j < n_main - 3 else 3.2) if j < n_main else 2.9, S[j].y])      # the lane from the station is narrow, houses stand close beside it
-	for q in out: if q.x < 0 or not on_line(q, out): var B_: Array = B[q.m]; home_pads.append([q.t.origin.x, q.t.origin.z, q.r, q.t.origin.y - .06, B_[0] + .8, B_[1] + .8 + B_[3] * .5, q.t.basis.x.x, q.t.basis.x.z, B_[3] * .5])
+	for q in out: if q.x < 0 or not on_line(q, out): var B_: Array = B[q.m] if not PAD.has(q.m) else PAD[q.m] + [0.0, 0.0]; home_pads.append([q.t.origin.x, q.t.origin.z, maxf(q.r, Vector2(B_[0], B_[1]).length()), q.t.origin.y - .06, B_[0] + .8, B_[1] + .8 + B_[3] * .5, q.t.basis.x.x, q.t.basis.x.z, B_[3] * .5])
 # ---------- putting up what is near
 func update(dt: float, cam: Vector3, fast := false) -> void:
 	tick -= dt
@@ -115,7 +119,7 @@ func redo(id: String) -> void:
 	if live.has(id): for n in live[id].nodes: n.queue_free()
 	Solid.drop(id); live.erase(id)
 func _build(id: String, v: Dictionary, q: Dictionary) -> void:
-	var m := Kit.model(q.m); m.transform = q.t; add_child(m); v.nodes.append(m); var h := hash(id + str(q.i)); var reds := [Color(.40, .10, .07), Color(.34, .23, .13), Color(.20, .30, .33), Color(.44, .33, .15), Color(.32, .17, .19)]; var greens := [Color(.30, .42, .34), Color(.33, .43, .52), Color(.52, .36, .22), Color(.50, .50, .30)]
+	parts(id, q.m, q.t); var m := Kit.model(q.m); m.transform = q.t; add_child(m); v.nodes.append(m); var h := hash(id + str(q.i)); var reds := [Color(.40, .10, .07), Color(.34, .23, .13), Color(.20, .30, .33), Color(.44, .33, .15), Color(.32, .17, .19)]; var greens := [Color(.30, .42, .34), Color(.33, .43, .52), Color(.52, .36, .22), Color(.50, .50, .30)]
 	Kit.paint(m, greens[h % 4], reds[(h / 7) % 5], .3); Kit.param(m, "lit", 1.0)
 	for g in m.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = 1500.0
 	Kit.light(m, q.m); Kit.paint(m, greens[h % 4], reds[(h / 7) % 5], .3); Kit.param(m, "lit", 1.0); Kit.param(m, "wetdust", 2.0)
@@ -246,7 +250,7 @@ func feel(p: Vector3) -> Array:
 				if q.m in RAILS and l.z > d[1] + d[3] - .30 and l.z < d[1] + d[3] + .05 and absf(l.x) > RAILS[q.m]: return [top, true, false, q]
 				return [top, false, false, q]
 			if absf(l.x) < d[0] + .28 and absf(l.z) < d[1] + .28:
-				if not ROOM.has(q.m): return [gy, q.m != "windpump" or absf(l.x) < 1.2, false, q]
+				if not ROOM.has(q.m): return [gy, q.m != "mine" and (q.m != "windpump" or absf(l.x) < 1.2), false, q]
 				var R: Dictionary = ROOM[q.m]; if l.z > R.r[3] - .3: return [top, not (l.x > R.door[0] and l.x < R.door[1]), false, q]
 				if l.x < R.r[0] + .25 or l.x > R.r[2] - .25 or l.z < R.r[1] + .25: return [top, true, true, q]
 				for k in R.block: if l.x > k[0] - .22 and l.x < k[2] + .22 and l.z > k[1] - .22 and l.z < k[3] + .22: return [top, true, true, q]
