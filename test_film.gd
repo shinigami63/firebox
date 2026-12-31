@@ -35,7 +35,7 @@ func shoot(nm: String) -> void:
 	cur = ""; filming = false; T = 0.0; D = SHOTS[nm]; st = {}; physics_on = true; g.mode = "drive"; g.view = 2; g.hud.visible = false; w.day = 1; w.rain = 0.0; g.crowd.clear()
 	if set_node: set_node.queue_free()
 	set_node = Node3D.new(); add_child(set_node); g.traffic.ag.clear(); seed(hash(nm)); call("s_" + nm); cur = nm; get_viewport().scaling_3d_scale = .25
-	for i in (36 if still else 90): g.hud.visible = false; await get_tree().process_frame
+	for i in (36 if still else (16 if nm in ["couple", "ada"] else 90)): g.hud.visible = false; await get_tree().process_frame
 	get_viewport().scaling_3d_scale = 1.0; for i in 3: await get_tree().process_frame
 	if still:
 		for u in ([.05, .95] if nm not in ["town", "stakes"] else [.3, .6, .95]):
@@ -64,9 +64,12 @@ func f_people(t, _d): var b := base_at("pinegate"); var u := eio(t / D); look(b 
 func s_ada(): g.st.d.at = "millbrook"; train(["loco", "tender"], g.station("millbrook").s + 34.0, 0.0); w.set_time(9.5, true); g.foot.begin(true); g.foot.layer.visible = false; g.foot.pos = Vector2(-5.8, 11.35); g.foot.with = "clerk"; g.foot.cam_t = g.foot.base * Transform3D(Basis(), Vector3(-5.7, 2.05, 11.9)); g.mode = "foot"
 func go_ada(): g.voice.stream = load("res://voice/c_first.ogg"); g.saying = "c_first"; g.voice.play(float(OS.get_environment("ADA") if OS.get_environment("ADA") != "" else "3.22"))
 func f_ada(t, _d):
-	var b: Transform3D = g.foot.base; g.foot.with = "clerk"; g.foot.ease = 1.0; var u := eio(t / D); g.foot.folk.clerk.visible = false
-	if not st.has("f"): set_node.global_transform = b * Transform3D(Basis(), Vector3(0, .55, 0)); st.f = folk("clerk", Vector3(-6, 0, 13.75), PI, "idle2"); st.f.set_amb(.22)
-	var f = st.f; var c := b * Vector3(lerpf(-5.45, -5.62, u), .55 + f.h - .10, lerpf(12.05, 12.25, u)); g.foot.cam_t = Transform3D(Basis(), c); f.look_at_pt = c; f.talking = filming and g.voice.playing; look(c, b * Vector3(-6.0 + .10, .55 + f.h - .20, 13.75), 30)
+	var b: Transform3D = g.foot.base; g.foot.with = "clerk"; g.foot.ease = 1.0; var u := eio(t / D); for k in g.foot.folk: g.foot.folk[k].visible = false
+	if not st.has("f"):
+		set_node.global_transform = b * Transform3D(Basis(), Vector3(0, .55, 0)); st.f = folk("clerk", Vector3(-6, 0, 13.75), PI, "idle2"); st.f.set_amb(.22)
+		for k in w.trees:
+			for n in w.trees[k].nodes: n.layers = 0
+	var f = st.f; var c := b * Vector3(lerpf(-5.45, -5.62, u), .55 + f.h - .10, lerpf(12.05, 12.25, u)); g.foot.cam_t = Transform3D(Basis(), c); f.look_at_pt = c; f.talking = filming and g.voice.playing; look(c, b * Vector3(-6.0 + .16, .55 + f.h - .13, 13.75), 27)
 func x_ada(): g.voice.stop(); g.saying = ""; g.foot.end(); g.mode = "drive"
 func s_crash(): g.st.d.at = "millbrook"; train(["loco", "tender", "boxcar", "boxcar", "boxcar", "boxcar"], float(OS.get_environment("CRS") if OS.get_environment("CRS") != "" else "2350"), 20.0); w.set_time(16.5, true); physics_on = false
 func go_crash(): g.st.d.job = {g = "wheat", to = "pinegate", toname = "Pinegate", cars = 4, t = 20.0, pay = 100.0, mins = 60, left = 60.0, up = true, second = -1}; tr.place(); g._derail("Too fast", false)
@@ -120,7 +123,7 @@ func s_works(): train(["loco", "tender", "flat", "flat", "flat"], g.station("pin
 func f_works(t, _d): var b := base_at("pinegate"); var u := eio(t / D); look(b * Vector3(lerpf(66.0, 58.0, u), lerpf(7.0, 9.0, u), lerpf(-22.0, -26.0, u)), b * Vector3(18.0, 4.0, -24.0), 46)
 func s_couple():
 	var b := base_at("millbrook"); train(["loco", "tender", "coach"], g.station("millbrook").s + 30.0, 0.0); w.set_time(18.7, true); set_node.global_transform = b * Transform3D(Basis(), Vector3(0, .55, 0)); st.a = folk("lady", Vector3(12.8, 0, 5.6), PI / 2, "idle2"); st.b = folk("gent", Vector3(13.72, 0, 5.5), -PI / 2, "idle2")
-func f_couple(t, _d): var b := base_at("millbrook"); var u := eio(t / D); st.a.look_at_pt = st.b.global_position + Vector3(0, 1.66, 0); st.b.look_at_pt = st.a.global_position + Vector3(0, 1.52, 0);  var c := b * Vector3(13.26, 2.10, 5.5); var a := lerpf(1.15, .75, u); look(c + b.basis * Vector3(cos(a) * 2.7, .02, sin(a) * 2.5), c + Vector3(0, .0, 0), 23)
+func f_couple(t, _d): var b := base_at("millbrook"); var u := eio(t / D); st.a.shape("smile", .5); st.b.shape("smile", .5); st.a.look_at_pt = st.b.global_position + Vector3(0, 1.66, 0); st.b.look_at_pt = st.a.global_position + Vector3(0, 1.52, 0);  var c := b * Vector3(13.26, 2.10, 5.5); var a := lerpf(1.15, .75, u); look(c + b.basis * Vector3(cos(a) * 2.7, .02, sin(a) * 2.5), c + Vector3(0, .0, 0), 23)
 func s_table():
 	g.st.d.at = "millbrook"; train(["loco", "tender"], g.station("millbrook").s + 34.0, 0.0); w.set_time(23.0, true); g.foot.begin(true); g.foot.layer.visible = false; g.foot.pos = Vector2(.3, 10.0); g.mode = "foot"; var b: Transform3D = g.foot.base; set_node.global_transform = b * Transform3D(Basis(), Vector3(0, .55, 0))
 	st.a = folk("gent", Vector3(-.95, 0, 11.35), .55, "talk"); st.b = folk("master", Vector3(1.55, 0, 11.45), -.6, "idle2"); for f in [st.a, st.b]: f.set_amb(.22)
