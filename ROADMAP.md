@@ -106,3 +106,5 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - Map size proposed (not confirmed): about 280 km of possible line, 40 villages; sketch in plan_country.jpg. Start region: Millbrook, Pinegate, Highcrag and about 6 villages around them; only today's line exists on day one.
 - Map scale confirmed by him: about 280 km, 40 villages, a 2-hour crossing (mountains to desert, two game days) feels right.
 - Aging at the agreed pace: one game day is about 2.5 months of age, a birthday about every 5 game days (about 5 h of play). Never show months, only birthdays.
+- First 10 hours, confirmed by him as "perfect": about 10 game days, spring to midsummer, two birthdays, 10 to 15 trips, own horse, a room, one hidden village found, a few friends, first engine bought or very close (balance money for that at about 10 h). Company, drivers and own lines from about 15 to 40 h.
+- He has a job and plays in short sittings: a session of 30 to 60 minutes must feel complete, and saving must work anywhere.
