@@ -45,8 +45,13 @@ var pending := false
 var last_cam := Vector3(9e9, 0, 0)
 var again := false
 var az_over := 99.0
+var land: Node3D             # the country beyond the home valley
+var rail_mesh: Array = []
+var off := 0.0               # where the home line starts on the long main line
+var home_on := true
 
 func height(x: float, z: float) -> float:
+	if land and (absf(x) > 2047.95 or absf(z) > 2047.95): return land.height(x, z)
 	var u := clampf((x + HALF) / 4.0, 0.0, N - 1.001); var v := clampf((z + HALF) / 4.0, 0.0, N - 1.001); var i := int(u); var j := int(v); var f := u - i; var g := v - j
 	var a := hts[j * N + i]; var b := hts[j * N + i + 1]; var c := hts[(j + 1) * N + i]; var d := hts[(j + 1) * N + i + 1]
 	return lerpf(lerpf(a, b, f), lerpf(c, d, f), g)
@@ -59,8 +64,23 @@ func build(progress: Callable) -> void:
 	_terrain(); await progress.call("Laying track", .3)
 	_rails(); _river(); await progress.call("Planting forests", .45)
 	_forest(); _grass(); await progress.call("Building stations", .7)
-	_props(); await progress.call("Raising steam", .9)
+	_props(); await progress.call("Opening the country", .8)
+	_country(); await progress.call("Raising steam", .9)
 	set_time(hour, true)
+
+func _country() -> void:
+	far_node.queue_free(); far_node = null; land = load("res://game/land.gd").new(); add_child(land); land.setup(self); var rd := func(n): return FileAccess.get_file_as_bytes("res://world/line_%s.bin" % n).to_float32_array()
+	var S: PackedFloat32Array = rd.call("south"); var NN: PackedFloat32Array = rd.call("north"); var E: PackedFloat32Array = rd.call("east"); var J: Dictionary = land.info.lines
+	land.add_line("south", S, {stops = J.south}); land.add_line("north", NN, {stops = J.north}); land.add_line("east", E, {stops = J.east})
+	# one long main line: the sea, the home valley, the mountains
+	off = (S.size() / 3) * 2.0; var P := S.duplicate(); P.append_array(track.P); P.append_array(NN); var home_len: float = track.length + 2.0; track.set_points(P)
+	info.tunnel = [info.tunnel[0] + off, info.tunnel[1] + off]; info.bridge = [info.bridge[0] + off, info.bridge[1] + off]; info.home = info.stations; var st := []
+	for q in info.stations: q.s += off; q.home = true
+	for q in J.south: st.append({id = q.id, name = q.name, s = float(q.s)})
+	st.append_array(info.stations)
+	for q in J.north: st.append({id = q.id, name = q.name, s = float(q.s) + off + home_len})
+	info.stations = st; info.works = []
+	for id in ["south", "north"]: for k in ["tunnels", "bridges"]: for t in land.lines[id][k]: var o := 0.0 if id == "south" else off + home_len; info.works.append([k, t[0] + o, t[1] + o])
 
 func _sky() -> void:
 	env = Environment.new(); var sky := Sky.new(); sky_mat = ShaderMaterial.new(); sky_mat.shader = load("res://shaders/sky.gdshader"); sky.sky_material = sky_mat; sky.radiance_size = Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -141,6 +161,7 @@ func _rails() -> void:
 	var rm := ShaderMaterial.new(); rm.shader = load("res://shaders/rail.gdshader"); rm.set_shader_parameter("tex", load("res://tex/mat_arr.jpg"))
 	var bm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = "shader_type spatial; uniform sampler2D t : source_color, filter_linear_mipmap_anisotropic, repeat_enable; global uniform float g_snow; global uniform float g_wet; varying vec3 w; void vertex(){ w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; } void fragment(){ vec3 c = texture(t, w.xz * 0.42).rgb; vec3 d = texture(t, w.zx * 0.11).rgb; float m = abs(UV.y); c = c * (0.55 + d * 1.1) * mix(vec3(0.72, 0.62, 0.52), vec3(1.0), smoothstep(0.3, 1.3, abs(m - 0.75))); c = mix(c, vec3(0.58, 0.63, 0.71), g_snow * smoothstep(0.9, 1.6, m) * 0.9); ALBEDO = c * mix(0.9, 0.55, g_wet); ROUGHNESS = mix(0.95, 0.5, g_wet); }"; bm.shader = sh; bm.set_shader_parameter("t", load("res://tex/t_gravel.jpg"))
 	for m in [near, fr]: m.surface_set_material(0, rm); m.surface_set_material(1, bm)
+	rail_mesh = [near, fr]
 	for f in ["panels", "sidings"]:
 		var d := FileAccess.get_file_as_bytes("res://world/%s.bin" % f).to_float32_array(); var n := d.size() / 12; var per := 25; var i := 0
 		while i < n:
@@ -302,7 +323,10 @@ func _tunnel() -> void:
 	for i in k: for j in m - 1: for q in [0, 1, m, 1, m + 1, m]: st.add_index(i * m + j + q)
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); var mt := ShaderMaterial.new(); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode cull_disabled, ambient_light_disabled; uniform sampler2DArray tex : source_color, filter_linear_mipmap, repeat_enable; varying float ed; uniform vec2 rng; void vertex(){ ed = min(UV.x - 0.0, rng.y - UV.x) / 0.22; } void fragment(){ vec3 c = texture(tex, vec3(UV, 2.0)).rgb; ALBEDO = c * 0.55; ROUGHNESS = 0.75; EMISSION = c * (0.004 + 0.32 * exp(-ed * 0.16)); }"; mt.shader = sh; mt.set_shader_parameter("tex", load("res://tex/mat_arr.jpg")); mt.set_shader_parameter("rng", Vector2(0, k * 4.0 * .22)); mi.material_override = mt; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
-func in_tunnel(s: float) -> float: return clampf(minf(s - info.tunnel[0], info.tunnel[1] - s) / 14.0, 0.0, 1.0)
+func in_tunnel(s: float) -> float:
+	var r := clampf(minf(s - info.tunnel[0], info.tunnel[1] - s) / 14.0, 0.0, 1.0)
+	for t in info.get("works", []): if t[0] == "tunnels": r = maxf(r, clampf(minf(s - t[1], t[2] - s) / 14.0, 0.0, 1.0))
+	return r
 
 func season() -> int: return int((day - 1) / 4) % 4       # spring, summer, autumn, winter
 func set_time(h: float, force := false) -> void:
@@ -335,8 +359,13 @@ func update(dt: float, cam: Vector3, budget := 2) -> void:
 	cam_pos = cam; RenderingServer.global_shader_parameter_set("g_cam", cam); var sp: float = grass.get_meta("sp"); var o := Vector2(roundf(cam.x / sp) * sp, roundf(cam.z / sp) * sp); grass.position = Vector3(o.x, 0, o.y); grass_mat.set_shader_parameter("origin", Vector2.ZERO)
 	for g in signals:
 		var clear: bool = not g.red; g.node.rotation.x = lerpf(g.node.rotation.x, (.75 if clear else 0.0), clampf(dt * 2, 0, 1))
+	if land: land.update(dt, cam, budget > 100)
 	tick -= dt; if tick > 0.0 and cam.distance_to(last_cam) < 9.0: return
 	tick = .12
+	var hv := maxf(absf(cam.x), absf(cam.z)) < 7000.0 or land == null
+	if hv != home_on:
+		home_on = hv; for c in chunks: c.visible = hv
+		water_mi.visible = hv
 	if cam.distance_to(last_cam) < 4.0 and budget < 100 and not again: return
 	last_cam = cam; again = false
 	var lm: float = [.7, 1.0, 1.5][quality]; for i in 3: tmat[i].set_shader_parameter("mend", [110.0, 380.0, 900.0][i] * lm - 14.0); tport[i].set_shader_parameter("mend", [110.0, 380.0, 900.0][i] * lm - 14.0)

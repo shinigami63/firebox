@@ -3,7 +3,8 @@ var P: PackedFloat32Array
 var n := 0
 var length := 0.0
 func _init(path: String) -> void:
-	P = FileAccess.get_file_as_bytes(path).to_float32_array(); n = P.size() / 3; length = (n - 1) * 2.0
+	if path != "": set_points(FileAccess.get_file_as_bytes(path).to_float32_array())
+func set_points(p: PackedFloat32Array) -> void: P = p; n = P.size() / 3; length = (n - 1) * 2.0
 func pos(s: float) -> Vector3:
 	var u := clampf(s / 2.0, 0.0, n - 1.001); var i := int(u); var f := u - i; var a := i * 3
 	return Vector3(lerpf(P[a], P[a + 3], f), lerpf(P[a + 1], P[a + 4], f), lerpf(P[a + 2], P[a + 5], f))

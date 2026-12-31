@@ -20,18 +20,20 @@ var walk_done: Callable
 var speed := 1.35
 var ih := -1; var ineck := -1
 var bs := {}
-var far := false
+var mood := "calm"            # calm, happy, sad, angry, tired
+var ml := {}
+const MOODS := {"calm": {}, "happy": {"smile": .65, "squint": .25}, "sad": {"sad": .8}, "angry": {"angry": .85, "press": .3}, "tired": {"squint": .55, "sad": .25}}
 static func make(n: String, clip := "idle") -> Folk:
 	var f := Folk.new(); f.who = n; var g: Node3D = load("res://people/%s.glb" % n).instantiate(); f.add_child(g)
 	f.sk = g.find_children("*", "Skeleton3D", true, false)[0]; f.mesh = g.find_children("*", "MeshInstance3D", true, false)[0]
 	if not mats.has(n):
-		var m := ShaderMaterial.new(); m.shader = load("res://shaders/person.gdshader"); m.set_shader_parameter("tex", load("res://people/%s.png" % n)); m.set_shader_parameter("nrm", load("res://people/%s_n.png" % n)); mats[n] = m
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/person2.gdshader"); m.set_shader_parameter("tex", load("res://people/%s.png" % n)); m.set_shader_parameter("map", load("res://people/%s_n.png" % n)); mats[n] = m
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://people/%s.json" % n)); f.h = info.height
 	f.mesh.material_override = mats[n]; f.mesh.extra_cull_margin = .4
 	if clips == null: _load_clips()
 	f.ap = AnimationPlayer.new(); g.add_child(f.ap); f.ap.root_node = f.ap.get_path_to(g) if false else NodePath(".."); f.ap.add_animation_library("", clips); f.ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	f.ih = f.sk.find_bone("head"); f.ineck = f.sk.find_bone("neck")
-	for k in ["open", "smile", "blink", "brow", "round"]: f.bs[k] = f.mesh.find_blend_shape_by_name(k)
+	for k in ["open", "smile", "blink", "brow", "round", "wide", "press", "sad", "angry", "squint"]: f.bs[k] = f.mesh.find_blend_shape_by_name(k)
 	f.play(clip); f.ap.advance(randf() * 9.0); f.blink_t = randf() * 4.0; return f
 static func _load_clips() -> void:
 	var c: Node = load("res://people/clips.glb").instantiate(); var a: AnimationPlayer = c.find_children("*", "AnimationPlayer", true, false)[0]; clips = AnimationLibrary.new()
@@ -72,4 +74,11 @@ func _process(dt: float) -> void:
 	if blink_t <= 0.0: blink_t = randf_range(1.8, 5.5)
 	shape("blink", clampf(b, 0, 1)); var m := 0.0
 	if talking: m = clampf((AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index("Voice"), 0) + 34.0) / 26.0, 0.0, 1.0)
-	mouth = lerpf(mouth, m, minf(1.0, dt * 16.0)); shape("open", mouth * .75); shape("round", clampf(sin(Time.get_ticks_msec() * .009) * mouth, 0, .5)); shape("brow", clampf(sin(Time.get_ticks_msec() * .0021 + h) - .55, 0, 1) * (.9 if talking else .3)); shape("smile", .25 if look_at_pt != null else .0)
+	mouth = lerpf(mouth, m, minf(1.0, dt * 18.0)); var tm := Time.get_ticks_msec() * .001; var vow := sin(tm * 9.0 + h * 7.0) * .5 + sin(tm * 14.3) * .5
+	shape("open", mouth * lerpf(.55, .95, vow * .5 + .5)); shape("round", clampf(vow, 0, .7) * mouth); shape("wide", clampf(-vow, 0, .7) * mouth * .8); var talk_brow: float = clampf(sin(tm * 2.1 + h) - .55, 0, 1) * (.9 if talking else .25)
+	var t: Dictionary = MOODS[mood]
+	for k in ["smile", "sad", "angry", "squint", "press"]:
+		var to: float = t.get(k, 0.0); if k == "smile" and look_at_pt != null and mood == "calm": to = .22
+		if k == "press": to *= 1.0 - mouth
+		ml[k] = lerpf(ml.get(k, 0.0), to, minf(1.0, dt * 3.0)); shape(k, ml[k])
+	shape("brow", talk_brow)
