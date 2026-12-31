@@ -56,7 +56,7 @@ func f_cab(t, _d): var L: Transform3D = tr.loco_tf(); g.view = 0; var tm: float 
 func s_wheels(): train(["loco", "tender", "hopper", "hopper", "hopper"], 1650.0, 15.0); w.set_time(9.5, true)
 func f_wheels(t, _d): var L: Transform3D = tr.loco_tf(); var u: float = t / D; look(L * Vector3(lerpf(-1.5, 4.2, u), 1.05, lerpf(-4.6, -5.4, u)), L * Vector3(lerpf(1.0, 2.0, u), lerpf(1.0, 1.6, u), 0), 52)
 func s_bridge(): train(["loco", "tender", "coach", "coach", "coach"], 2905.0 if not still else 2965.0, 17.0); w.set_time(18.0, true)
-func f_bridge(t, _d): var u: float = t / D; look(P(3050.0, Vector3(0, 13.0, 78.0 - 8.0 * u)), P(lerpf(2925.0, 2975.0, u), Vector3(0, -3.5, 0)), 44)
+func f_bridge(t, _d): var u: float = t / D; look(P(3050.0, Vector3(0, 13.0, 78.0 - 8.0 * u)), P(lerpf(2935.0, 2985.0, u), Vector3(0, -3.5, 0)), 36)
 func s_people():
 	train(["loco", "tender", "coach", "coach"], g.station("pinegate").s + 34.0, 0.0); w.set_time(16.2, true); g.crowd.wait_at(g.station("pinegate"), 12); for f in g.crowd.folk: f.position.x = randf_range(-9.0, 7.5)
 func go_people(): g.crowd.board()
@@ -90,7 +90,7 @@ func s_stakes():
 		var s: float = S0 - 20.0 + i * 11.0; var n := Node3D.new(); var a := MeshInstance3D.new(); a.mesh = bm; a.position.y = .8; n.add_child(a); var f := MeshInstance3D.new(); f.mesh = fm; f.position = Vector3(.34, 1.45, 0); n.add_child(f); set_node.add_child(n); var t: Transform3D = w._level(P2(s)); n.transform = t * Transform3D(Basis(Vector3.UP, PI / 2 + randf_range(-.3, .3)) * Basis(Vector3.RIGHT, randf_range(-.06, .06)), Vector3(0, -.75, 0)); n.scale = Vector3.ONE * .001; st.k.append([n, s, n.position])
 func P2(s: float) -> Transform3D: return w.at_track(s)
 func f_stakes(t, _d):
-	var u: float = t / D; var cs: float = lerpf(S0 - 34.0, S0 + 40.0, eio(u)); look(P(cs, Vector3(0, lerpf(3.4, 7.5, eio(u)), lerpf(4.6, 9.5, eio(u)))), P(cs + 46.0, Vector3(0, lerpf(.8, -.5, u), 0)), 52)
+	var u: float = t / D; var cs: float = lerpf(S0 - 34.0, S0 + 6.0, eio(u)); look(P(cs, Vector3(0, lerpf(3.4, 6.8, eio(u)), lerpf(4.6, 6.4, eio(u)))), P(cs + 46.0, Vector3(0, lerpf(.8, -.5, u), 0)), 52)
 	var front: float = S0 - 30.0 + 480.0 * pow(clampf(t / 1.7, 0, 1), 1.6); var rf: float = S0 - 140.0 + (640.0 * pow(clampf((t - 1.8) / 2.0, 0, 1), 1.5) + 80.0 * clampf((t - 1.7) / .15, 0, 1))
 	for k in st.k:
 		var a: float = clampf((front - k[1]) / 14.0, 0, 1); a = 1.0 + 2.2 * pow(a - 1.0, 3) + 1.2 * pow(a - 1.0, 2) if a > 0 else 0.0; var gone: float = clampf((rf - k[1] + 4.0) / 6.0, 0, 1); k[0].scale = Vector3.ONE * maxf(.001, a * (1.0 - gone))
@@ -111,7 +111,7 @@ func s_town():
 		for o in hs: if n.position.distance_to(o) < .1 and o.distance_to(b.origin) < 260.0: var l: Vector3 = b.affine_inverse() * n.position; st.h.append([n, n.transform, absf(l.x + 10.0) * .8 + l.z * .6]); break
 	st.h.sort_custom(func(a, c): return a[2] < c[2])
 func f_town(t, _d):
-	var u: float = t / D; w.set_time(lerpf(6.2, 20.9, clampf(u * 1.06, 0, 1)), true); var b := base_at("millbrook"); look(b * Vector3(lerpf(118.0, 92.0, eio(u)), lerpf(25.0, 31.0, eio(u)), lerpf(34.0, 22.0, eio(u))), b * Vector3(-12.0, 1.0, lerpf(44.0, 46.0, u)), 44)
+	var u: float = t / D; w.set_time(lerpf(6.4, 21.3, clampf(u * 1.28, 0, 1)), true); var b := base_at("millbrook"); look(b * Vector3(lerpf(118.0, 92.0, eio(u)), lerpf(25.0, 31.0, eio(u)), lerpf(34.0, 22.0, eio(u))), b * Vector3(-12.0, 1.0, lerpf(44.0, 46.0, u)), 44)
 	for i in st.h.size():
 		var h: Array = st.h[i]; var a: float = clampf((t - .2 - i * 2.3 / st.h.size()) / .4, 0, 1); var e: float = 1.0 + 2.0 * pow(a - 1.0, 3) + 1.0 * pow(a - 1.0, 2); h[0].visible = a > 0.0; h[0].transform = h[1] * Transform3D(Basis().scaled(Vector3(lerpf(.86, 1.0, a), maxf(.02, e), lerpf(.86, 1.0, a))), Vector3.ZERO)
 		if filming and a > .3 and h.size() < 4: h.append(1); if i % 3 == 0: g.sound.one("clack%d" % (randi() % 4), h[1].origin, 6.0, .8)
@@ -136,7 +136,7 @@ func f_oldman(t, _d):
 	var L: Transform3D = tr.loco_tf(); st.a.look_at_pt = L * Vector3(-4.35, 3.1, 1.0); st.h.look_at_pt = st.a.global_position + Vector3(0, 1.6, 0); look(b * Vector3(lerpf(16.4, 15.8, u), lerpf(2.45, 2.55, u), lerpf(6.6, 6.9, u)), b * Vector3(lerpf(22.6, 28.0, u), 2.25, lerpf(2.4, 1.4, u)), 46)
 func x_oldman(): tr.whistle = false; if is_instance_valid(st.h): st.h.queue_free()
 func s_night(): train(["loco", "tender", "coach", "coach", "coach", "coach"], 2935.0, 14.0); w.set_time(20.35, true)
-func f_night(t, _d): var u: float = t / D; look(P(3045.0, Vector3(0, 14.0, 76.0)), P(lerpf(2940.0, 2962.0, u), Vector3(0, lerpf(-1.0, 9.0, eio(u)), 0)), 46)
+func f_night(t, _d): var u: float = t / D; look(P(3045.0, Vector3(0, 14.0, 76.0)), P(lerpf(2945.0, 2985.0, u), Vector3(0, lerpf(1.0, 9.0, eio(u)), 0)), 38)
 # ---------- things the game does not have yet
 func clear_trees(c: Vector3, r: float, below := -1e9) -> void:
 	for k in w.trees:
@@ -150,7 +150,7 @@ func smoke(p: Vector3, life: float, sc: float, col: Color, wind: Vector3) -> GPU
 	q.global_position = p; q.visible = true; q.emitting = true; q.amount_ratio = 1.0; var m: ParticleProcessMaterial = q.process_material; m.direction = wind.normalized(); m.spread = 7.0; m.initial_velocity_min = wind.length() * .85; m.initial_velocity_max = wind.length() * 1.1; m.color = col; m.scale_min = sc * .8; m.scale_max = sc * 1.5; return q
 func put(n: String, t: Transform3D, wear := .3) -> Node3D: var m: Node3D = Kit.model(n); set_node.add_child(m); m.global_transform = t; Kit.paint(m, Color(.05, .14, .10), Color(.34, .06, .03), wear); return m
 const Kit = preload("res://game/kit.gd")
-func s_mine(): train(["loco", "tender", "hopper", "hopper", "hopper", "hopper"], g.station("highcrag").s + 66.0, 2.0, 1); w.set_time(10.5, true)
+func s_mine(): train(["loco", "tender", "hopper", "hopper", "hopper", "hopper"], g.station("highcrag").s + 104.0, 2.4, 1); w.set_time(10.5, true)
 func f_mine(t, _d): var b := base_at("highcrag"); var u := eio(t / D); look(b * Vector3(lerpf(88.0, 82.0, u), lerpf(13.0, 15.0, u), lerpf(9.0, 6.0, u)), b * Vector3(42.0, 4.0, -12.0), 46)
 func s_factory():
 	var best := 1e9; var bt := Transform3D()
@@ -161,7 +161,7 @@ func s_factory():
 			var sc: float = (hi - lo) + absf((hi + lo) * .5 - t.origin.y + .6) * .7
 			if sc < best: best = sc; t.origin.y = (hi + lo) * .5 + .15; bt = t; st.s = s; st.z = z
 	print("factory at ", st.s, " ", st.z, " rough ", best); if st.z < 0: bt = bt * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
-	st.t = bt; clear_trees(bt.origin, 62.0); put("factory", bt, .35); w._lit(set_node.get_child(0)); train(["loco", "tender", "boxcar", "boxcar", "hopper", "boxcar"], st.s + 6.0, 5.0); w.set_time(18.55, true)
+	st.t = bt; clear_trees(bt.origin, 62.0); put("factory", bt, .35); w._lit(set_node.get_child(0)); train(["loco", "tender", "boxcar", "boxcar", "hopper", "boxcar"], st.s + 6.0, 5.0); w.set_time(17.7, true)
 	for q in [Vector3(21.5, 24.3, -2.5), Vector3(26.5, 20.3, 1.5)]: smoke(bt * q, 5.0, 1.9, Color(.24, .22, .21, .6), Vector3(2.4, 5.4, 1.2))
 func f_factory(t, _d): var u := eio(t / D); var q: Transform3D = st.t; look(q * Vector3(lerpf(-27.0, -23.0, u), lerpf(5.0, 7.0, u), lerpf(41.0, 39.0, u)), q * Vector3(5.0, 11.0, 2.0), 50)
 func s_ship():
@@ -175,4 +175,4 @@ func s_ship():
 	st.sm = smoke(st.ship.global_transform * Vector3(-5.9, 15.9, 0), 4.5, 1.7, Color(.22, .21, .21, .6), Vector3(0, 3.6, 0) - dirv * 4.5); train(["loco", "tender", "hopper", "hopper", "boxcar", "boxcar"], 2960.0, 9.0); w.set_time(17.8, true)
 func f_ship(t, _d):
 	var u: float = t / D; var x: Vector3 = st.dir; var z: Vector3 = x.cross(Vector3.UP); var o := Vector3(st.c.x, st.y, st.c.z); st.ship.global_position = o + x * (58.0 + 5.0 * t) + Vector3(0, .12 * sin(t * 1.4), 0); st.sm.global_position = st.ship.global_transform * Vector3(-5.9, 15.9, 0)
-	look(o + x * lerpf(176.0, 170.0, u) + z * 33.0 + Vector3(0, lerpf(6.0, 7.5, u), 0), o + x * 70.0 + z * 6.0 + Vector3(0, 9.0, 0), 48)
+	look(o + x * lerpf(160.0, 155.0, u) + z * 27.0 + Vector3(0, lerpf(6.5, 7.5, u), 0), o + x * 72.0 + z * 4.0 + Vector3(0, 8.5, 0), 42)

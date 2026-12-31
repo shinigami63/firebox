@@ -6,9 +6,6 @@ on:
     paths: [film.txt]
 permissions:
   contents: read
-concurrency:
-  group: film
-  cancel-in-progress: true
 jobs:
   list:
     runs-on: ubuntu-latest
