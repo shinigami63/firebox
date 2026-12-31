@@ -100,3 +100,6 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - Every outcome is valid: the father may stay a driver all his life; the company may go bankrupt and be rebuilt generations later.
 - Side money: characters can earn from things other than the railway.
 - Proposed, not agreed: the old character behaves the way he was played; side work such as horse trading, cards, a workshop, buying land before the line reaches it.
+- Side work, my call (he left it to me): horses, workshop, cards, rooms or a shop, land. No artificial cap: it is limited by one man's hands, one building or luck, while a railway earns from many trains at once. Early on it may beat a driver's wage; it can't beat a running company.
+- Each kind of work gives something besides money (skill, friends, standing, information) and has its own risk.
+- Other characters have their own work, money and aims too: about a dozen people in depth, the rest lightly. Side work in the first slice: horses and cards.
