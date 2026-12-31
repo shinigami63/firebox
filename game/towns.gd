@@ -27,7 +27,9 @@ var home_pads: Array = []
 var flats: Array = []
 var tick := 0.0
 func town(id: String) -> Dictionary: return T.get(id, {})
-func on_line(q: Dictionary, out: Array) -> bool: return out.any(func(o): return o.x < 0 and Vector2(o.t.origin.x - q.t.origin.x, o.t.origin.z - q.t.origin.z).length() < o.r + q.r - 3.0)
+func on_line(q: Dictionary, out: Array) -> bool: return out.any(func(o):
+	if PAD.has(o.m) and o.x < 0: var l: Vector3 = o.t.affine_inverse() * q.t.origin; return absf(l.x) < PAD[o.m][0] + q.r - 2.0 and absf(l.z) < PAD[o.m][1] + q.r - 2.0      # nor in the yard of the mine or the mill
+	return o.x < 0 and Vector2(o.t.origin.x - q.t.origin.x, o.t.origin.z - q.t.origin.z).length() < o.r + q.r - 3.0)
 func stands(id: String, q: Dictionary) -> bool:       # is this house built yet
 	if q.x < 0: return true
 	var g = world.get_parent().get("st"); return g != null and g.life != null and q.x < g.life.houses(id) and not on_line(q, T[id].b)
@@ -89,7 +91,8 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 		while z < zs - 5.0: var w := base * Vector3(0, 0, z); S.append(Vector3(w.x, lerpf(y0, prof.call(0.0), smoothstep(32.0, zs - 8.0, z)), w.z)); z += 8.0
 	for j in 2: for a in range(1, S.size() - 1): if absf(S[a].x - S[a - 1].x) + absf(S[a].z - S[a - 1].z) < 20 and absf(S[a].x - S[a + 1].x) + absf(S[a].z - S[a + 1].z) < 20: S[a].y = (S[a - 1].y + S[a].y * 2.0 + S[a + 1].y) * .25
 	for q in out:      # a house stands at the height of the street before its own door
-		var l: Vector3 = base.affine_inverse() * q.t.origin; if absf(l.z - zs) > 30.0 or n_main < 2 or l.x < ends[0] - 5.0 or l.x > ends[1] + 5.0: continue
+		var l: Vector3 = base.affine_inverse() * q.t.origin; if PAD.has(q.m) and n_main > 0: q.t.origin.y = clampf(q.t.origin.y, S[0].y - 1.0, S[0].y + 1.0)      # the works at the end of the road, not on a bank over it
+		if absf(l.z - zs) > 30.0 or n_main < 2 or l.x < ends[0] - 5.0 or l.x > ends[1] + 5.0: continue
 		var at := func(x: float) -> float: var u := clampf((x - (ends[0] - 22.0)) / 8.0, 0.0, n_main - 1.001); return lerpf(S[int(u)].y, S[int(u) + 1].y, u - int(u))
 		var sy: float = at.call(l.x); var lo := sy - .15; if B[q.m][2] < .2: lo = maxf(lo, maxf(at.call(l.x - B[q.m][0]), at.call(l.x + B[q.m][0])) - (.12 if q.m in ["smithy", "stable"] else .3))      # a floor near the ground: no earth coming in at the uphill corner
 		q.t.origin.y = clampf(q.t.origin.y, lo, maxf(lo, sy + .3))
