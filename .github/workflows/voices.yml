@@ -1,0 +1,34 @@
+name: Voices
+# Speaks voice/people.txt with one machine per voice. Runs when voices.txt changes on dev.
+on:
+  push:
+    branches: [dev]
+    paths: [voices.txt]
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      v: ${{ steps.s.outputs.v }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: voices.txt, sparse-checkout-cone-mode: false }
+      - id: s
+        run: echo "v=$(tail -1 voices.txt | jq -Rc 'split(" ")')" >> $GITHUB_OUTPUT
+  speak:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ${{ fromJson(needs.list.outputs.v) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q; sudo apt-get install -y -q ffmpeg espeak-ng > /dev/null; pip install -q kokoro-onnx soundfile numpy
+          B=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0; curl -fsSL -o m.onnx $B/kokoro-v1.0.onnx; curl -fsSL -o v.bin $B/voices-v1.0.bin
+          python tools/voices.py ${{ matrix.v }} m.onnx v.bin
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.v }}", path: out, retention-days: 5 }
