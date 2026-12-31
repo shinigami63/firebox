@@ -468,6 +468,7 @@ func _passengers(dt: float, p: float, d: int, v: float) -> void:
 func _signals(p: float, d: int, v: float) -> bool:      # single line: keep to the arms, or meet somebody head on
 	hud.sig_d = 0.0
 	for g in world.signals:
+		g.red = traffic.red(g.s, g.sd)
 		if g.sd != d: continue
 		var off: float = (g.s - p) * d; if off > -1.0 and off < 460.0 and g.red: hud.sig_d = maxf(off, 1.0); if v > 1.0 and off < 420.0: say("v_signal")
 		if g.red and off <= 0.0 and off > -8.0 and v > .4 and absf(sig_last - g.s) > 1.0: sig_last = g.s; st.charge(60, "Fine: passed a signal at stop"); st.d.rep = maxf(0, st.d.rep - 4.0); hud.say("Fined $60. You passed a signal at stop", 4.0); say("v_spad", true)
