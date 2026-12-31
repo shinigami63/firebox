@@ -74,13 +74,15 @@ func build(progress: Callable) -> void:
 func _home_towns() -> void:     # level the ground under the three home towns before anything is built on it
 	for q in info.stations: towns.plan(q.id, q.name, KINDS[q.id], 2 if q.id == "millbrook" else 1, _level(at_track(q.s)), true, func(x, z): return height(x, z))
 	var im: Image = load("res://world/splat.png").get_image(); im.convert(Image.FORMAT_RGB8)
-	for q in towns.home_pads:
-		var R: float = q[2] + 9.0
+	var sw := {}
+	for q in towns.home_pads:          # every point takes the height of the level places near it, the nearest one counting most
+		var R: float = q[2] + 11.0
 		for j in range(maxi(0, int((q[1] - R + HALF) / 4.0)), mini(N - 1, int((q[1] + R + HALF) / 4.0) + 1) + 1):
 			for i in range(maxi(0, int((q[0] - R + HALF) / 4.0)), mini(N - 1, int((q[0] + R + HALF) / 4.0) + 1) + 1):
-				var d := Vector2(i * 4.0 - HALF - q[0], j * 4.0 - HALF - q[1]).length(); if d > R: continue
-				hts[j * N + i] = lerpf(q[3], hts[j * N + i], smoothstep(q[2] - 1.0, R, d))
-				if d < q[2] + 1.0 and i < 1025 and j < 1025: var c := im.get_pixel(i, j); im.set_pixel(i, j, Color(0, maxf(c.g, .62), c.b * .3))
+				var d: float = towns.pad_d(q, i * 4.0 - HALF, j * 4.0 - HALF); if d > 10.0: continue
+				var o := j * N + i; var e: Array = sw.get(o, [0.0, 0.0, 99.0]); var w := pow(d + .3, -4.0); e[0] += w; e[1] += w * q[3]; e[2] = minf(e[2], d); sw[o] = e
+				if d < 1.5 and i < 1025 and j < 1025: var c := im.get_pixel(i, j); im.set_pixel(i, j, Color(0, 1.0 if d < .01 else maxf(c.g, .35), c.b * .3) if q.size() > 5 else Color(0, .92, .0))
+	for o in sw: var e: Array = sw[o]; hts[o] = lerpf(e[1] / e[0], hts[o], smoothstep(1.0, 10.0, e[2]))
 	im.generate_mipmaps(); splat = ImageTexture.create_from_image(im); home_pads = towns.home_pads.duplicate()
 var home_pads: Array = []
 func _clear_trees(B: PackedFloat32Array) -> PackedFloat32Array:     # no trees standing in houses and streets
@@ -88,6 +90,72 @@ func _clear_trees(B: PackedFloat32Array) -> PackedFloat32Array:     # no trees s
 		var o := k * 16; var x := B[o + 3]; var z := B[o + 11]
 		for q in home_pads: if absf(q[0] - x) < q[2] + 2.0 and absf(q[1] - z) < q[2] + 2.0: B[o] = 0; B[o + 2] = 0; B[o + 5] = 0; B[o + 8] = 0; B[o + 10] = 0; break
 	return B
+func wet(x: float, z: float) -> bool:      # too deep to wade
+	if absf(x) < 2047.0 and absf(z) < 2047.0: return height(x, z) < water_at(x, z) - .7
+	return land.in_river(x, z) > 2.5 or land.height(x, z) < -1.1
+func water_at(x: float, z: float) -> float:
+	if riv.is_empty(): riv = FileAccess.get_file_as_bytes("res://world/river.bin").to_float32_array()
+	var b := 1e9; var y := -999.0
+	for i in range(0, riv.size(), 12): var d := absf(riv[i] - x) + absf(riv[i + 2] - z); if d < b: b = d; y = riv[i + 1]
+	return y if b < 60.0 else -999.0
+var riv: PackedFloat32Array
+var routes := {}
+var route := "main"
+func use(id: String) -> void:             # trains run on one route at a time; the world is the same
+	var R: Dictionary = routes[id]; route = id; track = R.track; info.stations = R.stations; info.tunnels = R.tunnels; info.bridges = R.bridges; info.tunnel = R.tunnel; info.bridge = R.bridge
+func compose(id: String, on: String, js: float, dir: int, line: String, stops: Array) -> void:     # an existing route up to a junction, then a line of its own. dir: which way trains run along the old route towards the junction
+	var A: Dictionary = routes[on]; var P := PackedFloat32Array(); var p0: PackedFloat32Array = A.track.P; var j := clampi(int(js / 2.0), 0, A.track.n - 1); var cut := 0
+	if dir > 0: P = p0.slice(0, j * 3)
+	else:
+		for i in range(A.track.n - 1, j, -1): P.append(p0[i * 3]); P.append(p0[i * 3 + 1]); P.append(p0[i * 3 + 2])
+	cut = P.size() / 3; P.append_array(land.lines[line].P); var T := Track.new(""); T.set_points(P); var o := cut * 2.0; var full: float = A.track.length; var S := []; var tn := []; var br := []
+	for q in A.stations: if (q.s < js if dir > 0 else q.s > js): var c: Dictionary = q.duplicate(); c.s = q.s if dir > 0 else full - q.s; c.f = q.f * dir; c.route = id; S.append(c)
+	for e in [[A.tunnels, tn], [A.bridges, br]]: for w in e[0]: if (w[1] < js if dir > 0 else w[0] > js): e[1].append([w[0], w[1]] if dir > 0 else [full - w[1], full - w[0]])
+	if dir < 0: S.reverse()
+	for q in stops: S.append({id = q.id, name = q.name, s = float(q.s) + o, f = 1, route = id, base = towns.T[q.id].get("sbase", towns.T[q.id].base)})
+	for w in land.lines[line].tunnels: tn.append([w[0] + o, w[1] + o])
+	for w in land.lines[line].bridges: br.append([w[0] + o, w[1] + o])
+	routes[id] = {id = id, track = T, stations = S, tunnels = tn, bridges = br, tunnel = A.tunnel if dir > 0 and A.tunnel[1] < js else ([full - A.tunnel[1], full - A.tunnel[0]] if dir < 0 and A.tunnel[0] > js else [-9e6, -9e6]), bridge = [-9e6, -9e6], off = -1e9}
+func reach(id: String) -> Array:          # every station a train can go to from here without changing lines
+	var out := []; var seen := {}
+	for r in routes:
+		for h in routes[r].stations:
+			if h.id != id: continue
+			for q in routes[r].stations: if not seen.has(q.id): seen[q.id] = 1; var c: Dictionary = q.duplicate(); c.s = q.s - h.s; c.route = r; out.append(c)
+	return out
+func built(L: Dictionary) -> void:        # a line you paid for: rails, ground, station, and trains can run
+	var P := PackedFloat32Array(L.P); land.add_line(L.id, P, {stops = L.stops}); var x0 := 1e9; var x1 := -1e9; var z0 := 1e9; var z1 := -1e9
+	for i in P.size() / 3: x0 = minf(x0, P[i * 3]); x1 = maxf(x1, P[i * 3]); z0 = minf(z0, P[i * 3 + 2]); z1 = maxf(z1, P[i * 3 + 2])
+	for q in L.stops:
+		var t: Dictionary = towns.T[q.id]; var b := _level(land.frame(L.id, float(q.s))); if (t.mid - b.origin).dot(b.basis.z) < 0.0: b = Transform3D(Basis(-b.basis.x, Vector3.UP, -b.basis.z), b.origin)
+		t.sbase = b; t.sline = [L.id, float(q.s)]; t.erase("nope")
+		for k in range(-7, 8): for m in 2: var w := b * Vector3(k * 9.0, 0, 6.0 + m * 9.0); land._bucket(land.pads, [w.x, w.z, 9.0, b.origin.y], w.x - 20, w.z - 20, w.x + 20, w.z + 20)
+		if towns.live.has(q.id): towns.live[q.id].extra = true; towns.live[q.id].st_only = true
+	_carve_home(P, land.lines[L.id].tunnels); for q in land.lines[L.id].tunnels: _mouth(land.frame(L.id, q[0]), 1.0); _mouth(land.frame(L.id, q[1]), -1.0)
+	land.refresh(x0 - 90, z0 - 90, x1 + 90, z1 + 90); compose(L.id, L.route, L.js, int(L.dir), L.id, L.stops)
+var mouths: Array = []
+var mouth_n := 2
+func _mouth(t: Transform3D, d: float) -> void:       # the hole where a tunnel goes into the hillside
+	if absf(t.origin.x) > 2047.0 or absf(t.origin.z) > 2047.0 or mouth_n > 5: return
+	mouths[mouth_n] = Vector4(t.origin.x, t.origin.y, t.origin.z, atan2(t.basis.x.z * d, t.basis.x.x * d)); mouth_n += 1; for q in tport: q.set_shader_parameter("portal", mouths)
+	for c in chunks: if absf(t.origin.x - c.position.x) < 160 and absf(t.origin.z - c.position.z) < 160: c.set_meta("portal", 1); c.material_override = tport[maxi(0, grids.find(c.mesh))]
+func _carve_home(P: PackedFloat32Array, tn := []) -> void:     # the home valley is one fixed piece of ground, so cut the new line into it directly
+	var any := false; var lo := Vector2i(N, N); var hi := Vector2i(0, 0); var n0 := home_pads.size()
+	for i in range(0, P.size() / 3, 4):
+		var x := P[i * 3]; var z := P[i * 3 + 2]; if absf(x) > 2046.0 or absf(z) > 2046.0: continue
+		if tn.any(func(t): return i * 2.0 > t[0] + 1.0 and i * 2.0 < t[1] - 1.0): continue
+		any = true; var y := P[i * 3 + 1] - .55; home_pads.append([x, z, 6.0 + absf(height(x, z) - y) * 1.5, y])
+		for j in range(maxi(0, int((z + HALF - 26.0) / 4.0)), mini(N - 1, int((z + HALF + 26.0) / 4.0) + 1) + 1): for k in range(maxi(0, int((x + HALF - 26.0) / 4.0)), mini(N - 1, int((x + HALF + 26.0) / 4.0) + 1) + 1):
+			var d := Vector2(k * 4.0 - HALF - x, j * 4.0 - HALF - z).length(); if d > 26.0: continue
+			var o := j * N + k; var h := hts[o]; var lim := maxf(0.0, d - 6.0) * .7; hts[o] = clampf(h, y - lim, y + lim); lo = Vector2i(mini(lo.x, k), mini(lo.y, j)); hi = Vector2i(maxi(hi.x, k), maxi(hi.y, j))
+	if not any: return
+	tex_h.update(Image.create_from_data(N, N, false, Image.FORMAT_RF, hts.to_byte_array()))
+	var all := home_pads; home_pads = all.slice(n0)
+	for k in trees:
+		var kx: float = (k % 64) * 128.0 - HALF + 64.0; var kz: float = (k / 64) * 128.0 - HALF + 64.0
+		if not home_pads.any(func(q): return absf(q[0] - kx) < 82.0 and absf(q[1] - kz) < 82.0): continue
+		for q in trees[k].nodes: for mm in [q.get_meta("near", null), q.get_meta("far", null)]: if mm: mm.buffer = _clear_trees(mm.buffer)
+	home_pads = all
 func _country() -> void:
 	far_node.queue_free(); far_node = null; land = load("res://game/land.gd").new(); add_child(land); land.setup(self); var rd := func(n): return FileAccess.get_file_as_bytes("res://world/line_%s.bin" % n).to_float32_array()
 	var S: PackedFloat32Array = rd.call("south"); var NN: PackedFloat32Array = rd.call("north"); var E: PackedFloat32Array = rd.call("east"); var J: Dictionary = land.info.lines
@@ -104,12 +172,15 @@ func _country() -> void:
 	for q in J.south: st.append({id = q.id, name = q.name, s = float(q.s)})
 	st.append_array(info.stations)
 	for q in J.north: st.append({id = q.id, name = q.name, s = float(q.s) + off + home_len})
-	info.stations = st; info.works = []
-	for id in ["south", "north"]: for k in ["tunnels", "bridges"]: for t in land.lines[id][k]: var o := 0.0 if id == "south" else off + home_len; info.works.append([k, t[0] + o, t[1] + o])
-	_place("buffer", at_track(6.0, Vector3.ZERO)); _place("buffer", at_track(track.length - 6.0, Vector3.ZERO, true))
-	info.tunnels = [info.tunnel]; info.bridges = [info.bridge]
-	for w in info.works: (info.tunnels if w[0] == "tunnels" else info.bridges).append([w[1], w[2]])
+	var W := []
+	for id in ["south", "north"]: for k in ["tunnels", "bridges"]: for t in land.lines[id][k]: var o := 0.0 if id == "south" else off + home_len; W.append([k, t[0] + o, t[1] + o])
 	var KO := {}; for q in land.info.places: KO[q.id] = q.kind
+	_place("buffer", at_track(6.0, Vector3.ZERO)); _place("buffer", at_track(track.length - 6.0, Vector3.ZERO, true))
+	for q in st: q.base = towns.T[q.id].base; q.f = 1; q.route = "main"
+	var tn := [info.tunnel]; var br := [info.bridge]; for w in W: (tn if w[0] == "tunnels" else br).append([w[1], w[2]])
+	routes = {"main": {id = "main", track = track, stations = st, tunnels = tn, bridges = br, tunnel = info.tunnel, bridge = info.bridge, off = off}}
+	# the desert line leaves the main line south of Orchard End, so its trains start from Millbrook
+	compose("east", "main", 7664.0, -1, "east", J.east); use("main")
 	load("res://game/state.gd").kind_of = KO
 
 func _sky() -> void:
@@ -136,7 +207,8 @@ func _grid(cells: int, cell: float) -> ArrayMesh:
 
 func _terrain() -> void:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/terrain.gdshader"); m.set_shader_parameter("hmap", tex_h); m.set_shader_parameter("nmap", load("res://world/normal.png")); m.set_shader_parameter("splat", splat); m.set_shader_parameter("tex", load("res://tex/terrain_arr.jpg")); m.set_shader_parameter("ngrass", load("res://tex/n_grass.png")); m.set_shader_parameter("nrock", load("res://tex/n_rock.png"))
-	var a := track.frame(info.tunnel[0]); var b := track.frame(info.tunnel[1]); m.set_shader_parameter("portal", [Vector4(a.origin.x, a.origin.y, a.origin.z, atan2(a.basis.x.z, a.basis.x.x)), Vector4(b.origin.x, b.origin.y, b.origin.z, atan2(-b.basis.x.z, -b.basis.x.x))])
+	var a := track.frame(info.tunnel[0]); var b := track.frame(info.tunnel[1]); mouths = [Vector4(a.origin.x, a.origin.y, a.origin.z, atan2(a.basis.x.z, a.basis.x.x)), Vector4(b.origin.x, b.origin.y, b.origin.z, atan2(-b.basis.x.z, -b.basis.x.x))]; for q in 4: mouths.append(Vector4(1e7, 1e7, 1e7, 0))
+	m.set_shader_parameter("portal", mouths)
 	for c in [[64, 4.0], [32, 8.0], [16, 16.0], [8, 32.0]]: grids.append(_grid(c[0], c[1]))
 	for i in 4: var tm: ShaderMaterial = m.duplicate(); tm.set_shader_parameter("cell", [4.0, 8.0, 16.0, 32.0][i]); tmat.append(tm); var tp: ShaderMaterial = tm.duplicate(); tp.shader = load("res://shaders/terrain_portal.gdshader"); tport.append(tp)
 	for j in 16: for i in 16:
@@ -347,7 +419,7 @@ func in_tunnel(s: float) -> float:
 	for t in info.get("works", []): if t[0] == "tunnels": r = maxf(r, clampf(minf(s - t[1], t[2] - s) / 14.0, 0.0, 1.0))
 	return r
 
-func season() -> int: return int((day - 1) / 4) % 4       # spring, summer, autumn, winter
+func season() -> int: return int((day - 1) / 6) % 4       # spring, summer, autumn, winter
 func set_time(h: float, force := false) -> void:
 	hour = fposmod(h, 24.0)
 	if has_meta("freeze") and get_meta("freeze"): return

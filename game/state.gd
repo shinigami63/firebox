@@ -21,6 +21,7 @@ const NEED := {"port": ["grain", "lumber", "copper", "ore", "cattle", "coal", "s
 static var kind_of := {}         # place -> what it lives from, filled in by the world
 func out(id: String) -> Array: return OUT.get(kind_of.get(id, "farm"), ["goods"]).filter(func(g): return not d.get("shut", {}).has(id + g))
 func mk(g: String, t: String) -> float:
+	if life != null: return life.price(g, t)
 	if not d.market.has(g): d.market[g] = {}
 	if not d.market[g].has(t): d.market[g][t] = 1.12 if NEED.get(kind_of.get(t, "farm"), []).has(g) else .92
 	return float(d.market[g][t])
@@ -34,8 +35,17 @@ const UP := [
 	{id = "high", name = "High-pressure boiler", cost = 2400, need = "super", what = "195 psi. Turns her into a true mountain engine."}]
 var path := "user://save.json"      # tests use their own file, never the player's
 var d := {}
+var life = null              # the living country
+static var places: Array = []
+static var railed: Array = []
+func begin_life() -> void:
+	if places.is_empty(): return
+	life = load("res://game/life.gd").new(); life.setup(places, railed + d.lines.map(func(l): return l.stops.map(func(q): return q.id)).reduce(func(a, b): return a + b, []))
+	if d.life.is_empty(): d.life = life.fresh(); d.life.day = d.day
+	else: life.D = d.life
 func fresh() -> void:
 	d = {v = 1, cash = 600.0, loan = 2400.0, credit = 3900.0, day = 1, hour = 7.6, at = "millbrook", rep = 10.0, parts = {"boiler": .80, "pipes": .64, "valves": .68, "bearings": .72, "wheels": .82, "brakes": .80}, oil = .7, own = true, insured = false, tom_back = 0, loadkm = 0.0, coal = 2400.0, water = 8500.0, sand = 1.0, ups = [], coaches = 0, cars = {"third": 0, "second": 0, "first": 0}, fares = {"third": 1.0, "second": 1.0, "first": 1.0}, trust = 50.0, fireman = false, livery = 0, market = {}, trips = 0, km = 0.0, earned = 0.0, tut = 0, said = {}, log = [], job = null, jobs = [], contract = null, offer = null, met = {}, last_done = "", fleet = [], crew = [], looking = [], looked = 0, couple = -1, news = [], hist = [], quality = 1, stats = {best = 0.0}}
+	d.merge({life = {}, me = {f = "Jack", l = "Harlan", s = "m", b = 1.0 - 21.0 * 4.8, model = "hero", rest = .9, hp = 1.0, mood = .7, sp = "", kids = [], home = "", ate = 1, away = 0, son = true}, bag = {}, houses = {}, staff = [], book = [], horse = null, father = null, lines = [], stakes = []}, true)
 	for g in GOODS: d.market[g] = {"millbrook": 1.0, "pinegate": 1.0, "highcrag": 1.0} if not GOODS[g].from.is_empty() else {}
 func has_save() -> bool: return FileAccess.file_exists(path)
 func load_() -> bool:
@@ -87,9 +97,9 @@ func tickets(km: float, share := 1.0) -> Dictionary:      # who buys, and what t
 	return o
 func pull_limit() -> int: # honest estimate of tonnes she can lift to Highcrag
 	var p: float = (195.0 if has("high") else (170.0 if has("tubes") else 150.0)) * (1.14 if has("super") else 1.0) * lerpf(.74, 1.0, d.parts.valves) * lerpf(.86, 1.0, d.parts.pipes) * lerpf(.9, 1.0, d.parts.wheels) * 1.09 * (1.10 if has("grate") else 1.0); return int(p * 1.12 - 6.0)
-func season() -> int: return int((int(d.day) - 1) / 4) % 4
+func season() -> int: return int((int(d.day) - 1) / 6) % 4
 const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
-func price(g: String, to: String) -> float: return mk(g, to) * float(GOODS[g].season[season()])
+func price(g: String, to: String) -> float: return mk(g, to) * (float(GOODS[g].season[season()]) if life == null or g in ["mail", "people"] else 1.0)
 func arrow(g: String, to: String) -> int: var p := price(g, to); return 1 if p > 1.08 else (-1 if p < .92 else 0)
 func why(g: String, to: String) -> String:
 	var m: float = mk(g, to); var s: float = GOODS[g].season[season()]; var a := []
@@ -107,20 +117,21 @@ func make_jobs(st: Array, seedv := -1) -> void:
 	var pool := []; pool = out(d.at); pool.append("mail")
 	var used := {}; var tries := 0
 	while d.jobs.size() < 4 and tries < 40:
-		tries += 1; var g: String = pool[r.randi() % pool.size()]; var to: Dictionary = _far(others, here, r, d.jobs.size() < 2); if used.has(g + to.id): continue
+		tries += 1; var g: String = pool[r.randi() % pool.size()]; var to: Dictionary = _far(others, here, r, d.jobs.size() < 2, g); if used.has(g + to.id): continue
 		used[g + to.id] = true; d.jobs.append(_job(g, here, to, r))
 	if coaches() > 0:
 		var L := others.duplicate(); L.sort_custom(func(a, b): return absf(a.s - here.s) < absf(b.s - here.s))
 		for to in L.slice(0, 4):
 			var j := _job("people", here, to, r); j.cars = coaches(); var via := []
-			for q in st: if q.s > minf(here.s, to.s) + 10.0 and q.s < maxf(here.s, to.s) - 10.0: via.append(q.id)
+			for q in st: if q.get("route", "main") == to.get("route", "main") and q.s > minf(here.s, to.s) + 10.0 and q.s < maxf(here.s, to.s) - 10.0: via.append(q.id)
 			var tk := tickets(j.km); j.pax = tk; j.stops = via; j.pay = roundf(tk.pay * (1.0 if d.get("own", true) else .27)); j.bonus = roundf(j.pay * .15 / 5.0) * 5.0; j.mins += 3 * via.size(); d.jobs.insert(0, j)
 	d.jobs.sort_custom(func(a, b): return a.cars * a.t < b.cars * b.t)
 	var c = d.get("contract")
 	if c != null and c.from == d.at:       # the next load of a signed contract waits here, at the agreed price
 		for q in others: if q.id == c.to: var j := _job(c.g, here, q, r); j.cars = c.cars; j.pay = c.pay; j.bonus = 0.0; j.contract = true; j.mins = int(j.mins * 1.25); d.jobs.push_front(j)
-func _far(others: Array, here: Dictionary, r: RandomNumberGenerator, near: bool) -> Dictionary:     # mostly the neighbours, sometimes the other end of the country
-	var L := others.duplicate(); L.sort_custom(func(a, b): return absf(a.s - here.s) < absf(b.s - here.s)); return L[r.randi() % (mini(3, L.size()) if near else L.size())]
+func _far(others: Array, here: Dictionary, r: RandomNumberGenerator, near: bool, g := "") -> Dictionary:     # mostly the neighbours, sometimes the other end of the country
+	var L := others.duplicate(); if life != null and g != "" and g != "mail": var U := L.filter(func(q): return life._need(q.id, g) > .4 and price(g, q.id) > .7); if U.size(): L = U
+	L.sort_custom(func(a, b): return absf(a.s - here.s) < absf(b.s - here.s)); return L[r.randi() % (mini(3, L.size()) if near else L.size())]
 func make_people(st: Array) -> void:      # new ticket prices, new sales
 	d.jobs = d.jobs.filter(func(j): return j.g != "people"); var keep: Array = d.jobs; make_jobs(st); d.jobs = d.jobs.filter(func(j): return j.g == "people") + keep
 func make_offer(st: Array) -> void:      # a shipper wants a run of loads
@@ -128,7 +139,7 @@ func make_offer(st: Array) -> void:      # a shipper wants a run of loads
 	for q in st: if q.id == d.at: here = q
 	for q in st: if q.id != d.at: others.append(q)
 	var pool := []; pool = out(d.at)
-	var g: String = pool[r.randi() % pool.size()]; var to: Dictionary = _far(others, here, r, true); var j := _job(g, here, to, r); var lim := float(pull_limit()); var tare := 13.0
+	var g: String = pool[r.randi() % pool.size()]; var to: Dictionary = _far(others, here, r, true, g); var j := _job(g, here, to, r); var lim := float(pull_limit()); var tare := 13.0
 	j.cars = clampi(int(lim * .82 / (j.t + tare)), 1, 5) if j.up else clampi(int(j.cars), 2, 6); var n := r.randi_range(3, 4 + int(d.rep / 25.0)); var one: float = (45.0 + GOODS[g].rate * j.t * j.cars * j.km * .56) * (1.18 if j.up else 1.0)
 	d.offer = {g = g, from = here.id, to = to.id, toname = to.name, fromname = here.name, cars = j.cars, n = n, done = 0, pay = roundf(one * r.randf_range(1.0, 1.12) / 5.0) * 5.0, days = n + r.randi_range(1, 2), adv = 0.0, patience = 3, day = int(d.day), asked = {}}
 func _job(g: String, a: Dictionary, b: Dictionary, r: RandomNumberGenerator) -> Dictionary:
@@ -137,8 +148,14 @@ func _job(g: String, a: Dictionary, b: Dictionary, r: RandomNumberGenerator) -> 
 	var G: Dictionary = GOODS[g]; var p := price(g, b.id); var pay: float = (45.0 + G.rate * G.t * cars * (km if km < 14.0 else 14.0 + (km - 14.0) * .72) * .56) * p * r.randf_range(.94, 1.1) * (1.18 if up else 1.0) * (1.0 + d.rep / 400.0)
 	if not d.get("own", true): pay *= .27
 	var mins := int((km * (1.85 if up else 1.55) + 4.0) * r.randf_range(1.0, 1.2) - (0.0 if g != "mail" else 1.0))
-	return {g = g, from = a.id, to = b.id, toname = b.name, cars = cars, t = G.t, pay = roundf(pay / 5.0) * 5.0, mins = maxi(mins, 7), bonus = roundf(pay * (.35 if g in ["mail", "people"] else .2) / 5.0) * 5.0, km = km, up = up}
+	return {route = b.get("route", "main"), g = g, from = a.id, to = b.id, toname = b.name, cars = cars, t = G.t, pay = roundf(pay / 5.0) * 5.0, mins = maxi(mins, 7), bonus = roundf(pay * (.35 if g in ["mail", "people"] else .2) / 5.0) * 5.0, km = km, up = up}
 func deliver(j: Dictionary) -> void:
+	if life != null:
+		if not j.g in ["mail", "people"]:
+			var bare: bool = life.D.t.has(j.to) and life.D.t[j.to].short == j.g; life.take(j.g, j.from, j.cars * j.t); life.deliver(j.g, j.to, j.cars * j.t)
+			if bare: life.D.t[j.to].u = minf(100, float(life.D.t[j.to].u) + 6.0); d.saved = j.to; note("%s had run out of %s. They won't forget who brought it." % [j.toname, GOODS[j.g].name.to_lower()])
+			if bare: for P in life.here(j.to): P.u = minf(100, P.u + 3.0)
+		return
 	d.market[j.g][j.to] = maxf(.55, mk(j.g, j.to) - .055 * j.cars); for g in GOODS: for t in d.market[g]: if not (g == j.g and t == j.to): d.market[g][t] = minf(1.45, d.market[g][t] + .018)
 func money(v: float, what: String) -> void:
 	d.cash += v; d.log.push_front([int(d.day), what, v]); if d.log.size() > 60: d.log.resize(60)
@@ -152,6 +169,29 @@ func new_day() -> float:
 	d.day = int(d.day) + 1; if d.get("insured", false): charge(12, "Insurance")
 	for c in d.crew: charge(c.wage, "Wages: %s" % c.name)
 	var i: float = roundf(d.loan * .012); if i > 0: charge(i, "Bank interest")
+	if life != null: _lives()
 	for g in GOODS: for t in d.market[g]: d.market[g][t] = lerpf(d.market[g][t], 1.14 if NEED.get(kind_of.get(t, "farm"), []).has(g) else .98, .10) + randf_range(-.03, .03)
 	d.hist.append(d.cash - d.loan); if d.hist.size() > 40: d.hist.pop_front()
 	return i
+
+func P(id: String) -> Dictionary: return life.D.p.get(id, {})
+func _lives() -> void:                   # one day for everybody, and for your own household
+	life.D.day = int(d.day) - 1; life.tick(); var m: Dictionary = d.me; var here: String = d.at
+	for w in d.staff.duplicate():
+		if P(w.id).is_empty(): d.staff.erase(w)
+		else: charge(w.wage, "Wages: %s" % life.full(P(w.id))); P(w.id).c += w.wage; P(w.id).u = minf(100, P(w.id).u + .3)
+	if d.horse != null and not d.horse.own:
+		if d.cash >= 2.0: money(-2.0, "Horse hire")
+		else: d.horse = null; note("The stable took the hired horse back.")
+	if int(m.ate) < int(d.day) - 1: m.hp = maxf(.15, m.hp - .10); m.mood = maxf(0, m.mood - .08)
+	else: m.hp = minf(1.0, m.hp + .02)
+	for id in life.D.p: var p: Dictionary = life.D.p[id]; if p.met and p.sp != "me" and not "me" in p.par: p.u = lerpf(p.u, 0.0, .008)
+	if m.sp != "" and P(m.sp).is_empty(): d.book.append([int(d.day), "lost", "You lost the one you married.", ""]); m.sp = ""; m.mood = .1
+	if m.sp != "":
+		var s := P(m.sp); m.away = 0 if s.t == here else int(m.away) + 1; s.u = clampf(s.u + (.8 if s.t == here else -.9), -100, 100); if s.c < 2.0 and d.cash > 20: money(-3.0, "Household"); s.c += 3.0
+		var f: Dictionary = s if s.s == "f" else m
+		if m.has("baby"):
+			if int(d.day) >= int(m.baby):
+				m.erase("baby"); var c: String = life._person(s.t, 0.0); life._child_of(c, m.sp, ""); P(c).par = [m.sp, "me"]; P(c).l = m.l; P(c).u = 60.0; P(c).met = true; m.kids.append(c); life.ev("born", c, m.sp); d.book.append([int(d.day), "born", "%s was born." % P(c).f, "boy" if P(c).s == "m" else "girl"]); note("%s was born." % P(c).f)
+		elif s.s != m.s and m.kids.size() < 4 and (int(d.day) - float(f.b)) / life.YEAR < 42.0 and s.u > 30 and randf() < .055 and s.t == here: m.baby = int(d.day) + 4; d.news_baby = true; note("%s has something to tell you." % s.f)
+	for id in m.kids.duplicate(): if P(id).is_empty(): m.kids.erase(id)

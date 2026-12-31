@@ -1,0 +1,76 @@
+extends Node3D
+# The people of whatever town you are in, out and about at the right hour: at work, on their porch, in the saloon, asleep.
+const Towns = preload("res://game/towns.gd")
+var game
+var nodes := {}              # person id -> Folk
+var walkers: Array = []      # people you don't know, going about their business
+var town := ""
+var tick := 0.0
+var most := 9
+const CROWD := ["stan", "josef", "matteo", "elias", "samuel", "lady", "gent", "rose", "lin", "grace", "nora", "tom", "boy", "girl", "eli"]
+func clear() -> void:
+	for f in nodes.values() + walkers: if is_instance_valid(f): f.queue_free()
+	nodes.clear(); walkers.clear(); town = ""
+func _b(T: Dictionary, ms: Array, k: int) -> Dictionary:
+	var L: Array = T.b.filter(func(q): return q.m in ms); return L[k % L.size()] if L.size() else {}
+func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] or [] when at home behind a closed door
+	var T: Dictionary = game.world.towns.town(P.t); if T.is_empty(): return []
+	var k := absi(hash(P.id)); var ho = T.b.filter(func(q): return q.m.begins_with("house") or q.m == "farm"); var home: Dictionary = ho[k % ho.size()] if ho.size() else {}
+	var out := func(q: Dictionary, dx: float, dz := .8) -> Array:
+		if q.is_empty(): return []
+		var B: Array = Towns.B[q.m]; return [q.t * Vector3(clampf(dx, -B[0] + .6, B[0] - .6), 0, B[1] + maxf(B[3], .0) * .5 + dz * (0.0 if B[3] > 0 else 1.0)), q.t.basis.get_euler().y + (k % 7 - 3) * .16, false]
+	var wake: float = 5.6 + (k % 9) * .15; if P.j == "barkeep": wake = 9.0
+	if h < wake or h > (23.8 if P.j == "barkeep" else 21.4 + (k % 5) * .3): return []
+	var off: float = (k % 100) * .05 - 2.5
+	if h < 17.5 + (k % 5) * .2 or P.j == "barkeep":
+		match P.j:
+			"barkeep": var q := _b(T, ["saloon"], k); if q.size(): return [q.t * Vector3(-4.6, .45, -2.2 - (k % 3) * .7), q.t.basis.get_euler().y + PI / 2, true]
+			"keeper", "clerk": var q := _b(T, ["store"], k); if q.size(): return [q.t * Vector3(-.9 if P.j == "keeper" else 1.1, .45, -4.65), q.t.basis.get_euler().y, true]
+			"stable": var q := _b(T, ["stable"], k); if q.size(): return [q.t * Vector3(1.5, .1, 4.8), q.t.basis.get_euler().y - .5, true]
+			"smith", "carpenter": var q := _b(T, ["smithy", "barn"], k); if q.size(): return out.call(q, 1.6 if P.j == "smith" else -1.8, 1.2)
+			"preacher", "teacher": var q := _b(T, ["church"], k); if q.size(): return out.call(q, 1.4 if P.j == "teacher" else -1.0, 1.6)
+			"miner", "logger", "docker", "hand", "fisher": var q := _b(T, ["mine", "sawmill", "warehouse", "barn"], k); if q.size(): return out.call(q, off * 2.0, 2.2 + (k % 3))
+			"farmer": var q := _b(T, ["barn", "farm", "elevator"], k); if q.size(): return out.call(q, off, 2.0 + (k % 4))
+			"old": var q := _b(T, ["saloon", "hotel", "store"], k); if q.size() and h > 9: return out.call(q, off)
+			"fireman", "driver": return [T.base * Vector3(-30.0 - k % 9, 0, 5.0), T.base.basis.get_euler().y + PI, false]
+			"child": var g := int(h * 1.5) + k; return [T.base * Vector3(lerpf(T.x0, T.x1, .25 + .5 * fposmod(g * .381, 1.0)), 0, T.zs + (3.4 if g % 2 else -3.2)), k * .7, false]
+		if (k + int(h / 3.0)) % 3 == 0: var q := _b(T, ["store", "hotel", "saloon"], k + int(h / 3.0)); if q.size(): return out.call(q, off)
+	elif P.j != "child" and (k + int(game.st.d.day) * 7) % 5 < 2:
+		var q := _b(T, ["saloon"], k); if q.size(): var i := k % 5; return [q.t * [Vector3(-2.2, .45, -1.4), Vector3(-2.2, .45, -3.6), Vector3(1.4, .45, 1.9), Vector3(3.6, .45, 2.5), Vector3(1.5, .45, .35)][i], q.t.basis.get_euler().y + [-PI / 2, -PI / 2 + .3, .2, PI + .6, PI][i], true]
+	return out.call(home, off) if home.size() else []
+func _put(f: Folk, s: Array) -> void: f.position = s[0]; f.rotation.y = s[1]; f.set_amb(.24 if s[2] else 1.0); f.set_meta("in", s[2]); _ground(f)
+func _ground(f: Folk) -> void: f.position.y = game.world.towns.feel(f.position)[0]
+func update(dt: float, at: Vector3) -> void:
+	tick -= dt; var h: float = game.world.hour
+	for f in walkers: if f.is_visible_in_tree(): f.position.y = lerpf(f.position.y, game.world.height(f.position.x, f.position.z), minf(1.0, dt * 8.0))
+	if tick > 0.0: return
+	tick = .8; var t: String = game.world.towns.nearest(at, 330.0); if t != town: clear(); town = t
+	if t == "" or not game.world.towns.live.has(t): return
+	var L := []
+	for P in game.st.life.here(t):
+		if int(P.b) > int(game.st.d.day) - 13: continue                # babies stay indoors
+		var s := spot(P, h); if s.is_empty(): continue
+		L.append([Vector2(s[0].x - at.x, s[0].z - at.z).length(), P, s])
+	L.sort_custom(func(a, b): return a[0] < b[0]); var keep := {}
+	for e in L.slice(0, most):
+		if e[0] > 130.0: break
+		var P: Dictionary = e[1]; keep[P.id] = 1; var f: Folk = nodes.get(P.id)
+		if f != null and f.who != P.m: f.queue_free(); nodes.erase(P.id); f = null
+		if f == null:
+			f = Folk.make(P.m, "idle2" if absi(hash(P.id)) % 2 else "idle"); add_child(f); nodes[P.id] = f; _put(f, e[2]); f.mood = _mood(P); f.set_meta("s", e[2][0])
+			if P.j == "child": f.scale = Vector3.ONE * clampf(.62 + game.st.life.age(P) * .028, .62, 1.05)
+			return           # one new face at a time, so nothing stutters
+		elif f.get_meta("s").distance_to(e[2][0]) > .6 and game.foot.with != P.id:
+			f.set_meta("s", e[2][0]); var far: float = f.position.distance_to(at); if far > 45.0 or e[2][2] or f.get_meta("in"): _put(f, e[2])
+			else: f.set_amb(1.0); f.go([e[2][0]], func(): f.rotation.y = e[2][1]; _ground(f))
+	for id in nodes.keys(): if not keep.has(id) and game.foot.with != id: nodes[id].queue_free(); nodes.erase(id)
+	# strangers
+	var T: Dictionary = game.world.towns.town(t); var want: int = 0 if h < 6.2 or h > 21.0 else clampi(int(game.st.life.D.t[t].pop / 130.0) + 1, 1, maxi(1, most - nodes.size() - 2)); want = mini(want, 5)
+	if walkers.size() > want + 1: var w = walkers.pop_back(); w.queue_free()
+	elif walkers.size() < want:
+		var f := Folk.make(CROWD[randi() % CROWD.size()], "idle"); add_child(f); walkers.append(f); f.position = _way(T); f.set_tint([Color(1, 1, 1), Color(.8, .84, 1), Color(1, .9, .8), Color(.86, .95, .86)][randi() % 4]); f.speed = randf_range(1.0, 1.45); _go(f, T)
+func _way(T: Dictionary) -> Vector3: var p: Vector3 = T.base * Vector3(lerpf(T.x0, T.x1, randf()), 0, T.zs + (randf_range(3.6, 4.8) * (1 if randf() < .5 else -1))); p.y = game.world.height(p.x, p.z); return p
+func _go(f: Folk, T: Dictionary) -> void:
+	f.go([_way(T)], func():
+		var w := f.create_tween(); w.tween_interval(randf_range(2.0, 9.0)); w.tween_callback(func(): if is_instance_valid(f): _go(f, T)))
+func _mood(P: Dictionary) -> String: return "sad" if P.md < .26 else ("tired" if P.hp < .4 else ("happy" if P.md > .72 else "calm"))

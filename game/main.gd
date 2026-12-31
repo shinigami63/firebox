@@ -52,6 +52,9 @@ var comfort := 100.0
 var acc_s := 0.0
 var v_prev := 0.0
 var busy_doors := 0.0
+var pages                    # towns, people, your notebook
+var speech
+var speaker := ""            # which townsperson is speaking
 var traffic                  # other trains on the line
 var foot                     # walking around at a station
 var alive := 0.0
@@ -68,12 +71,15 @@ func _ready() -> void:
 	fade = ColorRect.new(); fade.color = Color(0, 0, 0, 0); fade.visible = false; fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(fade)
 	if not st.load_(): st.fresh()
 	world = World.new(); add_child(world); world.day = int(st.d.day); world.hour = float(st.d.hour)
-	await world.build(func(t, f): splash.set_p(t, f); await get_tree().process_frame; await get_tree().process_frame)
+	speech = load("res://game/speech.gd").new(); await world.build(func(t, f): splash.set_p(t, f); await get_tree().process_frame; await get_tree().process_frame)
+	State.places = world.land.info.places; State.railed = world.info.stations.map(func(q): return q.id) + world.land.info.lines.east.map(func(q): return q.id); st.begin_life(); st.life.ev_cb = _heard
+	for L in st.d.lines: world.built(L)
+	if st.d.get("route", "main") != "main" and world.routes.has(st.d.route): world.use(st.d.route)
 	tr = Train.new(); add_child(tr); tr.setup(world); sound = Sound.new(); add_child(sound); sound.setup(tr, world)
 	cam = Camera3D.new(); cam.far = 26000; cam.near = .08; cam.fov = 62; add_child(cam); cam.make_current()
 	voice = AudioStreamPlayer.new(); voice.bus = "Voice"; add_child(voice); voice.finished.connect(_voice_done)
 	var hl := CanvasLayer.new(); hl.layer = 2; add_child(hl); hud = Hud.new(); hud.tr = tr; hud.world = world; hud.game = self; hl.add_child(hud); hud.pressed.connect(_press); hud.visible = false
-	ui = Ui.new(); ui.game = self; add_child(ui); foot = load("res://game/foot.gd").new(); add_child(foot); foot.setup(self); traffic = load("res://game/traffic.gd").new(); add_child(traffic); traffic.setup(self); crowd = load("res://game/crowd.gd").new(); add_child(crowd); crowd.game = self; quality(int(st.d.quality)); st.apply(tr.steam); tr.livery = LIVERY[int(st.d.livery)]; _stand(); world.update(1.0, tr.loco_tf().origin, 9999); await get_tree().process_frame; await get_tree().process_frame
+	ui = Ui.new(); ui.game = self; add_child(ui); pages = load("res://game/pages.gd").new(); pages.setup(self); foot = load("res://game/foot.gd").new(); add_child(foot); foot.setup(self); traffic = load("res://game/traffic.gd").new(); add_child(traffic); traffic.setup(self); crowd = load("res://game/crowd.gd").new(); add_child(crowd); crowd.game = self; quality(int(st.d.quality)); st.apply(tr.steam); tr.livery = LIVERY[int(st.d.livery)]; _stand(); world.update(1.0, tr.loco_tf().origin, 9999); await get_tree().process_frame; await get_tree().process_frame
 	await _warm(); splash.done(); to_title(false); ui.root.modulate.a = 0.0; var tw := create_tween(); tw.tween_interval(.6); tw.tween_property(ui.root, "modulate:a", 1.0, .5); _probe()
 func _warm() -> void:
 	splash.set_p("Raising steam", .92); var keep := world.hour; tr.steam.psi = 165.0; tr.steam.chest = 60.0; tr.whistle = true; tr.steam.safety = true; hud.visible = true; mode = "warm"
@@ -84,7 +90,7 @@ func _warm() -> void:
 			var t: Transform3D = world.at_track(spots[i][0], Vector3(0, 4.0, 3.2)); cam.global_transform = Transform3D(t.basis * Basis(Vector3.UP, a), t.origin); world.update(1.0, t.origin, 9999); tr.animate(.03); tr.place(); await get_tree().process_frame; await get_tree().process_frame
 		splash.set_p("Raising steam", .92 + .08 * i / spots.size())
 	# people and rooms too, so nobody appears with a hitch the first time
-	foot.base = world._level(world.at_track(station(st.d.at).s)); foot._people()
+	foot.base = station(st.d.at).base; foot._people()
 	for v in [[Vector3(-6, 2.2, 10.0), Vector3(-6, 1.8, 14)], [Vector3(-12.4, 2.2, 10.5), Vector3(-12.4, 1.8, 14.3)], [Vector3(0, 2.2, 10.0), Vector3(.3, 1.8, 14)], [Vector3(9, 2.2, 4.0), Vector3(11, 1.6, 6.3)], [Vector3(-9, 2.2, 5.0), Vector3(-11, 1.6, 7)]]:
 		cam.global_transform = foot.base * Transform3D(Basis(), v[0]).looking_at(v[1], Vector3.UP); for f in foot.folk.values(): f.visible = true
 		world.update(1.0, cam.global_position, 9999); await get_tree().process_frame; await get_tree().process_frame
@@ -95,12 +101,14 @@ func _probe() -> void:
 	elif FileAccess.file_exists("/storage/emulated/0/Android/data/com.shinigami63.firebox/files/bench.txt"): add_child(load("res://game/bench.gd").new())
 
 # ---------- places
-func station(id: String) -> Dictionary: 
-	var h := {}
-	for q in world.info.stations:
-		if q.id == id: return q
-		if q.id == "millbrook": h = q
-	return h
+func station(id: String) -> Dictionary:       # on the route in use first, then anywhere
+	for q in world.info.stations: if q.id == id: return q
+	for r in world.routes: for q in world.routes[r].stations: if q.id == id: return q
+	return world.routes.main.stations[3]
+func go_route(id: String) -> void: if world.route != id and world.routes.has(id): world.use(id); curve_slow.clear(); st.d.route = id; tr.track = world.track; tr.con.track = world.track
+func here_route() -> void:                   # stand on a route that really has this station
+	if world.info.stations.any(func(q): return q.id == st.d.at): return
+	for r in world.routes: if world.routes[r].stations.any(func(q): return q.id == st.d.at): go_route(r); return
 func tare(k: String) -> float: return Train.SPEC[k].tare / 1000.0
 func next_station() -> Dictionary:
 	var s: float = tr.s_front() + 2.0 * tr.dir(); var j = st.d.job
@@ -114,7 +122,7 @@ func town_at(s: float) -> bool:
 	return false
 func limit_at(s: float) -> int:
 	if town_at(s): return 30
-	if s > world.off + 6900 and s < world.off + 8400: return 45
+	if world.route == "main" and s > world.off + 6900 and s < world.off + 8400: return 45
 	for w in world.info.tunnels: if s > w[0] - 60 and s < w[1] + 60: return 45
 	for w in world.info.bridges: if s > w[0] - 40 and s < w[1] + 40: return 45
 	if curve_slow.is_empty(): for i in int(world.track.length / 20.0) + 2: curve_slow.append(world.track.curve_at(clampf(i * 20.0, 21.0, world.track.length - 21.0)) > .00205)
@@ -126,11 +134,13 @@ func _class_of(i: int) -> String:      # first class rides in front, away from t
 		if i < n: return c
 	return "third"
 func _stand(job = null, d := 1) -> void:
+	if job != null and job.has("route"): go_route(job.route)
+	here_route()
 	var q := station(st.d.at); var kinds := [{kind = "loco"}, {kind = "tender"}]
 	var sec := int(job.get("second", -1)) if job != null else -1; if sec >= st.d.fleet.size(): sec = -1
 	if sec >= 0: kinds += [{kind = "loco"}, {kind = "tender"}]
 	if job != null: d = 1 if job.up else -1; for i in int(job.cars): kinds.append({kind = st.GOODS[job.g].car, load = job.t * 1000.0, g = job.g if job.g != "people" else _class_of(i)})
-	elif q.id in ["highcrag", "spa"]: d = -1
+	elif q.id in ["highcrag", "spa"] or q.s > world.track.length - 400.0: d = -1
 	tr.make(kinds, q.s + 34.0 * d, d); if sec >= 0: tr.set_second(float(st.d.fleet[sec].cond), LIVERY[int(st.d.fleet[sec].livery)])
 	tr.steam.slip = 0; prev_s = tr.s_front()
 
@@ -142,24 +152,25 @@ func to_title(save := true) -> void:
 	foot.end(); ui.solo = ""; mode = "title"; hud.visible = false; hush(); var tt := tr.loco_tf(); var cdir := tt.basis * Vector3(.55, 0, -1); world.az_over = atan2(cdir.z, cdir.x) + .35; world.set_time(17.6, true); ui.title(st.has_save()); _idle_steam()
 func _idle_steam() -> void: var s := tr.steam; s.regulator = 0; s.brake = 1; s.brake_cyl = 1; s.injector = false; s.blower = false; s.sand = false; tr.whistle = false; tr.bell_on = false
 func start(new: bool, hired := false) -> void:
+	if new and world.routes.size() > 2: st.fresh(); st.begin_life(); st.save(); get_tree().reload_current_scene(); return
 	world.az_over = 99.0; world.set_time(float(st.d.hour), true)
 	if new:
-		st.fresh()
-		if hired: st.d.own = false; st.d.cash = 60.0; st.d.loan = 0.0; st.d.rep = 5.0; st.d.credit = 640.0; for k in st.d.parts: st.d.parts[k] = .8
-	if new: st.make_jobs(world.info.stations, 4); st.save(); world.day = 1; world.set_time(float(st.d.hour), true); st.apply(tr.steam); tr.steam.fire = 150; tr.steam.psi = 118; tr.livery = LIVERY[0]
-	said.clear(); traffic.rebuild()
+		st.fresh(); st.begin_life(); st.life.ev_cb = _heard
+		if hired: st.d.own = false; st.d.cash = 60.0; st.d.loan = 0.0; st.d.rep = 5.0; st.d.credit = 1200.0; st.d.cash = 18.0; st.d.loan = 900.0; st.d.father = {told = [], parts = [], seen = false, done = false}; for k in st.d.parts: st.d.parts[k] = .8
+	if new: st.make_jobs(world.reach(st.d.at), 4); st.save(); world.day = 1; world.set_time(float(st.d.hour), true); st.apply(tr.steam); tr.steam.fire = 150; tr.steam.psi = 118; tr.livery = LIVERY[0]
+	said.clear(); traffic.rebuild(); world.towns.redo("millbrook")
 	if st.d.job != null and st.d.has("run"): _fade(_resume)
 	elif st.d.job != null: _fade(func(): _stand(st.d.job); enter_office())
-	else: _fade(func(): _stand(); enter_office(); if int(st.d.trips) == 0 and not st.d.met.has("clerk"): say("welcome" if st.d.own else "v_hired", true); vq.append("a_foot"); st.d.met["foot"] = 1)
+	else: _fade(func(): _stand(); enter_office(); if int(st.d.trips) == 0 and not st.d.met.has("clerk"): say("welcome" if st.d.own else "f_son1", true); vq.append_array(["a_foot"] if st.d.own else ["f_son2", "f_son3", "a_foot"]); st.d.met["foot"] = 1)
 func _resume() -> void:
 	var r: Dictionary = st.d.run; _stand(st.d.job); var off: float = r.s - tr.s_front(); for q in tr.con.veh: q.s += off
 	for k in ["psi", "water", "fire", "heat", "tender_water", "tender_coal", "sand_left"]: tr.steam.set(k, float(r.get(k, tr.steam.get(k))))
 	tr.steam.broken = bool(r.get("broken", false)); tr.steam.hot = float(r.get("hot", 0.0)); tr.steam.plug_blown = bool(r.get("plug_blown", false)); rough = float(r.get("rough", 0.0)); comfort = float(st.d.job.get("comfort", 100.0)); v_prev = 0.0; tr.place(); _drive()
 func hud_say(t: String) -> void: ui.toast(t)
 func enter_office() -> void:         # you step down onto the platform
-	mode = "foot"; hud.visible = false; _idle_steam(); ui.solo = ""; ui.tab = "jobs"; if st.d.jobs.is_empty(): st.make_jobs(world.info.stations)
+	mode = "foot"; hud.visible = false; _idle_steam(); ui.solo = ""; ui.tab = "jobs"; if st.d.jobs.is_empty(): st.make_jobs(world.reach(st.d.at))
 	if st.d.own and st.d.loan > st.d.credit * 1.35 + 600.0 and st.d.cash < 50.0: _hired(); if vq.size() and saying == "": _voice_done()
-	contract_check(); if st.d.offer == null or int(st.d.offer.day) != int(st.d.day) or st.d.offer.from != st.d.at: st.make_offer(world.info.stations)
+	contract_check(); if st.d.offer == null or int(st.d.offer.day) != int(st.d.day) or st.d.offer.from != st.d.at: st.make_offer(world.reach(st.d.at))
 	_keep(); ui.close(); foot.begin(); if int(st.d.trips) > 0 and not st.d.met.has("foot"): st.d.met["foot"] = 1; say("a_foot")
 func greet(id: String) -> void:
 	var P: Dictionary = foot.PEOPLE[id]; var new: bool = not st.d.met.has(id); st.d.met[id] = 1; var l := ""; var night: bool = world.hour > 21.5 or world.hour < 5.0
@@ -198,7 +209,7 @@ func ask(what: String) -> void:            # negotiating a contract with the sta
 	_keep(); ui.office()
 func sign_contract() -> void:
 	var o: Dictionary = st.d.offer; o.due = int(st.d.day) + int(o.days); st.d.contract = o; st.d.offer = null; if o.adv > 0: st.money(o.adv, "Contract advance"); sound.ui("coin", -6)
-	st.make_jobs(world.info.stations); say("m_sign", true); _keep(); ui.office()
+	st.make_jobs(world.reach(st.d.at)); say("m_sign", true); _keep(); ui.office()
 func board() -> void:                # up into the cab and away
 	if st.d.job.g == "people" and crowd.folk.size() > 0: crowd.board()
 	hush(); _fade(func(): foot.end(); var s := tr.steam; s.used_coal = 0; s.used_water = 0; s.psi = maxf(s.psi, 112.0); s.fire = clampf(s.fire + s.fresh, 120.0, 200.0); s.fresh = 0.0; s.water = clampf(s.water, .62, .8); s.heat = maxf(s.heat, .5); s.brake = 1.0; s.brake_cyl = 1.0; s.reverser = 0.0; s.regulator = 0.0; _drive())
@@ -216,7 +227,7 @@ func _made_up(k: Dictionary) -> void:
 	crowd.clear()
 	if k.g == "people": crowd.wait_at(foot.at(), 9); crowd.board()
 func _drive() -> void:
-	mode = "drive"; hud.visible = true; view = 0; yaw = 0; pitch = 0; stall_t = 0; helper_t = 0; ui.close(); _keep(); if int(st.d.trips) == 0: say("cab", true)
+	mode = "drive"; hud.visible = true; view = 0; var hq := station(st.d.job.from); orbit = Vector2(-2.6 * float(hq.get("f", 1)) * tr.dir(), .22); yaw = 0; pitch = 0; stall_t = 0; helper_t = 0; ui.close(); _keep(); if int(st.d.trips) == 0: say("cab", true)
 	hud.say("%s for %s" % [st.GOODS[st.d.job.g].name, st.d.job.toname], 4.0)
 	if tr.double(): say("v_second", true)
 func open_doors() -> void:           # a stop on the way: some get off, some get on
@@ -245,9 +256,9 @@ func arrive() -> void:
 		var c: Dictionary = st.d.contract; c.done = int(c.done) + 1
 		if int(c.done) >= int(c.n): var ex: float = roundf(c.pay * c.n * .15 / 5.0) * 5.0; st.money(ex, "Contract completed"); L.append(["Contract completed", ex]); total += ex; st.d.rep = clampf(st.d.rep + 6.0, 0, 100); st.d.contract = null; st.d.last_done = "contract"
 		else: L.append(["Contract: %d of %d loads" % [int(c.done), int(c.n)], 0.0])
-	st.d.job = null; st.d.erase("run"); st.make_jobs(world.info.stations); tr.repaint(); sound.ui("coin", -4.0); _keep(); ui.result(L, total, ("Comfort %d%%. " % int(comfort) if j.g == "people" else "") + "%d kg of coal and %d litres of water used." % [int(s.used_coal), int(s.used_water)])
+	st.d.job = null; st.d.erase("run"); st.make_jobs(world.reach(st.d.at)); tr.repaint(); sound.ui("coin", -4.0); _keep(); ui.result(L, total, ("Comfort %d%%. " % int(comfort) if j.g == "people" else "") + "%d kg of coal and %d litres of water used." % [int(s.used_coal), int(s.used_water)])
 	say("late" if late else ("rough" if not ok else "arrive"), true); if int(st.d.trips) == 1: vq.append("t_money")
-func give_up() -> void: ui.close(); _fade(func(): st.d.rep = maxf(0, st.d.rep - 6); st.d.job = null; st.d.erase("run"); st.make_jobs(world.info.stations); _stand(); enter_office())
+func give_up() -> void: ui.close(); _fade(func(): st.d.rep = maxf(0, st.d.rep - 6); st.d.job = null; st.d.erase("run"); st.make_jobs(world.reach(st.d.at)); _stand(); enter_office())
 
 # ---------- office actions
 func fill_cost() -> float: var s := tr.steam; return roundf((s.coal_cap - s.tender_coal) * .055 + (s.water_cap - s.tender_water) * .0015 + (1.0 - s.sand_left) * 6.0)
@@ -274,7 +285,7 @@ func buy(id: String, c: float) -> void:
 	st.money(-c, {"fireman": "Hired Tom", "coach_third": "Third class coach", "coach_second": "Second class coach", "coach_first": "First class coach"}.get(id, nm)); sound.ui("coin", -5)
 	match id:
 		"fireman": st.d.fireman = true; say("hire", true)
-		"coach_third", "coach_second", "coach_first": st.d.cars[id.substr(6)] = int(st.d.cars[id.substr(6)]) + 1; if st.d.job == null: st.make_jobs(world.info.stations); say("t_people", true)
+		"coach_third", "coach_second", "coach_first": st.d.cars[id.substr(6)] = int(st.d.cars[id.substr(6)]) + 1; if st.d.job == null: st.make_jobs(world.reach(st.d.at)); say("t_people", true)
 		_: _keep(); st.d.ups.append(id); st.apply(tr.steam); say("upgrade", true)
 	_keep(); ui.office()
 func paint(i: int) -> void:
@@ -282,27 +293,49 @@ func paint(i: int) -> void:
 	if st.d.cash < 40: say("poor", true); return
 	st.money(-40, "New paint"); st.d.livery = i; tr.livery = LIVERY[i]; tr.repaint(); _keep(); ui.office()
 func loan(v: float) -> void: st.d.cash += v; st.d.loan = maxf(0, st.d.loan + v); st.d.log.push_front([int(st.d.day), "Bank loan" if v > 0 else "Paid the bank", v]); sound.ui("coin", -8); _keep(); ui.office()
-func wait_jobs() -> void: _pass(6.0); st.make_jobs(world.info.stations); _keep(); ui.office()
+func wait_jobs() -> void: _pass(6.0); st.make_jobs(world.reach(st.d.at)); _keep(); ui.office()
 func _pass(h: float) -> void: 
-	for i in int(h * 60.0): traffic.sim(1.0)
+	for i in int(h * 90.0): traffic.sim(4.0)
+	_hours(h)
 	var a := world.hour + h; if a >= 24.0: _day()
 	world.set_time(a)
+var blink_t := 0.0
+func _hours(h: float) -> void:        # you get tired like anybody else
+	var m: Dictionary = st.d.me; m.rest = maxf(0.0, m.rest - h * .052)
+	if mode == "drive" and m.rest < .12:
+		blink_t -= h * 360.0; if blink_t < 0.0: blink_t = randf_range(22, 45); fade.visible = true; var tw := create_tween(); tw.tween_property(fade, "color:a", .96, .5); tw.tween_interval(.35 + (.12 - m.rest) * 6.0); tw.tween_property(fade, "color:a", 0.0, .3); tw.tween_callback(func(): fade.visible = false); hud.say("You can hardly keep your eyes open", 3.0); if not said.has("f_tired"): say("f_tired", true)
 func _day() -> void:
 	world.day += 1; st.d.day = world.day - 1; var i := st.new_day(); st.d.day = world.day; if i > 0 and mode == "drive": hud.say("Bank interest paid: $%d" % int(i))
+	var B = st.d.get("building")
+	if B != null and int(st.d.day) >= int(B.ready):
+		st.d.erase("building"); B.erase("ready"); st.d.lines.append(B); world.built(B); st.life.rail[B.end] = 1; st.life.near_rail = {}; st.life.D.t[B.end].u = 30.0; for p in st.life.here(B.end): p.u += 15.0
+		st.d.book.append([int(st.d.day), "line", "The first rails reached %s. You laid them." % st.life.nm(B.end), ""]); hud_note("Your line to %s is finished" % st.life.nm(B.end)); say("f_built", true)
 	if world.season() == 3 and not st.d.said.has("winter"): st.d.said["winter"] = 1; say("winter")
 func quality(q: int) -> void: st.d.quality = q; world.set_quality(q); scale3 = [.60, .72, 1.0][q]; get_viewport().scaling_3d_scale = scale3; get_viewport().msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][q]; get_viewport().mesh_lod_threshold = [3.0, 2.0, 1.0][q]
 
 # ---------- advisor voice
+func _heard(key: String, a: String, b: String, t: String) -> void:      # something happened to somebody; you only learn of it if you know them
+	for id in [a, b]:
+		var p: Dictionary = st.life.D.p.get(id, {}); if p.is_empty() or not p.met or key in ["quarrel", "courting", "ship"]: continue
+		var s: String = pages.headline(st.life.D.news[0]); if s != "": st.d.book.append([int(st.d.day), key, s, p.m]); st.note(s)
+		break
+func greet_person(id: String, line: String, P := {}) -> void:
+	if line == "" or not speech.L.has(line): return
+	var p: Dictionary = st.life.D.p.get(id, P); if p.is_empty(): return
+	var v: Array = speech.voice(p, st.life.age(p)); vq.clear(); voice.stop(); speaker = id; saying = "~" + line; var s: AudioStream = speech.stream(v[0], line); ui.face_of = p.m; ui.caption(speech.L[line])
+	if s: voice.stream = s; voice.pitch_scale = v[1]; voice.play()
+	else: get_tree().create_timer(2.0 + speech.L[line].length() * .05).timeout.connect(func(): if saying == "~" + line: _voice_done())
+func say_line(line: String) -> void: greet_person("", line, {id = "x", s = "m", m = "mech", b = st.d.day - 200.0})
 func say(id: String, force := false) -> void:
 	if not lines.has(id): return
 	if not force:
 		if not st.d.get("tips", true) or saying != "" or Time.get_ticks_msec() - int(said.get(id, -999999)) < 75000: return
 	said[id] = Time.get_ticks_msec()
 	if force: vq.clear(); voice.stop()
-	saying = id; voice.stream = load("res://voice/%s.ogg" % id); voice.play(); ui.caption(lines[id])
-func hush() -> void: vq.clear(); voice.stop(); saying = ""; ui.caption("")
+	speaker = ""; voice.pitch_scale = 1.0; saying = id; voice.stream = load("res://voice/%s.ogg" % id); voice.play(); ui.caption(lines[id])
+func hush() -> void: speaker = ""; vq.clear(); voice.stop(); saying = ""; ui.caption("")
 func _voice_done() -> void:
-	saying = ""; ui.caption(""); if vq.size() > 0: var n: String = vq.pop_front(); saying = n; said[n] = Time.get_ticks_msec(); voice.stream = load("res://voice/%s.ogg" % n); voice.play(); ui.caption(lines[n])
+	speaker = ""; voice.pitch_scale = 1.0; saying = ""; ui.caption(""); if vq.size() > 0: var n: String = vq.pop_front(); saying = n; said[n] = Time.get_ticks_msec(); voice.stream = load("res://voice/%s.ogg" % n); voice.play(); ui.caption(lines[n])
 
 # ---------- help
 func rescues() -> Array:
@@ -355,7 +388,7 @@ func _physics_process(dt: float) -> void:
 	var s := tr.steam
 	if mode == "crash": return
 	if mode == "foot" and not modal:
-		traffic.sim(dt); var h1 := world.hour; world.set_time(world.hour + dt / 60.0)
+		traffic.sim(dt); var h1 := world.hour; _hours(dt / 360.0); world.set_time(world.hour + dt / 360.0)
 		if world.hour < h1: _day()
 	if mode != "drive": s.fire = maxf(s.fire, 120.0); s.psi = maxf(s.psi, 105.0); s.water = maxf(s.water, .6); s.regulator = 0.0; tr.con.step(dt, 0.0, 1.0, 1.0, true); s.step(dt, 0.0, 0.0); return
 	var push := 0.0
@@ -373,7 +406,7 @@ func _tom(dt: float) -> void:
 func _rules(dt: float) -> void:
 	var s := tr.steam; var v: float = tr.con.speed(); var p: float = tr.s_front(); var d := tr.dir(); var T: float = world.track.length; var kmh := absf(v) * 3.6
 	st.d.job.left = maxf(0.0, st.d.job.left - dt / 60.0 * (CLOCK / 60.0)); hud.cur_limit = limit_at(p)
-	var h0 := world.hour; world.set_time(world.hour + dt / 60.0); if world.hour < h0: _day()
+	var h0 := world.hour; _hours(dt / 360.0); world.set_time(world.hour + dt / 360.0); if world.hour < h0: _day()
 	# end of the line
 	var front := p + 6.0 * d; var rear: float = tr.con.veh[-1].s - 7.0 * d
 	for e in [front, rear]:
@@ -476,12 +509,13 @@ func _passengers(dt: float, p: float, d: int, v: float) -> void:
 func _signals(p: float, d: int, v: float) -> bool:      # single line: keep to the arms, or meet somebody head on
 	hud.sig_d = 0.0
 	for g in world.signals:
+		if world.route != "main": break
 		g.red = traffic.red(g.s, g.sd)
 		if g.sd != d: continue
 		var off: float = (g.s - p) * d; if off > -1.0 and off < 460.0 and g.red: hud.sig_d = maxf(off, 1.0); if v > 1.0 and off < 420.0: say("v_signal")
 		if g.red and off <= 0.0 and off > -8.0 and v > .4 and absf(sig_last - g.s) > 1.0: sig_last = g.s; st.charge(60, "Fine: passed a signal at stop"); st.d.rep = maxf(0, st.d.rep - 4.0); hud.say("Fined $60. You passed a signal at stop", 4.0); say("v_spad", true)
 	if absf(p - sig_last) > 1200.0: sig_last = 0.0
-	var a = traffic.hit(p + 6.0 * d, d, v); if a == null: return false
+	var a = traffic.hit(p + 6.0 * d, d, v) if world.route == "main" else null; if a == null: return false
 	if absf(v) + a.v > 2.2: a.mode = "broken"; a.t = 400.0; a.v = 0.0; if a.own: traffic.fleet(a).cond = maxf(.05, float(traffic.fleet(a).cond) * .4)
 	if absf(v) + a.v > 2.2: _derail("You ran into another train"); return true
 	for q in tr.con.veh: q.v = 0.0
@@ -492,7 +526,7 @@ func wait_line() -> void:             # time passes at the signal; it does not c
 	_fade(func():
 		var n := 0.0
 		while n < 2400.0 and traffic.red(float(i), tr.dir()): traffic.sim(.5); n += .5
-		var h2 := world.hour; world.set_time(world.hour + n / 3600.0 * 60.0)
+		var h2 := world.hour; world.set_time(world.hour + n / 360.0)
 		if world.hour < h2: _day()
 		hud.say("Waited %d minutes. The line is clear" % int(n), 3.0))
 func fleet_arrived(a: Dictionary) -> void:      # your other train delivers
@@ -523,7 +557,7 @@ var served := 0.0
 func _service(dt: float, v: float) -> void:       # water towers and coal stages along the line
 	var s := tr.steam; var at: float = tr.con.veh[1].s; var near := ""
 	for q in world.info.stations:
-		for k in [["water", 92.0], ["coal", -82.0]]:
+		for k in [["water", 92.0 * q.f], ["coal", -82.0 * q.f]]:
 			var full: bool = s.tender_water > s.water_cap * .985 if k[0] == "water" else s.tender_coal > s.coal_cap * .985; var off: float = absf(at - (q.s + k[1]))
 			if full: continue
 			if off < 5.0: near = k[0]
@@ -537,7 +571,7 @@ func _service(dt: float, v: float) -> void:       # water towers and coal stages
 	elif near != "" and absf(v) < .25 and action == "": action = "Fill the tank" if near == "water" else "Load coal"; action_id = near
 	sound.pour = serving
 	for id in world.spouts: if world.spouts[id]: var sp: Node3D = world.spouts[id]; if not sp.has_meta("r"): sp.set_meta("r", sp.rotation.z)
-	for id in world.spouts: if world.spouts[id]: var on: bool = serving == "water" and absf(at - (station(id).s + 92.0)) < 5.0; world.spouts[id].rotation.z = lerpf(world.spouts[id].rotation.z, float(world.spouts[id].get_meta("r")) + (-.5 if on else 0.0), clampf(dt * 2.0, 0, 1))
+	for id in world.spouts: if world.spouts[id]: var on: bool = serving == "water" and absf(at - (station(id).s + 92.0 * station(id).f)) < 5.0; world.spouts[id].rotation.z = lerpf(world.spouts[id].rotation.z, float(world.spouts[id].get_meta("r")) + (-.5 if on else 0.0), clampf(dt * 2.0, 0, 1))
 func once(id: String, c: bool) -> bool:      # a remark about a worn part, once a trip
 	if not c or saying != "" or st.d.job.get("said", {}).has(id): return false
 	if not st.d.job.has("said"): st.d.job.said = {}
@@ -586,7 +620,7 @@ func _wreck(why: String, info: Dictionary) -> void:
 	if own and total: st.money(260, "Scrap iron"); L.append(["Sold for scrap", 260.0]); d.ups = []
 	if not vq.size(): vq.append("v_wreck")
 	if saying == "": _voice_done()
-	d.job = null; d.erase("run"); _pass(3.0 + 6.0 * sev); st.make_jobs(world.info.stations); st.save()
+	d.job = null; d.erase("run"); _pass(3.0 + 6.0 * sev); st.make_jobs(world.reach(st.d.at)); st.save()
 	ui.wreck(why, note, L, own and total)
 func after_wreck(choice := "") -> void:
 	ui.close(); _fade(func():
@@ -604,9 +638,9 @@ func _hired() -> void:
 	var d := st.d; d.own = false; d.ups = []; d.fireman = false; d.insured = false; d.cars = {"third": 0, "second": 0, "first": 0}; if d.loan > 0: d.log.push_front([int(d.day), "The bank took what was left", -maxf(d.cash, 0.0)]); d.loan = 0.0
 	d.cash = minf(maxf(d.cash, 0.0), 80.0); if d.cash < 20: d.cash = 20.0
 	d.rep = d.rep * .6; st.apply(tr.steam); for k in tr.steam.parts: tr.steam.parts[k] = .8
-	st.make_jobs(world.info.stations); vq.append("v_ruin")
+	st.make_jobs(world.reach(st.d.at)); vq.append("v_ruin")
 func buy_engine() -> void:
-	_engine(1500.0); st.make_jobs(world.info.stations); sound.ui("coin", -4)
+	_engine(1500.0); st.make_jobs(world.reach(st.d.at)); sound.ui("coin", -4)
 	if vq.size(): _voice_done()
 	_keep(); ui.office("jobs")
 var cost := [0, 0, 0, 0, 0]
@@ -661,6 +695,12 @@ func _camera(dt: float) -> void:
 				if world.in_tunnel(ns) > 0: side_cam = world.at_track(ns, Vector3(0, 1.8, 2.0)).origin
 			cam.fov = lerpf(cam.fov, clampf(75.0 - side_cam.distance_to(t.origin) * .5, 26.0, 70.0), clampf(dt * 4, 0, 1)); cam.look_at_from_position(side_cam, t * Vector3(0, 2.4, 0))
 		5:      # from the platform, watching the doors
-			var q := station(crowd.at if crowd.at != "" else st.d.job.to); var b: Transform3D = world._level(world.at_track(q.s)); var ds: Array = crowd.doors(); var mx := 0.0; for x in ds: mx += x / ds.size()
+			var q := station(crowd.at if crowd.at != "" else st.d.job.to); var b: Transform3D = q.base; var ds: Array = crowd.doors(); var mx := 0.0; for x in ds: mx += x / ds.size()
 			mx = clampf(mx, -40.0, 40.0); cam.fov = lerpf(cam.fov, 52.0, clampf(dt * 8, 0, 1)); cam.look_at_from_position(b * Vector3(mx + 11.0 + sin(tm * .25), 2.45, 7.2), b * Vector3(mx - 1.0, 1.7, 2.0)); if busy_doors <= 0.0: view = 0
 		4: cam.fov = lerpf(cam.fov, 66.0, clampf(dt * 8, 0, 1)); cam.global_transform = t * Transform3D(Basis(Vector3.UP, -PI / 2 + yaw) * Basis(Vector3.RIGHT, pitch - .16), Vector3(-4.6, 5.35, 0) + bob * 1.4)
+func goal() -> String:
+	if st.d.job != null: return "Your train is ready. Climb aboard"
+	if foot.riding: return "Thumb up to go, sideways to turn"
+	var F = st.d.get("father"); if F != null and not F.done and foot.pos.length() < 260.0 and not F.seen and int(st.d.trips) > 0: return "Your father's shed is past the end of the platform"
+	if st.d.me.rest < .2: return "You're tired. Find a bed"
+	return "Ask Ada Finch inside for a load" if foot.pos.length() < 140.0 else "Your train stands at %s, %.1f km" % [station(st.d.at).name, foot.pos.length() / 1000.0]

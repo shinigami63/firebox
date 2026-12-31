@@ -12,7 +12,7 @@ func _spawn(p: Vector3, back := false) -> Folk:
 	var f: Folk = Folk.make(["lady", "gent", "lady", "gent", "clerk"][randi() % 5], "idle2" if randf() < .5 else "idle"); add_child(f); f.position = p; f.rotation.y = PI + randf_range(-.7, .7) if not back else randf_range(-.4, .4); f.set_tint(TINT[randi() % TINT.size()]); f.scale = Vector3.ONE * randf_range(.95, 1.04); f.speed = randf_range(1.15, 1.55); folk.append(f); return f
 func wait_at(q: Dictionary, n: int) -> void:
 	if at == q.id: return
-	clear(); at = q.id; base = game.world._level(game.world.at_track(q.s)); global_transform = base * Transform3D(Basis(), Vector3(0, .55, 0))
+	clear(); at = q.id; base = q.base; global_transform = base * Transform3D(Basis(), Vector3(0, .55, 0))
 	for i in n: _spawn(Vector3(randf_range(-26.0, 16.0), 0, [5.4, 6.2, 6.9][i % 3] + randf() * .5))
 func doors() -> Array:            # where the coaches stand along this platform
 	var o := []; var c = game.tr.con

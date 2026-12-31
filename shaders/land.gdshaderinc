@@ -24,7 +24,7 @@ void fragment(){
 	if(rk > 0.01){ vec2 ru = abs(N.x) > abs(N.z) ? wp.zy : wp.xy; vec3 r1 = texture(tex, vec3(ru * 0.085, 2.0)).rgb; vec3 r2 = texture(tex, vec3(ru * 0.016, 2.0)).rgb; vec3 r3 = texture(tex, vec3(ru * 0.0047, 2.0)).rgb; float cr = pow(r2.g / 0.14, 1.5) * pow(r3.g / 0.14, 1.2);
 		vec3 rc = mix(r1, vec3(0.15, 0.135, 0.12), far * 0.7) * mix(0.8 + r2 * 1.6, vec3(cr), 0.35 + 0.5 * far); float st = 0.78 + 0.34 * sin(wp.y * 0.55 + mac * 18.0) * sin(wp.y * 0.21 + 1.3); rc = mix(rc, vec3(dot(rc, vec3(0.34))) * vec3(2.5, 1.12, 0.62) * st * 1.1, ds);
 		c = mix(c, rc, rk); vec3 rn = mix(texture(nrock, ru * 0.085).xyz, texture(nrock, ru * 0.016).xyz, 0.3 + 0.6 * far) * 2.0 - 1.0; dn = mix(dn, rn, rk); ns = mix(ns, 1.1, rk); rough = mix(rough, 0.82, rk); }
-	float shore = 1.0 - smoothstep(0.6, 3.2, wp.y); c = mix(c, vec3(0.36, 0.30, 0.21) * (0.7 + d1.g * 1.6), shore * (1.0 - rk));
+	float shore = 1.0 - smoothstep(0.6, 3.2, wp.y); c = mix(c, vec3(0.36, 0.30, 0.21) * (0.7 + d1.g * 1.6), shore * (1.0 - rk) * (1.0 - yard * 0.9));
 	float sn = clamp(g_snow * 1.6 * (1.0 - ds) + smoothstep(560.0, 760.0, wp.y + mac * 420.0), 0.0, 1.0); sn *= smoothstep(0.52, 0.8, N.y + (a.g - 0.12) * 0.8);
 	c = mix(c, vec3(0.56, 0.61, 0.70) * (0.80 + 1.1 * mac + 1.0 * (a2.g - 0.12)), sn);
 	c *= mix(1.0, 0.62, g_wet); rough = mix(rough, 0.45, g_wet * 0.6);

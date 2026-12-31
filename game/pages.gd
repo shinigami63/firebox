@@ -1,0 +1,338 @@
+extends RefCounted
+# Everything you can do on foot that isn't the railway office: meeting people, the saloon, the shop, the stable, the hotel, houses, your father's shed, your notebook.
+const D = preload("res://game/draw.gd")
+var game
+var ui
+var body: VBoxContainer
+var cur := ""                # what is open
+var pid := ""
+var card := {}
+const GIFTS := {"book": ["A book", 1.5], "flowers": ["Flowers", .5], "cloth": ["A length of good cloth", 3.0], "sweets": ["A bag of sweets", .3], "tool": ["A new saw", 2.5], "medicine": ["Medicine", 4.0]}
+const SHED := {"tubes": ["New boiler tubes", 420, 9.0], "valves": ["Cylinders and valves", 310, 7.0], "rods": ["Rods and bearings", 240, 5.0], "bricks": ["Firebox and brick arch", 190, 5.0], "tender": ["Tender and tank", 180, 4.0], "brakes": ["Brakes", 160, 3.0]}
+func setup(g) -> void: game = g; ui = g.ui
+func st(): return game.st
+func life(): return game.st.life
+func me() -> Dictionary: return game.st.d.me
+func P(id: String) -> Dictionary: return life().D.p.get(id, {})
+func open(k: String, title: String, sub := "", close_t := "Leave", cb := Callable()) -> void:
+	cur = k; ui._open("office"); var p := PanelContainer.new(); p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); p.offset_left = ui.root.size.x * .40; p.offset_top = 14; p.offset_right = -46; p.offset_bottom = -14; ui.root.add_child(p); var v: VBoxContainer = ui.vb(12); p.add_child(v)
+	var top: HBoxContainer = ui.hb(18); v.add_child(top); var nv: VBoxContainer = ui.vb(-4); nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(nv); nv.add_child(ui.lab(title, 36, D.CREAM, ui.FS)); if sub != "": nv.add_child(ui.lab(sub, 20, D.BRASS))
+	top.add_child(ui.lab(cash(st().d.cash), 32, D.GREEN if st().d.cash >= 0 else D.RED, ui.F7)); var b: Button = ui.btn(close_t, cb if cb.is_valid() else shut); b.custom_minimum_size = Vector2(108, 52); top.add_child(b)
+	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = 12; v.add_child(sc); body = ui.vb(10); body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(body)
+func cash(v: float) -> String: return ("$%.2f" % v) if absf(v) < 20.0 and absf(v - roundf(v)) > .004 else ui.money(v)
+func shut() -> void: cur = ""; game.foot.leave() if game.foot.with != "" else ui.close()
+func text(t: String, c := D.DIM, fs := 22) -> void: body.add_child(ui.wrapl(ui.lab(t, fs, c)))
+func head(t: String) -> void: body.add_child(ui.lab(t, 24, D.CREAM, ui.F7))
+func offer(n: String, w: String, b: String, cb: Callable, on := true, first := true) -> void:
+	var r: PanelContainer = ui.row(); body.add_child(r); var h: HBoxContainer = ui.hb(16); r.add_child(h); var a: VBoxContainer = ui.vb(2); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); a.add_child(ui.lab(n, 25, D.CREAM, ui.F7)); if w != "": a.add_child(ui.wrapl(ui.lab(w, 20, D.DIM)))
+	var bt: Button = ui.btn(b, cb, first, on); bt.custom_minimum_size = Vector2(140, 62); h.add_child(bt)
+func pay(v: float, what: String) -> bool:
+	if st().d.cash < v: ui.toast("You can't afford that"); return false
+	st().money(-v, what); game.sound.ui("coin", -9.0); return true
+func bag(k: String) -> int: return int(st().d.bag.get(k, 0))
+func put(k: String, n: int) -> void: st().d.bag[k] = maxi(0, bag(k) + n)
+# ---------- people
+func rel(p: Dictionary) -> String:
+	if "me" in p.par: return "Your %s" % ("son" if p.s == "m" else "daughter")
+	if p.sp == "me": return "Your %s" % ("husband" if p.s == "m" else "wife")
+	if p.get("love", "") == "me": return "In love with you"
+	return "Can't stand you" if p.u < -30 else ("Doesn't care for you" if p.u < -8 else ("You hardly know each other" if p.u < 10 else ("Friendly" if p.u < 30 else ("A friend" if p.u < 60 else "A close friend"))))
+func meet(id: String) -> void:
+	var p := P(id); if p.is_empty(): return
+	pid = id; game.greet_person(id, game.speech.hello(p, life(), me(), game.world.hour)); if not p.met: p.met = true; p.u += 2.0; st().d.book.append([int(st().d.day), "met", "You met %s, %s in %s." % [life().full(p), job(p), life().nm(p.t)], p.m])
+	person()
+func job(p: Dictionary) -> String: return life().JOBS[p.j][0]
+func bye(id: String) -> void: var p := P(id); if not p.is_empty() and p.j != "child" and game.speaker != "" and randf() < .8: game.greet_person(id, game.speech.pick(p, "bye_" + ("love" if p.get("love", "") == "me" or p.sp == "me" else ("high" if p.u > 34 else ("low" if p.u < -8 else "mid")))))
+func fresh_talk(p: Dictionary) -> int:       # how often you have already talked today
+	if int(p.get("td", -1)) != int(st().d.day): p.td = int(st().d.day); p.tn = 0
+	return int(p.tn)
+func chem(p: Dictionary) -> float: return fposmod(float(absi(hash(p.id + str(life().D.seed)))) * .00137, 1.0) * .7 + p.n[1] * .3
+func person() -> void:
+	var p := P(pid); if p.is_empty(): shut(); return
+	var a := int(life().age(p)); var kid: bool = p.j == "child"; var own: bool = p.sp == "me" or "me" in p.par
+	open("person", life().full(p) if p.met else "Stranger", "%s, %d.  %s" % [job(p).capitalize(), a, rel(p)], "Leave"); var n := fresh_talk(p)
+	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10); body.add_child(g)
+	var add := func(t: String, cb: Callable, first := false, on := true): var b: Button = ui.btn(t, cb, first, on); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y = 62; g.add_child(b)
+	add.call("How are things?", func(): talk("mind"), true)
+	if not kid:
+		if a > 32 and st().d.get("father") != null: add.call("Ask about your father", func(): talk("father"))
+		if p.u > -20: add.call("Go for a walk", func(): together("walk"))
+		if p.u > -10: add.call("Buy %s a meal, $1" % ("her" if p.s == "f" else "him"), func(): together("meal"), false, st().d.cash >= 1.0)
+	add.call("Give something", func(): give())
+	if not kid and not own and st().d.own: add.call("Offer work", func(): hire())
+	if not kid and p.sp == "" and me().sp == "" and p.get("love", "") == "me": add.call("Say what you feel", func(): talk("love")); add.call("Ask to marry", func(): marry(), true)
+	elif not kid and not own and p.u > 45 and p.get("love", "") != "me" and a > 18 and me().sp == "": add.call("Say what you feel", func(): court())
+	if p.c < -2.0 and not kid: add.call("Give $10. Money is short here", func(): helpm(10.0), false, st().d.cash >= 10.0)
+	if p.hp < .42: add.call("Fetch the doctor, $6", func(): doctor(), false, st().d.cash >= 6.0)
+	if p.sp == "me": add.call("Household money, $5", func(): house_money(), false, st().d.cash >= 5.0)
+	var facts := []
+	if p.met:
+		if p.sp != "" and p.sp != "me" and not P(p.sp).is_empty(): facts.append("Married to %s." % life().full(P(p.sp)))
+		var ks: Array = p.kid.filter(func(k): return not P(k).is_empty()).map(func(k): return P(k).f); if ks.size(): facts.append("Children: %s." % ", ".join(ks))
+		for k in p.tie: if absf(float(p.tie[k])) > 48 and k != p.sp and not k in p.kid and not k in p.par and P(k).get("met", false) and p.u > 12: facts.append("%s %s." % ["Close to" if float(p.tie[k]) > 0 else "On bad terms with", life().full(P(k))])
+	if p.met and p.u > 20:
+		var N := [["easy-going", "ambitious"], ["hard", "kind"], ["careful", "fearless"], ["generous", "thrifty"], ["modest", "proud"]]; var w := []
+		for i in 5: if absf(p.n[i] - .5) > .22: w.append(N[i][1 if p.n[i] > .5 else 0])
+		if w.size(): facts.append("%s is %s." % [p.f, ", ".join(w)])
+	if facts.size(): text("  ".join(facts))
+func talk(k: String) -> void:
+	var p := P(pid); var n := fresh_talk(p); var l := ""
+	match k:
+		"mind": l = game.speech.mind(p, life(), me())
+		"father":
+			var F: Dictionary = st().d.father; var left := range(1, 11).filter(func(i): return not F.told.has(float(i)) and not F.told.has(i)); if left.is_empty(): l = game.speech.pick(p, "fa")
+			else: var i: int = left[absi(hash(p.id)) % left.size()] if int(p.get("fa", 0)) == 0 else 0; l = "fa%d" % i if i > 0 else game.speech.mind(p, life(), me()); if i > 0: F.told.append(i); p.fa = i; st().d.book.append([int(st().d.day), "father", "%s on your father: \"%s\"" % [life().full(p), game.speech.L[l]], p.m])
+		"love": l = game.speech.pick(p, "love_a"); if n < 3: p.u = minf(100, p.u + 2.0)
+	p.tn = n + 1; if n < 3: p.u = clampf(p.u + 1.6 * (1.3 if p.n[1] > .5 else .8), -100, 100)
+	game.greet_person(pid, l); person()
+func together(k: String) -> void:
+	var p := P(pid); var wk: String = "tog"; if int(p.get(wk, -9)) == int(st().d.day): ui.toast("You've already spent time together today"); return
+	if (p.u < 6 and p.n[1] < .5) or (k == "walk" and p.u < 2 and p.n[2] < .4): game.greet_person(pid, game.speech.pick(p, "walk_no")); return
+	if k == "meal" and not pay(1.0, "A meal with %s" % p.f): return
+	p[wk] = int(st().d.day); game.greet_person(pid, game.speech.pick(p, k + "_yes")); var like := chem(p); p.u = clampf(p.u + 5.0 + like * 6.0, -100, 100); p.md = minf(1.0, p.md + .12); me().mood = minf(1.0, me().mood + .10); if k == "meal": me().ate = int(st().d.day)
+	if p.get("love", "") in ["", "me"] and p.sp == "" and me().sp == "" and p.u > 24 and like > .42 and life().age(p) > 18.5 and absf(life().age(p) - age()) < 16 and p.get("love", "") == "": p.love = "me"; st().d.book.append([int(st().d.day), "love", "Something changed between you and %s." % p.f, p.m])
+	ui.close(); await game._fade(func(): game._pass(1.4)); game.greet_person(pid, game.speech.pick(p, k + "_end")); person()
+func give() -> void:
+	var p := P(pid); open("give", "Give something", "To %s" % p.f, "Back", person); var any := false
+	for k in GIFTS: if bag(k) > 0: any = true; offer("%s (%d)" % [GIFTS[k][0], bag(k)], "", "Give", func(): gift(k))
+	if not any: text("Your pockets are empty. The shop sells books, cloth, flowers and more.")
+func gift(k: String) -> void:
+	var p := P(pid); put(k, -1); var v := 2.0
+	match k:
+		"book": v = 9.0 if p.w == "learn" or p.n[0] > .6 else 3.0; p.sk["book"] = float(p.sk.get("book", 0)) + .12; life().remember(p, "helped_by", "me", 1.5)
+		"flowers": v = 8.0 if p.get("love", "") == "me" or p.sp == "me" else 3.0
+		"cloth": v = 7.0 if p.j == "seamstress" or p.c < 10 else 4.0
+		"sweets": v = 9.0 if p.j == "child" else 2.0
+		"tool": v = 8.0 if p.j in ["carpenter", "farmer", "logger", "smith"] else 1.0
+		"medicine": v = 14.0 if p.hp < .5 else 1.0; p.hp = minf(1.0, p.hp + .3)
+	if p.u < -25: game.greet_person(pid, game.speech.pick(p, "gift_no")); put(k, 1)
+	else: p.u = minf(100, p.u + v * (.4 if int(p.get("gd", -9)) == int(st().d.day) else 1.0)); p.gd = int(st().d.day); game.greet_person(pid, game.speech.pick(p, "gift_good" if v > 5 else "gift_ok") if p.j != "child" else game.speech.pick(p, "ch_"))
+	person()
+func helpm(v: float) -> void:
+	var p := P(pid); if not pay(v, "Helped %s" % life().full(p)): return
+	p.c += v; p.u = clampf(p.u + (16.0 - p.n[4] * 14.0), -100, 100); life().remember(p, "helped_by", "me", 3.0); game.greet_person(pid, game.speech.pick(p, "trouble_thanks" if p.n[4] < .7 else "gift_no")); person()
+func doctor() -> void:
+	var p := P(pid); if not pay(6.0, "Doctor for %s" % p.f): return
+	p.hp = minf(1.0, p.hp + .5); p.u = minf(100, p.u + 12.0); life().remember(p, "helped_by", "me", 3.5); game.greet_person(pid, game.speech.pick(p, "trouble_thanks")); person()
+func house_money() -> void: if pay(5.0, "Household"): var p := P(pid); p.c += 5.0; p.u = minf(100, p.u + 2.0); p.md = minf(1, p.md + .05); game.greet_person(pid, "sp_money1"); person()
+func hire() -> void:
+	var p := P(pid); var W: Array = st().d.staff; if W.any(func(q): return q.id == pid): ui.toast("%s already works for you" % p.f); return
+	var wage: float = maxf(2.0, life().JOBS[p.j][1] * 1.25); if (p.u < 4 and p.j != "idle") or p.u < -8: game.greet_person(pid, game.speech.pick(p, "hire_no")); return
+	W.append({id = pid, wage = snappedf(wage, .1), what = "station", at = p.t}); p.boss = "me"; p.u += 6.0; game.greet_person(pid, game.speech.pick(p, "hire_yes")); st().d.book.append([int(st().d.day), "hired", "%s came to work for you." % life().full(p), p.m])
+	if p.j in ["idle", "fireman"] and not st().d.fireman: st().d.fireman = true
+	person()
+func court() -> void:
+	var p := P(pid); if p.sp != "" or p.get("love", "") != "": game.greet_person(pid, "love_no2"); return
+	if chem(p) > .5 and absf(life().age(p) - age()) < 18: p.love = "me"; game.greet_person(pid, game.speech.pick(p, "love_a")); p.u = minf(100, p.u + 8.0)
+	else: game.greet_person(pid, "love_no1" if chem(p) < .35 else "love_early1"); p.u -= 3.0
+	person()
+func marry() -> void:
+	var p := P(pid)
+	if p.u < 58: game.greet_person(pid, game.speech.pick(p, "marry_wait") if p.u > 30 else "marry_no1"); return
+	if p.n[0] > .85 and st().d.trips < 6: game.greet_person(pid, "marry_no1"); return
+	game.greet_person(pid, game.speech.pick(p, "marry_yes")); p.sp = "me"; me().sp = pid; p.maiden = p.l; p.love = ""; if p.s == "f": p.l = me().l
+	p.u = minf(100, p.u + 20.0); life().remember(p, "married", "me", 4.0); life().ev("married", pid, "", p.t); st().d.book.append([int(st().d.day), "married", "You married %s." % p.f, p.m]); person()
+func age() -> float: return (float(st().d.day) - float(me().b)) / life().YEAR
+# ---------- places
+func say_as(j: String, line: String) -> void:         # the keeper of the place speaks, whoever that is today
+	var t: String = game.foot.here(); for q in life().here(t): if q.j == j: game.greet_person(q.id, line); return
+	game.greet_person("", line, {"id": "x" + j + t, "s": "f" if absi(hash(j + t)) % 3 == 0 else "m", "m": "stan", "b": st().d.day - 190.0})
+func one(t: String) -> String: var A: Array = game.speech.G[t]; return A[randi() % A.size()]
+func place(k: String) -> void:
+	var t: String = game.foot.here(); var T: Dictionary = game.world.towns.town(t); var q = game.foot.under[3] if game.foot.under.size() > 3 and game.foot.under[3] != null else game.foot.door; var nm: String = q.get("name", "") if q else ""
+	match k:
+		"saloon": say_as("barkeep", one("bar_")); saloon(nm)
+		"store": say_as("keeper", one("store_")); store(nm)
+		"stable": say_as("stable", one("stab_")); stable()
+		"shed": shed()
+		"hotel": say_as("nurse", one("hotel_")); hotel(nm)
+		"house0", "house1", "house2", "house3", "farm": house(t, q)
+		"church": church(t)
+		_: market(t, nm if nm != "" else k.capitalize())
+func saloon(nm: String) -> void:
+	open("saloon", nm, "Open until late"); offer("A hot meal", "Stew, bread and a drink. You'll feel it tomorrow if you skip it.", "$0.60", func(): if pay(.6, "Meal"): me().ate = int(st().d.day); me().rest = minf(1.0, me().rest + .06); game._pass(.6); say_as("barkeep", one("bar_")); saloon(nm))
+	offer("Buy a round and listen", "People talk when their hands are full.", "$1.50", func(): if pay(1.5, "A round of drinks"): game._pass(.8); rumour())
+	head("Cards tonight"); for s in [2.0, 10.0, 50.0]: offer("Sit in for %s" % cash(s), ["Farmhands and small coins.", "People who count cards badly.", "Quiet men with clean hands."][[2.0, 10.0, 50.0].find(s)], "Play", func(): cards(s), st().d.cash >= s, false)
+func rumour() -> void:
+	var t: String = game.foot.here(); var L := []
+	for q in life().places:
+		var T: Dictionary = life().D.t[q.id]
+		if T.short != "" and q.id != t: L.append("%s is out of %s. They'd pay well." % [q.name, st().GOODS[T.short].name.to_lower()])
+		elif T.good > .62: L.append("There's money in %s these days, and work." % q.name)
+		elif not life().rail.has(q.id) and T.pop > 150: L.append("%s has no railway, and %d people who want one." % [q.name, int(T.pop)])
+	open("rumour", "What people say", "", "Back", func(): place("saloon")); L.shuffle(); for l in L.slice(0, 4): text(l, D.CREAM, 24); st().note(l)
+	for e in life().D.news.slice(0, 5): var s := headline(e); if s != "": text(s)
+func headline(e: Array) -> String:
+	var a: String = e[5]; var b: String = e[6]; var t: String = life().nm(e[4])
+	return {"married": "%s and %s got married in %s." % [a, b, t] if b != "" else "", "born": "A baby was born in %s: %s." % [t, a], "died_old": "%s of %s died of old age." % [a, t], "died_ill": "%s of %s died after an illness." % [a, t], "courting": "%s and %s are seen together a lot." % [a, b], "shop": "%s opened a shop in %s." % [a, t], "moved_better": "%s left %s for %s." % [a, t, b], "quarrel": "%s and %s are not speaking." % [a, b], "trouble": "There is bad blood between %s and %s." % [a, b], "hurt": "%s was hurt at work in %s." % [a, t], "ship": "A ship with %s newcomers landed at Port Merrow." % e[2], "learned": "%s has become a teacher." % a}.get(e[1], "")
+func cards(s: float) -> void:        # draw poker in one decision: hold or change, then see who had more nerve
+	if st().d.cash < s: ui.toast("You can't cover that"); return
+	card = {s = s, h = [], o = []}; for i in 5: card.h.append(randi() % 13)
+	for i in 5: card.o.append(randi() % 13)
+	card.keep = []; _cards()
+func hand(h: Array) -> Array:
+	var c := {}; for x in h: c[x] = int(c.get(x, 0)) + 1
+	var v := c.values(); v.sort(); v.reverse(); var hi := 0; for x in c: if c[x] == v[0]: hi = maxi(hi, x)
+	var r: int = 6 if v[0] >= 4 else (5 if v[0] == 3 and v[1] == 2 else (3 if v[0] == 3 else (2 if v[0] == 2 and v[1] == 2 else (1 if v[0] == 2 else 0)))); return [r * 20 + hi, ["Nothing", "A pair", "Two pairs", "Three of a kind", "", "Full house", "Four of a kind"][r]]
+func _cards() -> void:
+	const N := ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]; open("cards", "Cards for %s" % cash(card.s), "Tap the ones you keep, then change the rest", "Fold", func(): st().money(-card.s, "Folded at cards"); place("saloon"))
+	var h: HBoxContainer = ui.hb(12); body.add_child(h)
+	for i in 5: var b: Button = ui.btn(N[card.h[i]], func(): (card.keep.erase(i) if card.keep.has(i) else card.keep.append(i)); _cards(), card.keep.has(i)); b.custom_minimum_size = Vector2(96, 132); b.add_theme_font_size_override("font_size", 46); h.add_child(b)
+	text("You hold: %s" % hand(card.h)[1], D.CREAM, 24); body.add_child(ui.btn("Change the others and show", func(): show_cards(), true))
+func show_cards() -> void:
+	for i in 5: if not card.keep.has(i): card.h[i] = randi() % 13
+	var oh := hand(card.o); var c := {}; for x in card.o: c[x] = card.o.count(x)
+	for i in 5: if c[card.o[i]] < 2: card.o[i] = randi() % 13
+	var a := hand(card.h); var b := hand(card.o); const N := ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]; var win: bool = a[0] >= b[0]; st().money(card.s if win else -card.s, "Won at cards" if win else "Lost at cards"); game._pass(.3); say_as("barkeep", "card_lose1" if not win else "card_win1")
+	open("cards", "You win %s" % cash(card.s) if win else "You lose %s" % cash(card.s), "", "Back", func(): place("saloon")); text("Yours: %s   (%s)" % ["  ".join(card.h.map(func(x): return N[x])), a[1]], D.CREAM, 26); text("Theirs: %s   (%s)" % ["  ".join(card.o.map(func(x): return N[x])), b[1]], D.CREAM, 26); body.add_child(ui.btn("Another hand", func(): cards(card.s), true, st().d.cash >= card.s))
+func store(nm: String) -> void:
+	var t: String = game.foot.here(); var m: float = clampf(life().price("goods", t), .8, 2.2) if t != "" else 1.0; open("store", nm, "Prices follow what's on the shelves"); var bare: bool = life().D.t[t].short == "goods"
+	if bare: text("The shelves are nearly bare. A wagon of shop goods would change that.", D.EMBER)
+	offer("Survey stakes, bundle of 20", "To mark out a line of your own. You have %d." % bag("stakes"), cash(6.0 * m), func(): if pay(6.0 * m, "Survey stakes"): put("stakes", 20); store(nm))
+	offer("Food for three days", "Bread, beans, coffee, bacon. You have %d days." % bag("food"), cash(1.2 * clampf(life().price("grain", t), .7, 2.4)), func(): if pay(1.2 * clampf(life().price("grain", t), .7, 2.4), "Food"): put("food", 3); store(nm))
+	for k in GIFTS: offer(GIFTS[k][0], "You have %d." % bag(k), cash(GIFTS[k][1] * m), func(): if pay(GIFTS[k][1] * m, GIFTS[k][0]): put(k, 1); store(nm), not (bare and k != "flowers"), false)
+func stable() -> void:
+	var H = st().d.get("horse"); var t: String = game.foot.here(); open("stable", "Livery stable", "Horses for hire and for sale")
+	if H != null:
+		offer("Your %s, %s" % [H.coat, H.name], "Hired until the end of day %d." % int(H.until) if not H.own else "She's yours. Fed and stabled wherever you leave her.", "Sell " + cash(H.price * .7) if H.own else "Hand back", _hand_back)
+		if H.own == false: offer("Buy her", "She knows you by now.", cash(H.price), func(): if pay(H.price, "Bought %s" % H.name): H.own = true; stable(), st().d.cash >= H.price)
+		if game.foot.horse and game.foot._loc(game.foot.horse.position).distance_to(game.foot.pos) > 200.0: offer("Send for her", "She's not here. A boy can bring her.", "$1", func(): if pay(1.0, "Horse fetched"): _bring(); stable())
+		return
+	var r := RandomNumberGenerator.new(); r.seed = hash(t) + int(st().d.day) / 3; const N := ["Biscuit", "Duchess", "Pepper", "Juno", "Clover", "Belle", "Captain", "Smoke", "Dusty", "Ruby"]
+	for i in 3:
+		var c: String = ["chestnut", "bay", "black", "grey", "dun"][(r.randi()) % 5]; var pr := roundf(r.randf_range(90, 210) / 5.0) * 5.0; var n: String = N[r.randi() % 10]; var q := {coat = c, name = n, price = pr, fast = .8 + pr / 700.0}
+		offer("%s, a %s" % [n, c], ["Old and kind.", "Steady all day.", "Fast, and knows it."][clampi(int((pr - 90) / 40.0), 0, 2)], "Hire $2 a day", func(): if pay(2.0, "Hired %s" % n): q.own = false; q.until = int(st().d.day); st().d.horse = q; _bring(); stable())
+		offer("Buy %s" % n, "", cash(pr), func(): if pay(pr, "Bought %s" % n): q.own = true; q.until = 0; st().d.horse = q; _bring(); stable(), st().d.cash >= pr, false)
+func _hand_back() -> void:
+	var H: Dictionary = st().d.horse; if H.own: st().money(H.price * .7, "Sold %s" % H.name)
+	st().d.horse = null; if game.foot.horse: game.foot.horse.queue_free(); game.foot.horse = null
+	stable()
+func _bring() -> void:
+	var H: Dictionary = st().d.horse; var T: Dictionary = game.world.towns.town(game.foot.here()); var w: Vector3 = game.foot.wp()
+	for q in T.b: if q.m == "stable": w = q.t * Vector3(3.2, 0, 11.5); H.yaw = q.t.basis.get_euler().y + PI / 2
+	H.x = w.x; H.z = w.z; if not H.has("yaw"): H.yaw = 0.0
+	game.foot._horse()
+func hotel(nm: String) -> void:
+	open("hotel", nm, "Rooms by the night"); offer("A room until morning", "A real bed. You wake at six.", "$1", func(): if pay(1.0, "A night at the %s" % nm): sleep(.92))
+	if game.foot.pos.length() > 700.0: offer("The mail coach back to your train", "%s, %d km." % [game.station(st().d.at).name, int(game.foot.pos.length() / 1000.0)], "$2", func(): if pay(2.0, "Mail coach"): coach())
+func coach() -> void: ui.close(); game._fade(func(): game._pass(game.foot.pos.length() / 9000.0); game.foot._tie_up() if game.foot.horse else null; game.foot.pos = Vector2(game.foot.cab_point().x, 6.0); game.foot.gy = game.foot.floor_at(game.foot.pos)[0]; game.world.update(1.0, game.foot.wp(), 9999))
+func sleep(q: float) -> void:
+	ui.close(); await game._fade(func():
+		var h: float = game.world.hour; var n: float = (30.0 - h) if h > 6.0 else 6.0 - h; if n < 5.0: n += 0.0
+		game._pass(n); me().rest = q; me().hp = minf(1.0, me().hp + .05); if bag("food") > 0: put("food", -1); me().ate = int(st().d.day)
+		game._keep()); ui.toast("Day %d, %s" % [int(st().d.day), st().SEASONS[st().season()].to_lower()])
+func house(t: String, q: Dictionary) -> void:
+	var key := "%s/%d" % [t, int(q.i)]; var O: Dictionary = st().d.houses; var pr: float = roundf({"house0": 380.0, "house1": 620.0, "house2": 240.0, "house3": 880.0, "farm": 760.0}[q.m] * clampf(.55 + life().D.t[t].good, .6, 1.4) / 10.0) * 10.0
+	if O.has(key):
+		var H: Dictionary = O[key]; open("house", "Your house", life().nm(t)); offer("Go to bed", "You wake at six.", "Sleep", func(): sleep(.80 + .05 * H.comfort))
+		var U := {0: ["A proper stove and coal store", 60], 1: ["Good beds, curtains and lamps", 110], 2: ["A pump and a bath", 180], 3: ["A garden and a porch swing", 240]}; if U.has(int(H.comfort)): var u: Array = U[int(H.comfort)]; offer(u[0], "Makes it a home. You rest better, and so does everyone in it.", cash(u[1]), func(): if pay(u[1], u[0]): H.comfort = int(H.comfort) + 1; house(t, q), st().d.cash >= u[1], false)
+		if me().sp != "" and not P(me().sp).is_empty() and P(me().sp).t != t: offer("Make this the family home", "%s and the children move here." % P(me().sp).f, "Move in", func(): _family_to(t); house(t, q))
+		me().home = key; offer("Sell it", "", cash(pr * .85), func(): _sell(key, pr * .85); house(t, q), true, false); return
+	var L: Array = life().here(t).filter(func(p): return _home_of(t, p) == int(q.i)); var up: Array = L.filter(func(p): return p.j != "child")
+	if up.size():
+		open("house", "%s's house" % (up[0].l), life().nm(t))
+		for p in L: offer(life().full(p) if p.met else ("A child" if p.j == "child" else "Someone"), "%s, %d" % [job(p).capitalize(), int(life().age(p))], "Talk", func(): visit(p.id))
+	else: open("house", "Nobody lives here", life().nm(t)); text("The door sticks, the roof holds. The bank in Millbrook has the key.")
+	if up.is_empty(): offer("Buy it", "A place of your own to sleep in, and to come home to.", cash(pr), func(): if pay(pr, "Bought a house in %s" % life().nm(t)): O[key] = {comfort = 0, t = t}; me().home = key; st().d.book.append([int(st().d.day), "house", "You bought a house in %s." % life().nm(t), ""]); house(t, q), st().d.cash >= pr)
+func _sell(key: String, v: float) -> void:
+	st().d.houses.erase(key); st().money(v, "Sold a house"); if me().home == key: me().home = ""
+func _home_of(t: String, p: Dictionary) -> int:
+	var ho: Array = game.world.towns.town(t).b.filter(func(q): return q.m.begins_with("house") or q.m == "farm"); var k: String = p.id; if p.sp != "" and p.sp != "me": k = min(p.id, p.sp)
+	elif p.j == "child" and p.par.size(): var a: String = p.par[0]; if a != "me" and not P(a).is_empty(): k = min(a, P(a).sp) if P(a).sp != "" and P(a).sp != "me" else a
+	return int(ho[absi(hash(k)) % ho.size()].i) if ho.size() else -1
+func _family_to(t: String) -> void:
+	var s := P(me().sp); s.t = t; for k in s.kid: if not P(k).is_empty() and life().age(P(k)) < 17: P(k).t = t
+func visit(id: String) -> void:          # they come to the door
+	var p := P(id); var f: Folk = game.foot.tf.nodes.get(id); if f == null: f = Folk.make(p.m, "idle"); game.foot.tf.add_child(f); game.foot.tf.nodes[id] = f; f.set_meta("in", false); f.set_meta("s", Vector3.ZERO); if p.j == "child": f.scale = Vector3.ONE * clampf(.62 + life().age(p) * .028, .62, 1.05)
+	var q: Dictionary = game.foot.door; var B: Array = game.world.towns.B[q.m]; f.walk_to.clear(); f.position = q.t * Vector3(0, 0, B[1] + .5); f.position.y = game.world.towns.feel(f.position)[0]; f.rotation.y = q.t.basis.get_euler().y; f.set_amb(1.0); f.set_meta("s", f.position); game.foot.with = id; game.foot.ease = 0.0; meet(id)
+func church(t: String) -> void:
+	open("church", "The church", life().nm(t)); say_as("preacher", "job_preacher1"); offer("Put something in the box", "It buys coal for whoever is short this winter.", "$2", func(): _box(t))
+	for e in life().D.news.slice(0, 20):
+		var s := headline(e); if e[4] == t and s != "": text(s)
+func _box(t: String) -> void:
+	if not pay(2.0, "Church box"): return
+	life().D.t[t].u = minf(100, float(life().D.t[t].u) + 2.0); church(t)
+	for p in life().here(t): p.u += .6
+func market(t: String, nm: String) -> void:
+	open("market", nm, "%s, %d people" % [life().nm(t), int(life().D.t[t].pop)]); var T: Dictionary = life().D.t[t]; text(["People are leaving.", "Times are hard here.", "They get by.", "Business is good.", "The place is booming."][clampi(int(T.good * 6.0), 0, 4)], D.CREAM, 24); var L := []
+	for g in life().EATS.keys() + ["logs", "ore", "copper"]:
+		var n: float = life()._need(t, g); var mk: float = float(life().MAKES[life().kind(t)].get(g, 0.0)); if n > .3 or mk > 0: L.append([g, n, mk, float(T.stock.get(g, 0.0)), life().price(g, t)])
+	L.sort_custom(func(a, b): return a[4] > b[4])
+	for e in L:
+		var h: HBoxContainer = ui.hb(12); body.add_child(h); var l: Label = ui.lab(st().GOODS[e[0]].name, 22, D.CREAM, ui.F7); l.custom_minimum_size.x = 190; h.add_child(l)
+		var w: Label = ui.lab(("makes %d t a day, " % int(e[2]) if e[2] > 0 else "") + "%d t in store" % int(e[3]) + (", %d days" % int(e[3] / e[1]) if e[1] > .3 and e[2] < e[1] else ""), 20, D.DIM); w.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(w)
+		h.add_child(ui.lab("%d%%" % int(e[4] * 100), 22, D.GREEN if e[4] > 1.15 else (D.RED if e[4] < .8 else D.CREAM), ui.F7))
+	text("100% is the usual price.")
+# ---------- your father's engine
+func shed() -> void:
+	var F = st().d.get("father"); open("shed", "Rosalind", "Your father's engine"); if F == null: text("Dust, a workbench, and a lot of quiet."); return
+	if F.done: text("She's out on the line now, where she belongs. The shed smells of oil again."); return
+	if not F.seen: F.seen = true; say_as("smith", "shed_1"); st().d.book.append([int(st().d.day), "father", "You opened your father's shed. She was still there.", ""])
+	text("He never sold her, whatever he owed. She hasn't had a fire in six years. Put her right and she's yours to drive.", D.CREAM, 23); var left := 0
+	for k in SHED:
+		var ok: bool = F.parts.has(k); if not ok: left += 1
+		if not ok: offer(SHED[k][0], "Sully helps in the evenings. About %d hours." % int(SHED[k][2]), cash(SHED[k][1]), func(): fix(k), st().d.cash >= SHED[k][1])
+		else:
+			var h: HBoxContainer = ui.hb(12); body.add_child(h); var l: Label = ui.lab(SHED[k][0], 24, D.CREAM, ui.F7); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(ui.lab("Done", 22, D.GREEN, ui.F7))
+	if left == 0: body.add_child(ui.btn("Light the fire", func(): light(), true))
+func fix(k: String) -> void:
+	if not pay(SHED[k][1], SHED[k][0]): return
+	st().d.father.parts.append(k); game.sound.ui("clack2"); ui.close(); await game._fade(func(): game._pass(SHED[k][2])); me().rest = maxf(.1, me().rest - .25); shed()
+func light() -> void:
+	var d: Dictionary = st().d; d.father.done = true; game.world.towns.redo("millbrook"); d.own = true; d.credit = 1500.0 + d.rep * 90.0; d.ups = []; for k in d.parts: d.parts[k] = randf_range(.74, .86)
+	d.oil = .9; st().apply(game.tr.steam); game.say_line("shed_2"); st().make_jobs(game.world.info.stations); d.book.append([int(d.day), "engine", "Rosalind ran again.", ""]); game.sound.ui("whistle", -6.0); game._keep(); ui.close(); ui.toast("Rosalind is yours. You run your own loads now")
+# ---------- notebook
+func notebook(tab := "you") -> void:
+	open("note", "%s %s" % [me().f, me().l], "Notebook", "Close", func(): cur = ""; ui.close()); var tabs: HBoxContainer = ui.hb(8); body.add_child(tabs)
+	for q in [["you", "You"], ["people", "People"], ["news", "News"], ["book", "Family book"], ["books", "Accounts"]]: var b: Button = ui.btn(q[1], func(): (ui.office("books") if q[0] == "books" else notebook(q[0])), tab == q[0]); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tabs.add_child(b)
+	match tab:
+		"you":
+			var m := me(); text("%d years old. Day %d, %s." % [int(age()), int(st().d.day), st().SEASONS[st().season()].to_lower()], D.CREAM, 24); text(["You can hardly stand.", "You're worn out. Find a bed.", "A little tired.", "Rested enough.", "Well rested."][clampi(int(m.rest * 5.0), 0, 4)] + "  " + ("You haven't eaten today." if int(m.ate) < int(st().d.day) else "You've eaten.") + "  " + ("Your health is poor." if m.hp < .4 else ""))
+			if m.sp != "" and not P(m.sp).is_empty(): text("Married to %s, in %s." % [P(m.sp).f, life().nm(P(m.sp).t)], D.CREAM, 23)
+			for id in m.kids: if not P(id).is_empty(): text("%s, %d, %s in %s." % [P(id).f, int(life().age(P(id))), job(P(id)), life().nm(P(id).t)], D.CREAM, 23)
+			for k in st().d.houses: text("A house in %s." % life().nm(st().d.houses[k].t))
+			var F = st().d.get("father"); if F != null and not F.done: text("Your father's engine stands in the shed beside Millbrook station. %d of 6 repairs done. He left a debt of %s at the bank." % [F.parts.size(), cash(st().d.loan)], D.BRASS)
+			for w in st().d.staff: if not P(w.id).is_empty(): text("%s works for you, %s a day." % [life().full(P(w.id)), cash(w.wage)])
+			if heirs().size():
+				head("Go on as somebody else"); text("One way only. The life you leave goes on without you: you stay in the world as somebody they know.")
+				for id in heirs(): _heir(id)
+		"people":
+			var L: Array = life().D.p.values().filter(func(p): return p.met); L.sort_custom(func(a, b): return a.u > b.u); if L.is_empty(): text("You haven't met anyone yet. Towns are full of them.")
+			for p in L:
+				var r: PanelContainer = ui.row(); body.add_child(r); var h: HBoxContainer = ui.hb(14); r.add_child(h); h.add_child(pic(p.m, 74)); var a: VBoxContainer = ui.vb(0); h.add_child(a); a.add_child(ui.lab(life().full(p), 25, D.CREAM, ui.F7)); a.add_child(ui.lab("%s, %d, %s.  %s" % [job(p).capitalize(), int(life().age(p)), life().nm(p.t), rel(p)], 20, D.DIM))
+		"news":
+			if not life().D.news.any(func(e): return headline(e) != ""): text("Nothing worth printing yet.")
+			for e in life().D.news.slice(0, 24):
+				var s := headline(e); if s != "": text("Day %d.  %s" % [int(e[0]), s], D.CREAM, 22)
+		"book":
+			var B: Array = st().d.book.duplicate(); B.reverse(); if B.is_empty(): text("The first page is empty.")
+			for e in B.slice(0, 40):
+				var h: HBoxContainer = ui.hb(14); body.add_child(h); if e[3] != "": h.add_child(pic(e[3], 64))
+				h.add_child(ui.wrapl(ui.lab("Day %d.  %s" % [int(e[0]), e[2]], 22, D.CREAM)))
+func _heir(id: String) -> void:
+	var p := P(id); var go := func(): ui.confirm("Become %s?" % p.f, "You leave %s behind for good. A third of the money goes with you if you are family, a tenth if you are not. There is no way back." % me().f, "Become %s" % p.f, func(): become(id))
+	offer("%s, %d" % [life().full(p), int(life().age(p))], "%s. %s in %s." % [rel(p), job(p).capitalize(), life().nm(p.t)], "Become", go, true, false)
+func pic(m: String, s: float) -> TextureRect:
+	var tx := TextureRect.new(); if ResourceLoader.exists("res://ui/p_%s.jpg" % m): tx.texture = load("res://ui/p_%s.jpg" % m)
+	tx.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tx.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; tx.custom_minimum_size = Vector2(s, s); return tx
+func heirs() -> Array: return life().D.p.values().filter(func(p): return p.met and life().age(p) >= 18.0 and life().age(p) < 60.0 and ("me" in p.par or p.u > 40 or p.sp == "me")).map(func(p): return p.id)
+func become(id: String) -> void:         # the world stays; you see it through somebody else's eyes
+	var d: Dictionary = st().d; var m := me(); var p := P(id); var L = life(); var fam: bool = "me" in p.par or p.sp == "me"; var share: float = maxf(0.0, d.cash) * (.34 if fam else .10); var old := {id = "", f = m.f, l = m.l, s = m.s, b = m.b, t = d.at, j = "owner" if d.own else "driver", m = m.model, c = d.cash - share, n = [.7, .6, .7, .5, .5], sk = {}, w = "rest", ws = int(d.day), mem = [], tie = {}, sp = m.sp, kid = m.kids.duplicate(), par = [], hp = m.hp, md = .6, u = maxf(45.0, p.u), met = true, from = 0, book = 0}
+	L.D.n = int(L.D.n) + 1; var oid := "p%d" % int(L.D.n); old.id = oid; L.D.p[oid] = old
+	for q in L.D.p.values():
+		if q.id == oid: continue
+		if q.sp == "me": q.sp = oid
+		if q.get("love", "") == "me": q.erase("love")
+		for i in q.par.size(): if q.par[i] == "me": q.par[i] = oid
+		if q.u != 0.0: q.tie[oid] = q.u; old.tie[q.id] = q.u
+		q.u = clampf(float(p.tie.get(q.id, 0)), -100, 100); q.met = q.id == oid or q.u != 0.0 or q.id in p.kid or q.id == p.sp or q.id in p.par
+	var kids: Array = p.kid.duplicate(); d.me = {f = p.f, l = p.l, s = p.s, b = p.b, model = p.m, rest = .8, hp = p.hp, mood = p.md, sp = p.sp, kids = kids, home = "", ate = int(d.day), away = 0, son = false}
+	for q in L.D.p.values():
+		if q.sp == id: q.sp = "me"; q.u = maxf(q.u, 60)
+		for i in q.par.size(): if q.par[i] == id: q.par[i] = "me"
+		q.tie.erase(id)
+	L.D.p.erase(id); var home: Dictionary = {}; if fam and m.home != "" and d.houses.has(m.home): home[m.home] = d.houses[m.home]; d.me.home = m.home
+	if not fam: d.own = false; d.loan = 0.0; d.fleet = []; d.crew = []; d.staff = []; d.contract = null; d.cars = {"third": 0, "second": 0, "first": 0}; d.father = null; d.horse = null
+	d.houses = home if fam else {}; d.cash = share + maxf(0.0, p.c); d.me.job = p.j; d.book.append([int(d.day), "new", "The story goes on with %s %s." % [p.f, p.l], p.m]); st().apply(game.tr.steam); st().make_jobs(game.world.info.stations); game._keep(); ui.close(); game._fade(func(): game._stand(); game.enter_office())
+
+func map() -> void: cur = "map"; ui._open("map"); var m: Control = load("res://game/map.gd").new(); ui.root.add_child(m); m.open(game)

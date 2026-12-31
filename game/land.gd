@@ -1,6 +1,7 @@
 extends Node3D
 # The country beyond the home valley: real ground everywhere, made in pieces around you by worker threads.
 # Heights = country map + fine detail + rivers cut in + railway beds (cuttings, banks) + the player's own changes.
+const Towns = preload("res://game/towns.gd")
 const RAIL_W := 1300.0
 var world
 var W := 0; var H := 0; var M := 41.6667; var CX := 0.0; var CY := 0.0
@@ -134,13 +135,17 @@ func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, 
 				var sl := (d - w0) * .62; var y2 := clampf(h[o], y - sl, y + sl)
 				if absf(h[o] - y2) > .3: yard[o] = maxi(yard[o], 60)
 				h[o] = y2
+	var pw := PackedFloat32Array(); var py := PackedFloat32Array(); var pd := PackedFloat32Array(); var done_ := {}
 	for kj in range(ka.y, kb.y + 1): for ki in range(ka.x, kb.x + 1):
 		for q in pads.get(Vector2i(ki, kj), []):
-			var R: float = q[2] + 9.0; var ia := maxi(0, int(ceilf((q[0] - R - x0) / c))); var ib := mini(n - 1, int(floorf((q[0] + R - x0) / c))); var ja := maxi(0, int(ceilf((q[1] - R - z0) / c))); var jb := mini(n - 1, int(floorf((q[1] + R - z0) / c)))
+			var id := Vector2i(int(q[0] * 8.0), int(q[1] * 8.0)); if done_.has(id): continue
+			done_[id] = 1; var R: float = q[2] + 11.0; var ia := maxi(0, int(ceilf((q[0] - R - x0) / c))); var ib := mini(n - 1, int(floorf((q[0] + R - x0) / c))); var ja := maxi(0, int(ceilf((q[1] - R - z0) / c))); var jb := mini(n - 1, int(floorf((q[1] + R - z0) / c)))
+			if ia > ib or ja > jb: continue
+			if pw.is_empty(): pw.resize(n * n); py.resize(n * n); pd.resize(n * n); pd.fill(99.0)
 			for j in range(ja, jb + 1): for i in range(ia, ib + 1):
-				var dx: float = x0 + i * c - q[0]; var dz: float = z0 + j * c - q[1]; var d := sqrt(dx * dx + dz * dz); var o := j * n + i
-				if d < R: h[o] = lerpf(q[3], h[o], smoothstep(q[2] - 1.0, R, d))
-				if d < q[2] * .8: yard[o] = maxi(yard[o], 90)
+				var d: float = Towns.pad_d(q, x0 + i * c, z0 + j * c); if d > 10.0: continue
+				var o := j * n + i; var w := pow(d + .3, -4.0); pw[o] += w; py[o] += w * q[3]; pd[o] = minf(pd[o], d); if d < 1.2: yard[o] = maxi(yard[o], 105 if q.size() > 5 else 245)
+	for o in pw.size(): if pd[o] < 10.0: h[o] = lerpf(py[o] / pw[o], h[o], smoothstep(1.0, 10.0, pd[o]))
 
 # ---------- pieces of ground (made in a thread)
 func _index(n: int) -> PackedInt32Array:
@@ -361,7 +366,7 @@ func clear_of(x: float, z: float) -> bool:      # no trees on rails, in rivers, 
 		if d.x < 7.0 * L.w[a] + 6.0:
 			for t in L.tunnels: if a * 2.0 > t[0] + 25 and a * 2.0 < t[1] - 25: tn = true
 			if not tn: return false
-	for q in pads.get(ck(x, z), []): if Vector2(x - q[0], z - q[1]).length() < q[2] + 3.0: return false
+	for q in pads.get(ck(x, z), []): if Towns.pad_d(q, x, z) < 3.0: return false
 	return true
 func _grow(k: Vector2i) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = hash(k); var g := 7.6; var n := int(128.0 / g); var out := {firs = PackedFloat32Array(), leaf = PackedFloat32Array()}; var lo := 1e9; var hi := -1e9

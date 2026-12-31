@@ -11,7 +11,7 @@ var F5: Font = load("res://fonts/b5.woff2")
 var F7: Font = load("res://fonts/b7.woff2")
 func _ready() -> void: set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 func act_rect() -> Rect2: return Rect2(size.x * .5 - 190, size.y - 150, 380, 74)
-func btns() -> Dictionary: var W := size.x; return {"pause": Vector2(W - 76, 46), "phone": Vector2(W - 154, 46), "list": Vector2(W - 232, 46)}
+func btns() -> Dictionary: var W := size.x; return {"pause": Vector2(W - 76, 46), "phone": Vector2(W - 154, 46), "list": Vector2(W - 232, 46)}.merged({"stake": Vector2(W - 310, 46)} if foot.game.pages.bag("stakes") > 0 and not foot.indoors() else {})
 func board_rect() -> Rect2: return Rect2(size.x - 46 - 250, 142, 250, 56)
 func _input(e: InputEvent) -> void:
 	if not is_visible_in_tree() or foot == null or foot.game.modal or foot.with != "": return
@@ -24,8 +24,9 @@ func _input(e: InputEvent) -> void:
 				if btns()[k].distance_to(p) < 42:
 					match k:
 						"pause": foot.game.ui.pause()
-						"phone": foot.game.ui.office("books")
-						"list": foot.game.ui.office("jobs")
+						"phone": foot.game.pages.notebook()
+						"list": foot.game.pages.map()
+						"stake": foot.plant()
 					get_viewport().set_input_as_handled(); return
 			if p.x < size.x * .45 and stick_id < 0: stick_id = e.index; origin = p; knob = Vector2.ZERO
 			else: looks[e.index] = true
@@ -45,10 +46,10 @@ func panel(r: Rect2, c := D.PANEL, rad := 14) -> void: var s := StyleBoxFlat.new
 func _draw() -> void:
 	if foot == null or foot.with != "" or (foot.game.modal and foot.game.ui.kind == "office"): return
 	var g = foot.game; var W := size.x; var H := size.y; var d: Dictionary = g.st.d
-	panel(Rect2(46, 18, 470, 62)); txt(Vector2(64, 45), foot.at().name, 25, D.CREAM); var goal := "Your train is ready. Climb aboard" if d.job != null else "Ask Ada Finch inside for a load"; txt(Vector2(64, 69), goal, 18, D.BRASS if d.job != null else D.DIM, 0, F5)
+	panel(Rect2(46, 18, 470, 62)); txt(Vector2(64, 45), (foot.at().name if foot.here() in ["", foot.game.st.d.at] and foot.pos.length() < 900.0 else (foot.game.st.life.nm(foot.here()) if foot.here() != "" else "Open country")), 25, D.CREAM); var goal: String = foot.game.goal(); txt(Vector2(64, 69), goal, 18, D.BRASS if d.job != null else D.DIM, 0, F5)
 	panel(Rect2(W - 46 - 262, 86, 262, 44)); var hh := int(g.world.hour); txt(Vector2(W - 60, 115), "%02d:%02d   Day %d   $%d" % [hh, int((g.world.hour - hh) * 60), int(d.day), int(d.cash)], 22, D.CREAM, 2)
 	if d.job != null: var br := board_rect(); panel(br, D.BRASS, 12); txt(br.get_center() + Vector2(0, 8), "Go straight to the cab", 22, D.INK, 1)
-	for k in btns(): var c: Vector2 = btns()[k]; draw_circle(c, 32, D.PANEL, true, -1, true); draw_arc(c, 32, 0, TAU, 36, D.LINE, 2, true); D.icon(self, {"pause": "pause", "phone": "book", "list": "list"}[k], c, 16, D.CREAM)
+	for k in btns(): var c: Vector2 = btns()[k]; draw_circle(c, 32, D.PANEL, true, -1, true); draw_arc(c, 32, 0, TAU, 36, D.LINE, 2, true); D.icon(self, {"pause": "pause", "phone": "book", "list": "map", "stake": "stake"}[k], c, 16, D.CREAM)
 	# thumb stick
 	var o := origin if stick_id >= 0 else Vector2(170, H - 170); var a := .5 if stick_id >= 0 else .22
 	draw_circle(o, 92, Color(0, 0, 0, a * .45), true, -1, true); draw_arc(o, 92, 0, TAU, 56, Color(D.CREAM, a), 3, true); draw_circle(o + knob.limit_length(92), 36, Color(D.CREAM, a + .15), true, -1, true)
@@ -61,5 +62,5 @@ func _draw() -> void:
 		var p: Vector3 = f.global_position + Vector3(0, f.h + .22, 0); var ds := cam.global_position.distance_to(p); if ds > 9.0 or cam.is_position_behind(p): continue
 		var s: Vector2 = cam.unproject_position(p) * sc; var al := clampf((9.0 - ds) / 3.0, 0, 1); txt(s, foot.label(k), 22, Color(D.CREAM, al), 1); txt(s + Vector2(0, 20), foot.PEOPLE[k].role, 17, Color(D.BRASS, al), 1, F5)
 	var tg: Vector3 = foot.base * (Vector3(foot.cab_point().x, 2.6, 1.6) if d.job != null else (Vector3(-7.6, 3.6, 8.3) if foot.pos.y < 8.4 else Vector3(-6, 2.8, 13.6)))
-	if not cam.is_position_behind(tg) and cam.global_position.distance_to(tg) > 3.0:
+	if foot.pos.length() < 140.0 and not foot.indoors() and not foot.riding and not cam.is_position_behind(tg) and cam.global_position.distance_to(tg) > 3.0:
 		var s: Vector2 = cam.unproject_position(tg) * sc + Vector2(0, sin(Time.get_ticks_msec() * .004) * 5.0 - 18.0); draw_colored_polygon(PackedVector2Array([s + Vector2(0, 12), s + Vector2(-13, -9), s + Vector2(13, -9)]), D.EMBER); txt(s + Vector2(0, -18), "%d m" % int(cam.global_position.distance_to(tg)), 17, D.CREAM, 1, F5)

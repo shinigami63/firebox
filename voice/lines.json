@@ -120,5 +120,17 @@
 "p_stop": "All aboard who's coming aboard! Give them a moment, then ease her away gently.",
 "p_rough": "Easy, now. You've got people back there, not potatoes. Gentle on the brake, and gentle on the bends.",
 "p_missed": "You went right past them! There's a whole platform of folk back there, shaking their fists.",
-"t_fares": "Set your ticket prices with care. Too high, and you'll haul empty seats up a mountain. Too low, and you're a charity. A smooth, punctual ride is what lets you charge more."
+"t_fares": "Set your ticket prices with care. Too high, and you'll haul empty seats up a mountain. Too low, and you're a charity. A smooth, punctual ride is what lets you charge more.",
+"f_son1": "There you are. I'm Amos. I shovelled for your father for eleven years. I'm sorry, lad. He was a good driver, and a stubborn one.",
+"f_son2": "He left you three things. His name, which people will have opinions about. Nine hundred dollars of debt at the bank. And Rosalind. She's in the shed, past the end of the platform. Go and see her, when you're ready.",
+"f_son3": "Till she runs, you drive the company's engine, for wages. Ada's got the jobs, inside. Easy ones first. And get to know people. This line runs on coal, but the town runs on who likes you.",
+"f_shed": "Six years cold. But look at those frames. Not a crack. Tubes, valves, rods, bricks, tender, brakes. One piece at a time, as the wages come in.",
+"f_tired": "You're asleep on your feet, lad. There's a hotel on the street. Use it.",
+"f_horse": "Never ridden? Thumb forward to go, sideways to turn. She knows more than you do. Let her.",
+"f_surv1": "So you want a line of your own. Buy stakes, ride the route, and plant one wherever it should pass. Then we'll talk about what it costs.",
+"f_steep": "That's too steep. No engine of ours would hold on it. Go around, or pay for a tunnel.",
+"f_tight": "That bend's too sharp. She'd jump it at walking pace. Give the curve more room.",
+"f_ok": "That'll do. I've seen worse, drawn by men with diplomas.",
+"f_built": "There it is. Your own rails. Go easy on the first run. The ground's still settling.",
+"f_far": "You're a long way from any track out here. Beautiful, isn't it? Costs a fortune."
 }

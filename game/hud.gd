@@ -148,10 +148,17 @@ func _paint() -> void:
 	if game.st.d.job != null and game.st.d.job.g == "people":
 		var cp := Rect2(W - 46 - 262, 154, 262, 40); panel(cp); var cf: float = game.comfort; txt(Vector2(cp.position.x + 14, cp.position.y + 27), "Comfort %d%%" % int(cf), 20, D.GREEN if cf > 85 else (D.BRASS if cf > 62 else D.RED)); txt(Vector2(cp.end.x - 14, cp.position.y + 27), "%d aboard" % int(game.st.d.job.pax.n), 19, D.DIM, 2, F5)
 	# route strip
-	var rs := Rect2(536, 18, W - 536 - 306, 62); panel(rs); var a := rs.position.x + 26; var b := rs.end.x - 26; var ry := rs.position.y + 40; var LEN: float = world.track.length; draw_line(Vector2(a, ry), Vector2(b, ry), Color(1, 1, 1, .25), 4, true)
-	for q in world.info.stations: var x := lerpf(a, b, q.s / LEN); var tgt: bool = game.st.d.job != null and game.st.d.job.to == q.id; draw_circle(Vector2(x, ry), 7, D.EMBER if tgt else D.CREAM, true, -1, true); txt(Vector2(x, ry - 14), q.name, 17, D.CREAM if tgt else D.DIM, 1, F5)
-	for q in game.traffic.ag: var ax := lerpf(a, b, q.s / LEN) if q.mode in ["run", "back", "broken"] else lerpf(a, b, game.traffic.S(q.at).s / LEN); draw_circle(Vector2(ax, ry + (0 if q.mode == "run" else 11)), 5, D.GREEN if q.own else D.RED, true, -1, true)
-	var tx := lerpf(a, b, s / LEN); var dd := float(tr.dir()); draw_colored_polygon(PackedVector2Array([Vector2(tx + 13 * dd, ry), Vector2(tx - 9 * dd, ry - 10), Vector2(tx - 9 * dd, ry + 10)]), D.BRASS)
+	var rs := Rect2(536, 18, W - 536 - 306, 62); panel(rs); var a := rs.position.x + 40; var b := rs.end.x - 40; var ry := rs.position.y + 40; var lo := s; var hi := s; var j = game.st.d.job      # only the part of the line this trip is about
+	var L: Array = world.info.stations; if j != null: var q: Dictionary = game.station(j.to); lo = minf(lo, q.s); hi = maxf(hi, q.s); q = game.station(j.from); lo = minf(lo, q.s); hi = maxf(hi, q.s)
+	var pad := maxf(900.0, (hi - lo) * .08); lo -= pad; hi += pad; draw_line(Vector2(rs.position.x + 12, ry), Vector2(rs.end.x - 12, ry), Color(1, 1, 1, .25), 4, true); var lx := -1e9
+	for q in L:
+		if q.s < lo or q.s > hi: continue
+		var x := remap(q.s, lo, hi, a, b); var tgt: bool = j != null and j.to == q.id; draw_circle(Vector2(x, ry), 7, D.EMBER if tgt else D.CREAM, true, -1, true); var w := F5.get_string_size(q.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x * .5
+		if x - w > lx + 8.0 or tgt: txt(Vector2(clampf(x, rs.position.x + w + 8, rs.end.x - w - 8), ry - 14), q.name, 17, D.CREAM if tgt else D.DIM, 1, F5); lx = x + w
+	if world.route == "main":
+		for q in game.traffic.ag:
+			var qs: float = q.s if q.mode in ["run", "back", "broken"] else game.traffic.S(q.at).s; if qs > lo and qs < hi: draw_circle(Vector2(remap(qs, lo, hi, a, b), ry + (0 if q.mode == "run" else 11)), 5, D.GREEN if q.own else D.RED, true, -1, true)
+	var tx := remap(s, lo, hi, a, b); var dd := float(tr.dir()); draw_colored_polygon(PackedVector2Array([Vector2(tx + 13 * dd, ry), Vector2(tx - 9 * dd, ry - 10), Vector2(tx - 9 * dd, ry + 10)]), D.BRASS)
 	_btn("pause", "pause", ""); _btn("phone", "phone", "", false, D.CREAM if not game.trouble else D.RED); _btn("view", "cam", "")
 	panel(Rect2(W - 46 - 262, 86, 262, 62 if game.st.d.job != null else 38)); var hh := int(world.hour); txt(Vector2(W - 60, 113), "%02d:%02d   Day %d   $%d" % [hh, int((world.hour - hh) * 60), int(game.st.d.day), int(game.st.d.cash)], 22, D.CREAM, 2)
 	if game.st.d.job != null:

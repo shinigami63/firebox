@@ -40,9 +40,11 @@ func section_of(s: float) -> int:        # -1 inside station limits
 	for i in world.info.home.size() - 1: if s > S(i).s + 155.0 and s < S(i + 1).s - 155.0: return i
 	return -1
 func player_in(i: int) -> bool:
+	if world.route != "main": return false
 	var c = game.tr.con; if c.veh.is_empty(): return false
 	return section_of(c.veh[0].s + 6.0 * c.dir) == i or section_of(c.veh[-1].s - 6.0 * c.dir) == i
 func player_wants(i: int) -> bool:
+	if world.route != "main": return false
 	var j = game.st.d.job; if game.mode != "drive" or j == null: return false
 	var p: float = game.tr.s_front(); var e: float = game.station(j.to).s; var lo := minf(p, e); var hi := maxf(p, e); return hi > S(i).s + 160.0 and lo < S(i + 1).s - 160.0
 func agent_in(i: int):
@@ -77,7 +79,7 @@ func sim(dt: float) -> void:
 				if a.t <= 0.0: a.mode = "run"
 func _run(a: Dictionary, dt: float) -> void:
 	var c := crew(a); var back: bool = a.mode == "back"; var goal: float = S(a.at if back else a.to).s + a.len * .5 * (a.dir if not back else a.dir); var d: int = -a.dir if back else a.dir; var left: float = (goal - a.s) * d
-	var g: float = world.track.grade_at(clampf(a.s, 20.0, world.track.length - 20.0)) * d; var top: float = game.limit_at(a.s) / 3.6 * lerpf(.86, 1.02, c.skill); if g > .008: top = minf(top, lerpf(6.2, 9.0, c.skill))
+	var g: float = world.routes.main.track.grade_at(clampf(a.s, 20.0, world.routes.main.track.length - 20.0)) * d; var top: float = game.limit_at(a.s) / 3.6 * lerpf(.86, 1.02, c.skill); if g > .008: top = minf(top, lerpf(6.2, 9.0, c.skill))
 	if back: top = 5.0
 	top = minf(top, sqrt(maxf(0.0, 2.0 * .22 * (left - 1.0)))); var acc := .16
 	# somebody in front? stop, and after a while back away
@@ -120,7 +122,7 @@ func loop_pos(s: float, a: Dictionary) -> Vector3:      # main line between stat
 		var k := int(u); var f := u - k; var v := []
 		for q in [-1, 0, 1, 2]: var w: Array = P[clampi(k + q, 0, P.size() - 1)]; v.append(Vector3(w[0], w[1], w[2]))
 		return v[1].cubic_interpolate(v[2], v[0], v[3], f)
-	return world.track.pos(s)
+	return world.routes.main.track.pos(s)
 func frame(ag_: Dictionary, s: float, d: int, half: float) -> Transform3D:
 	var a := loop_pos(s + half * d, ag_); var b := loop_pos(s - half * d, ag_); var x := (a - b).normalized(); var z := x.cross(Vector3.UP).normalized(); return Transform3D(Basis(x, z.cross(x), z), loop_pos(s, ag_) * .5 + (a + b) * .25)
 func _hide(a: Dictionary) -> void:
@@ -136,7 +138,7 @@ func _show(a: Dictionary) -> void:
 func show_all(dt: float) -> void:
 	for a in ag:
 		if a.kinds.is_empty(): continue
-		var hd: float = a.s if a.mode in ["run", "back", "broken"] else S(a.at).s + a.len * .5 * a.dir; var mid: Vector3 = world.track.pos(clampf(hd, 0.0, world.track.length)); var near := mid.distance_to(world.cam_pos) < 950.0
+		var hd: float = a.s if a.mode in ["run", "back", "broken"] else S(a.at).s + a.len * .5 * a.dir; var mid: Vector3 = world.routes.main.track.pos(clampf(hd, 0.0, world.routes.main.track.length)); var near := mid.distance_to(world.cam_pos) < 950.0
 		if near and a.nodes.is_empty(): _show(a)
 		elif not near and not a.nodes.is_empty(): _hide(a)
 		if a.nodes.is_empty(): continue
@@ -148,7 +150,7 @@ func show_all(dt: float) -> void:
 		var b := int(ph / (PI / 2)); if b != a.beat and a.v > .3:
 			a.beat = b; var p: AudioStreamPlayer3D = chuff[ci]; ci = (ci + 1) % 3; p.stream = game.sound.snd("chuff%d" % (absi(b) % 8)); p.global_position = a.nodes[0].global_transform * Vector3(3.9, 4.6, 0); p.volume_db = -3.0; p.pitch_scale = lerpf(.8, 1.02, clampf(a.v / 14.0, 0, 1)) * (.94 if a.own else 1.05); p.play()
 func whistle(a: Dictionary) -> void:
-	if world.track.pos(a.s).distance_to(world.cam_pos) < 1200.0: game.sound.one("whistle_full", world.track.pos(a.s) + Vector3(0, 4, 0), 0.0, 1.10 if not a.own else .92)
+	if world.routes.main.track.pos(a.s).distance_to(world.cam_pos) < 1200.0: game.sound.one("whistle_full", world.routes.main.track.pos(a.s) + Vector3(0, 4, 0), 0.0, 1.10 if not a.own else .92)
 func hit(p_front: float, d: int, v: float):  # did you run into somebody? returns the train
 	for a in ag:
 		if a.mode in ["run", "back", "broken"] and section_of(a.s) >= 0:
