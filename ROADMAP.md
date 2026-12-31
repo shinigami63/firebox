@@ -103,3 +103,4 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - Side work, my call (he left it to me): horses, workshop, cards, rooms or a shop, land. No artificial cap: it is limited by one man's hands, one building or luck, while a railway earns from many trains at once. Early on it may beat a driver's wage; it can't beat a running company.
 - Each kind of work gives something besides money (skill, friends, standing, information) and has its own risk.
 - Other characters have their own work, money and aims too: about a dozen people in depth, the rest lightly. Side work in the first slice: horses and cards.
+- Map size proposed (not confirmed): about 280 km of possible line, 40 villages; sketch in plan_country.jpg. Start region: Millbrook, Pinegate, Highcrag and about 6 villages around them; only today's line exists on day one.
