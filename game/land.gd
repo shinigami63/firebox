@@ -86,7 +86,7 @@ func kind(x: float, z: float) -> Color: return kinds.get_pixel(clampi(int((x / M
 func detail(x: float, z: float, h: float, mt: float, ds: float, pl: float) -> float:
 	var d := maxf(absf(x), absf(z)) - 2048.0; var k := clampf(d / 220.0, 0.0, 1.0) * clampf((h - .3) * .35, 0.0, 1.0)
 	if k <= 0.0: return 0.0
-	return k * (n1.get_noise_2d(x, z) * (5.5 + 9.0 * mt + 4.0 * ds - 3.5 * pl) + (n2.get_noise_2d(x, z) * .5 + .25) * (mt * 62.0 + ds * 16.0) + nm.get_noise_2d(x, z) * .5)
+	return k * (n1.get_noise_2d(x, z) * (5.5 + 9.0 * mt + 4.0 * ds - 3.5 * pl) + (n2.get_noise_2d(x, z) * .5 + .25) * (mt * 120.0 + ds * 22.0) + nm.get_noise_2d(x, z) * .5)
 func ground(x: float, z: float) -> float:      # natural ground, no rails or rivers
 	if absf(x) < 2047.9 and absf(z) < 2047.9: return world.height(x, z)
 	var c := coarse(x, z); var k := kind(x, z); return c + detail(x, z, c, k.a, k.g, k.b)
@@ -194,8 +194,13 @@ func _make(key: Vector3i) -> void:
 			_: a = (n - k) * w; b = (n - k - 1) * w
 		var t := o2 + e * 2; V[t] = V[a] - Vector3(0, dn, 0); N[t] = N[a]; C[t] = C[a]; U[t] = U[a]; t += 1; V[t] = V[b] - Vector3(0, dn, 0); N[t] = N[b]; C[t] = C[b]; U[t] = U[b]
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_COLOR] = C; arr[Mesh.ARRAY_TEX_UV] = U; arr[Mesh.ARRAY_INDEX] = _index(n); var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var im: Image = null; var sp: Image = null
+	if key.z == 256:
+		im = Image.create_from_data(m, m, false, Image.FORMAT_RF, h.to_byte_array()); var sb := PackedByteArray(); sb.resize(w * w * 3)
+		for p in w * w: sb[p * 3] = C[p].r8; sb[p * 3 + 1] = maxi(C[p].g8, int(smoothstep(.45, .7, C[p].a + .1) * 255.0) if C[p].a > .3 else 0); sb[p * 3 + 2] = C[p].b8
+		sp = Image.create_from_data(w, w, false, Image.FORMAT_RGB8, sb)
 	var wa = _water(x0, z0, size, (c - 4.0) * .05) if key.z <= 1024 else null
-	lock.lock(); done.append({key = key, mesh = me, h = h if key.z == 256 else null, lo = lo, hi = hi, water = wa, ver = busy.get(key, 0)}); lock.unlock()
+	lock.lock(); done.append({key = key, mesh = me, h = h if key.z == 256 else null, lo = lo, hi = hi, water = wa, img = im, spl = sp, ver = busy.get(key, 0)}); lock.unlock()
 func forest(x: float, z: float, y: float, steep: float, f: float, ds: float, pl: float, mt: float) -> float:
 	var k := nf.get_noise_2d(x, z) * 1.5 + .10 + (f - .42) * 2.1 - ds * 2.2 - pl * .55; return clampf(k * 2.4 + .25, 0.0, 1.0) * (1.0 - smoothstep(.20, .34, steep)) * (1.0 - smoothstep(560.0, 700.0, y)) * clampf((y - 1.5) * .5, 0, 1)
 func _water(x0: float, z0: float, size: float, up: float):
@@ -253,13 +258,31 @@ func update(dt: float, c: Vector3, fast := false) -> void:
 		room -= 1; busy[q[1]] = stamp; _index(64); _index(32); WorkerThreadPool.add_task(_make.bind(q[1]))
 	if nodes.size() > 230:
 		for k in nodes.keys(): if stamp - int(nodes[k].t) > 15000: _drop(k)
-	_rails(); _trees(fast)
+	_rails(); _trees(fast); _turf()
+var gkey := Vector2i(99999, 0)
+var gh: ImageTexture
+var gs: ImageTexture
+func _turf() -> void:        # the grass around you needs the ground under it: a small picture of the heights nearby
+	var m: ShaderMaterial = world.grass_mat; var out := maxf(absf(cam.x), absf(cam.z)) > 1985.0; m.set_shader_parameter("near_on", 1.0 if out else 0.0); if not out: return
+	var c := Vector2i(int(floorf(cam.x / 256.0)), int(floorf(cam.z / 256.0))); if c == gkey: return
+	var a := Image.create(193, 193, false, Image.FORMAT_RF); var b := Image.create(193, 193, false, Image.FORMAT_RGB8); a.fill(Color(-500, 0, 0)); b.fill(Color(1, 1, 1))
+	for j in 3: for i in 3:
+		var x := c.x + i - 1; var z := c.y + j - 1; var to := Vector2i(i * 64, j * 64)
+		if x >= -8 and x < 8 and z >= -8 and z < 8:
+			if himg == null: himg = Image.create_from_data(world.N, world.N, false, Image.FORMAT_RF, world.hts.to_byte_array())
+			a.blit_rect(himg, Rect2i((x + 8) * 64, (z + 8) * 64, 65, 65), to); b.fill_rect(Rect2i(to, Vector2i(65, 65)), Color(0, 0, 0))
+		else:
+			var r = nodes.get(Vector3i(x, z, 256))
+			if r != null and r.get("img") != null: a.blit_rect(r.img, Rect2i(1, 1, 65, 65), to); b.blit_rect(r.spl, Rect2i(0, 0, 65, 65), to)
+	gkey = c; gh = ImageTexture.create_from_image(a); gs = ImageTexture.create_from_image(b); m.set_shader_parameter("nearh", gh); m.set_shader_parameter("nears", gs); m.set_shader_parameter("nearo", Vector2((c.x - 1) * 256.0, (c.y - 1) * 256.0))
+var himg: Image
 func _install(r: Dictionary) -> void:
 	if nodes.has(r.key): _drop(r.key)
 	var s := float(r.key.z); var mi := MeshInstance3D.new(); mi.mesh = r.mesh; mi.material_override = _mat_for(r.key); mi.position = Vector3(r.key.x * s, 0, r.key.y * s); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if r.key.z == 256 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visible = false; add_child(mi); var wm: MeshInstance3D = null
 	if r.water:
 		wm = MeshInstance3D.new(); wm.mesh = r.water; wm.material_override = world.water_mi.material_override; wm.position = mi.position; wm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; wm.visible = false; add_child(wm)
-	var rec := {mi = mi, wm = wm, t = stamp}; if r.h != null: rec.h = r.h
+	var rec := {mi = mi, wm = wm, t = stamp}
+	if r.h != null: rec.h = r.h; rec.img = r.img; rec.spl = r.spl; gkey = Vector2i(99999, 0)
 	nodes[r.key] = rec
 func _drop(k) -> void:
 	nodes[k].mi.queue_free()
@@ -344,11 +367,12 @@ func _grow(k: Vector2i) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = hash(k); var g := 7.6; var n := int(128.0 / g); var out := {firs = PackedFloat32Array(), leaf = PackedFloat32Array()}; var lo := 1e9; var hi := -1e9
 	for j in n: for i in n:
 		var x := k.x * 128.0 + (i + .5 + rng.randf_range(-.46, .46)) * g; var z := k.y * 128.0 + (j + .5 + rng.randf_range(-.46, .46)) * g; var r := rng.randf(); var r2 := rng.randf(); var r3 := rng.randf(); var r4 := rng.randf(); var kc := kind(x, z); var c := coarse(x, z); if c < 1.5: continue
-		var f := forest(x, z, c, 0.0, kc.r, kc.g, kc.b, kc.a); var lone: bool = r > .9965 - .004 * (1.0 - kc.g) and f < .3
+		var f := forest(x, z, c, 0.0, kc.r, kc.g, kc.b, kc.a); var dry: bool = kc.g > .42; var lone: bool = r > (.985 if dry else .9925) and f < .3
 		if not lone and r > pow(f, 1.3) * .93: continue
 		var y := c + detail(x, z, c, kc.a, kc.g, kc.b); var y2 := coarse(x + 5, z) + detail(x + 5, z, c, kc.a, kc.g, kc.b); var y3 := coarse(x, z + 5) + detail(x, z + 5, c, kc.a, kc.g, kc.b); if absf(y2 - y) + absf(y3 - y) > 5.6 or not clear_of(x, z): continue
-		var fir := r2 < clampf(.30 + (y - 90.0) / 260.0 + kc.a * .5 + (kc.r - .5) * .5 + clampf(-z / 26000.0, -.3, .5), .06, .97) and not lone; var a := r3 * TAU; var B: PackedFloat32Array = out.firs if fir else out.leaf; var w: float; var hh: float; var c0: float; var c1: float; var kd := 0
-		if fir: kd = 0 if r4 < .5 else (1 if r4 < .8 else 2); var sc := rng.randf_range(.62, 1.18); w = [9.66, 7.18, 7.42][kd] * sc; hh = [19.33, 14.38, 14.84][kd] * sc; c0 = kd * .25; c1 = c0 + .125
+		var fir := r2 < clampf(.30 + (y - 90.0) / 260.0 + kc.a * .5 + (kc.r - .5) * .5 + clampf(-z / 26000.0, -.3, .5), .06, .97) and not lone and not dry; var a := r3 * TAU; var B: PackedFloat32Array = out.firs if fir else out.leaf; var w: float; var hh: float; var c0: float; var c1: float; var kd := 0
+		if dry: kd = 1; var sc := rng.randf_range(.14, .42); hh = 11.5 * sc; w = hh * 1.2; c0 = .5; c1 = .75; fir = false
+		elif fir: kd = 0 if r4 < .5 else (1 if r4 < .8 else 2); var sc := rng.randf_range(.62, 1.18); w = [9.66, 7.18, 7.42][kd] * sc; hh = [19.33, 14.38, 14.84][kd] * sc; c0 = kd * .25; c1 = c0 + .125
 		else: kd = 0 if r4 < .8 else 1; var sc := rng.randf_range(.75, 1.25); hh = (16.0 if kd == 0 else 11.5) * sc; w = hh; c0 = kd * .5; c1 = c0 + .25
 		B.append_array([cos(a) * w, 0, -sin(a) * w, x, 0, hh, 0, y - .3, sin(a) * w, 0, cos(a) * w, z, c0, c1, rng.randf(), 0.0]); lo = minf(lo, y); hi = maxf(hi, y + hh)
 		if fir: out.firs = B
