@@ -200,14 +200,22 @@ func _near() -> void:
 			if id != "": for k in game.world.towns.town(id).b:
 				if not DOOR.has(k.m): continue
 				var B: Array = game.world.towns.B[k.m]; var l: Vector3 = k.t.affine_inverse() * w; if absf(l.x) < 1.7 and l.z > B[1] and l.z < B[1] + B[3] + 1.9: act = DOOR[k.m]; act_id = "at_" + k.m; door = k; break
+	if act == "" and not riding and vel < .3 and shore(wp()): act = "Fish here"; act_id = "fish"
+var shore_at := Vector3.INF
+var shore_is := false
+func shore(w: Vector3) -> bool:        # is there water a step or two ahead
+	if w.distance_to(shore_at) < 1.5: return shore_is
+	shore_at = w; shore_is = false; for a in 8: var p := w + Vector3(cos(a * PI / 4), 0, sin(a * PI / 4)) * 5.0; if game.world.wet(p.x, p.z): shore_is = true
+	return shore_is
 var door: Dictionary = {}
-const DOOR := {"hotel": "Go into the hotel", "house0": "Knock on the door", "house1": "Knock on the door", "house2": "Knock on the door", "house3": "Knock on the door", "farm": "Knock on the door", "smithy": "Look into the smithy", "church": "Go into the church", "warehouse": "Ask at the warehouse", "elevator": "Ask at the elevator"}
+const DOOR := {"hotel": "Go into the hotel", "house0": "Knock on the door", "house1": "Knock on the door", "house2": "Knock on the door", "house3": "Knock on the door", "farm": "Knock on the door", "smithy": "Look into the smithy", "church": "Go into the church", "sawmill": "Ask at the sawmill", "mine": "Ask at the mine", "warehouse": "Ask at the warehouse", "elevator": "Ask at the elevator"}
 func do_act() -> void:
 	if act_id == "": return
 	if act_id == "cab":
 		if game.st.d.job != null: board()
 		else: game.hud_say("No load yet. Ask Ada Finch inside")
 		return
+	if act_id == "fish": stick = Vector2.ZERO; pad.stick_id = -1; game.pages.fish(); return
 	if act_id == "horse":
 		if riding: dismount()
 		else: mount()

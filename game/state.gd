@@ -35,6 +35,7 @@ const UP := [
 	{id = "high", name = "High-pressure boiler", cost = 2400, need = "super", what = "195 psi. Turns her into a true mountain engine."}]
 var path := "user://save.json"      # tests use their own file, never the player's
 var d := {}
+var biz_income: Callable
 var life = null              # the living country
 static var places: Array = []
 static var railed: Array = []
@@ -45,7 +46,7 @@ func begin_life() -> void:
 	else: life.D = d.life
 func fresh() -> void:
 	d = {v = 1, cash = 600.0, loan = 2400.0, credit = 3900.0, day = 1, hour = 7.6, at = "millbrook", rep = 10.0, parts = {"boiler": .80, "pipes": .64, "valves": .68, "bearings": .72, "wheels": .82, "brakes": .80}, oil = .7, own = true, insured = false, tom_back = 0, loadkm = 0.0, coal = 2400.0, water = 8500.0, sand = 1.0, ups = [], coaches = 0, cars = {"third": 0, "second": 0, "first": 0}, fares = {"third": 1.0, "second": 1.0, "first": 1.0}, trust = 50.0, fireman = false, livery = 0, market = {}, trips = 0, km = 0.0, earned = 0.0, tut = 0, said = {}, log = [], job = null, jobs = [], contract = null, offer = null, met = {}, last_done = "", fleet = [], crew = [], looking = [], looked = 0, couple = -1, news = [], hist = [], quality = 1, stats = {best = 0.0}}
-	d.merge({life = {}, me = {f = "Jack", l = "Harlan", s = "m", b = 1.0 - 21.0 * 4.8, model = "hero", rest = .9, hp = 1.0, mood = .7, sp = "", kids = [], home = "", ate = 1, away = 0, son = true}, bag = {}, houses = {}, staff = [], book = [], horse = null, father = null, lines = [], stakes = []}, true)
+	d.merge({life = {}, me = {f = "Jack", l = "Harlan", s = "m", b = 1.0 - 21.0 * 4.8, model = "hero", rest = .9, hp = 1.0, mood = .7, sp = "", kids = [], home = "", ate = 1, away = 0, son = true}, bag = {}, houses = {}, staff = [], book = [], horse = null, father = null, lines = [], stakes = [], biz = {}, stock = {}}, true)
 	for g in GOODS: d.market[g] = {"millbrook": 1.0, "pinegate": 1.0, "highcrag": 1.0} if not GOODS[g].from.is_empty() else {}
 func has_save() -> bool: return FileAccess.file_exists(path)
 func load_() -> bool:
@@ -132,6 +133,8 @@ func make_jobs(st: Array, seedv := -1) -> void:
 func _far(others: Array, here: Dictionary, r: RandomNumberGenerator, near: bool, g := "") -> Dictionary:     # mostly the neighbours, sometimes the other end of the country
 	var L := others.duplicate(); if life != null and g != "" and g != "mail": var U := L.filter(func(q): return life._need(q.id, g) > .4 and price(g, q.id) > .7); if U.size(): L = U
 	L.sort_custom(func(a, b): return absf(a.s - here.s) < absf(b.s - here.s)); return L[r.randi() % (mini(3, L.size()) if near else L.size())]
+func own_job(g: String, tons: float, here: Dictionary, to: Dictionary) -> Dictionary:      # your own goods on your own train: no freight, but the load is yours to sell
+	var r := RandomNumberGenerator.new(); r.randomize(); var j := _job(g, here, to, r); j.cars = clampi(int(ceilf(tons / j.t)), 1, 7); j.t = minf(j.t, tons / j.cars); j.pay = 0.0; j.bonus = 0.0; j.mine = true; j.mins = int(j.mins * 1.4); return j
 func make_people(st: Array) -> void:      # new ticket prices, new sales
 	d.jobs = d.jobs.filter(func(j): return j.g != "people"); var keep: Array = d.jobs; make_jobs(st); d.jobs = d.jobs.filter(func(j): return j.g == "people") + keep
 func make_offer(st: Array) -> void:      # a shipper wants a run of loads
@@ -145,11 +148,13 @@ func make_offer(st: Array) -> void:      # a shipper wants a run of loads
 func _job(g: String, a: Dictionary, b: Dictionary, r: RandomNumberGenerator) -> Dictionary:
 	var up: bool = b.s > a.s; var km: float = absf(b.s - a.s) / 1000.0; var top := 2 + int(d.rep / 18.0) + (0 if up else 1); var cars := r.randi_range(2, clampi(top + 1, 3, 7)); if g == "mail": cars = 1
 	if g == "people": cars = coaches()
-	var G: Dictionary = GOODS[g]; var p := price(g, b.id); var pay: float = (45.0 + G.rate * G.t * cars * (km if km < 14.0 else 14.0 + (km - 14.0) * .72) * .56) * p * r.randf_range(.94, 1.1) * (1.18 if up else 1.0) * (1.0 + d.rep / 400.0)
+	var G: Dictionary = GOODS[g]; var p := price(g, b.id); var pay: float = (45.0 + G.rate * G.t * cars * (km if km < 14.0 else km * 1.12) * .56) * p * r.randf_range(.94, 1.1) * (1.18 if up else 1.0) * (1.0 + d.rep / 400.0)
 	if not d.get("own", true): pay *= .27
 	var mins := int((km * (1.85 if up else 1.55) + 4.0) * r.randf_range(1.0, 1.2) - (0.0 if g != "mail" else 1.0))
 	return {route = b.get("route", "main"), g = g, from = a.id, to = b.id, toname = b.name, cars = cars, t = G.t, pay = roundf(pay / 5.0) * 5.0, mins = maxi(mins, 7), bonus = roundf(pay * (.35 if g in ["mail", "people"] else .2) / 5.0) * 5.0, km = km, up = up}
 func deliver(j: Dictionary) -> void:
+	if j.get("mine", false):
+		var S: Dictionary = d.stock.get(j.to, {}); S[j.g] = float(S.get(j.g, 0.0)) + j.cars * j.t; d.stock[j.to] = S; note("%d t of your %s reached %s." % [int(j.cars * j.t), GOODS[j.g].name.to_lower(), j.toname]); return
 	if life != null:
 		if not j.g in ["mail", "people"]:
 			var bare: bool = life.D.t.has(j.to) and life.D.t[j.to].short == j.g; life.take(j.g, j.from, j.cars * j.t); life.deliver(j.g, j.to, j.cars * j.t)
@@ -180,6 +185,9 @@ func _lives() -> void:                   # one day for everybody, and for your o
 	for w in d.staff.duplicate():
 		if P(w.id).is_empty(): d.staff.erase(w)
 		else: charge(w.wage, "Wages: %s" % life.full(P(w.id))); P(w.id).c += w.wage; P(w.id).u = minf(100, P(w.id).u + .3)
+	if biz_income.is_valid():
+		for k in d.biz:
+			var b: Dictionary = d.biz[k]; var inc: float = roundf(biz_income.call(b.t, b.m)); if inc != 0.0: money(inc, "The %s in %s" % [b.m, life.nm(b.t)]); b.earned = float(b.earned) + inc
 	if d.horse != null and not d.horse.own:
 		if d.cash >= 2.0: money(-2.0, "Horse hire")
 		else: d.horse = null; note("The stable took the hired horse back.")

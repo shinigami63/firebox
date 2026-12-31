@@ -66,7 +66,7 @@ func version_text() -> String:
 	var b: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://build.json")); return "Version %s (build %d)" % [b.name, int(b.content)]
 func _ready() -> void:
 	if FileAccess.file_exists("/storage/emulated/0/Android/data/com.shinigami63.firebox/files/quiet.txt"): AudioServer.set_bus_mute(0, true)      # self-tests make no noise
-	Engine.max_fps = 30; Kit.setup(); lines = JSON.parse_string(FileAccess.get_file_as_string("res://voice/lines.json")); get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	Engine.max_fps = 45; Kit.setup(); lines = JSON.parse_string(FileAccess.get_file_as_string("res://voice/lines.json")); get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	var cl := CanvasLayer.new(); cl.layer = 9; add_child(cl); splash = load("res://game/splash.gd").new(); cl.add_child(splash)
 	fade = ColorRect.new(); fade.color = Color(0, 0, 0, 0); fade.visible = false; fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(fade)
 	if not st.load_(): st.fresh()
@@ -79,7 +79,7 @@ func _ready() -> void:
 	cam = Camera3D.new(); cam.far = 26000; cam.near = .08; cam.fov = 62; add_child(cam); cam.make_current()
 	voice = AudioStreamPlayer.new(); voice.bus = "Voice"; add_child(voice); voice.finished.connect(_voice_done)
 	var hl := CanvasLayer.new(); hl.layer = 2; add_child(hl); hud = Hud.new(); hud.tr = tr; hud.world = world; hud.game = self; hl.add_child(hud); hud.pressed.connect(_press); hud.visible = false
-	ui = Ui.new(); ui.game = self; add_child(ui); pages = load("res://game/pages.gd").new(); pages.setup(self); foot = load("res://game/foot.gd").new(); add_child(foot); foot.setup(self); traffic = load("res://game/traffic.gd").new(); add_child(traffic); traffic.setup(self); crowd = load("res://game/crowd.gd").new(); add_child(crowd); crowd.game = self; quality(int(st.d.quality)); st.apply(tr.steam); tr.livery = LIVERY[int(st.d.livery)]; _stand(); world.update(1.0, tr.loco_tf().origin, 9999); await get_tree().process_frame; await get_tree().process_frame
+	ui = Ui.new(); ui.game = self; add_child(ui); pages = load("res://game/pages.gd").new(); pages.setup(self); st.biz_income = pages.biz_income; foot = load("res://game/foot.gd").new(); add_child(foot); foot.setup(self); traffic = load("res://game/traffic.gd").new(); add_child(traffic); traffic.setup(self); crowd = load("res://game/crowd.gd").new(); add_child(crowd); crowd.game = self; quality(int(st.d.quality)); st.apply(tr.steam); tr.livery = LIVERY[int(st.d.livery)]; _stand(); world.update(1.0, tr.loco_tf().origin, 9999); await get_tree().process_frame; await get_tree().process_frame
 	await _warm(); splash.done(); to_title(false); ui.root.modulate.a = 0.0; var tw := create_tween(); tw.tween_interval(.6); tw.tween_property(ui.root, "modulate:a", 1.0, .5); _probe()
 func _warm() -> void:
 	splash.set_p("Raising steam", .92); var keep := world.hour; tr.steam.psi = 165.0; tr.steam.chest = 60.0; tr.whistle = true; tr.steam.safety = true; hud.visible = true; mode = "warm"
@@ -218,6 +218,9 @@ func _keep() -> void:
 	var s := tr.steam; st.d.parts = s.parts.duplicate(); st.d.oil = s.oil; st.d.coal = s.tender_coal; st.d.water = s.tender_water; st.d.sand = s.sand_left; st.d.hour = world.hour; st.d.day = world.day
 	if mode == "drive" and st.d.job != null: st.d.run = {s = tr.s_front(), psi = s.psi, water = s.water, fire = s.fire, heat = s.heat, tender_water = s.tender_water, tender_coal = s.tender_coal, sand_left = s.sand_left, broken = s.broken, hot = s.hot, plug_blown = s.plug_blown, rough = rough}
 	st.save()
+func ship_own(g: String, here: Dictionary, to: Dictionary) -> void:
+	var S: Dictionary = st.d.stock[st.d.at]; var tn: float = minf(float(S[g]), 90.0); S[g] = float(S[g]) - tn; if S[g] < .5: S.erase(g)
+	accept(st.own_job(g, tn, here, to))
 func accept(j: Dictionary) -> void:
 	if not st.d.own: var S := tr.steam; S.tender_coal = S.coal_cap; S.tender_water = S.water_cap; S.sand_left = 1.0; S.oil = 1.0; for q in S.parts: S.parts[q] = maxf(S.parts[q], .74)
 	hush(); ui.solo = ""; ui.close(); var k := j.duplicate(); k.left = float(j.mins); k.second = int(st.d.couple); st.d.couple = -1; st.d.job = k; st.d.jobs = []; st.d.erase("run"); rough = 0.0; comfort = 100.0; acc_s = 0.0; v_prev = 0.0; busy_doors = 0.0; derailed = false; st.d.pushed = 0
@@ -595,7 +598,7 @@ func _teach(dt: float, v: float, kmh: float) -> void:
 var crash: Node3D
 func _derail(why: String, burst := false) -> void:
 	if derailed: return
-	derailed = true; mode = "crash"; hud.visible = false; hush(); ui.close(); tr.steam.regulator = 0; tr.whistle = false; tr.bell_on = false; tr.repaint()
+	print("DERAIL ", why, " s ", tr.s_front(), " v ", tr.con.speed(), " side ", side_g); derailed = true; mode = "crash"; hud.visible = false; hush(); ui.close(); tr.steam.regulator = 0; tr.whistle = false; tr.bell_on = false; tr.repaint()
 	var p: float = tr.s_front(); var a: Vector3 = world.track.frame(p - 12.0 * tr.dir(), tr.dir()).basis.x; var b: Vector3 = world.track.frame(p + 12.0 * tr.dir(), tr.dir()).basis.x; var turn: float = a.cross(b).y; var sgn := 1.0 if turn > .002 else (-1.0 if turn < -.002 else (1.0 if randf() < .5 else -1.0))
 	crash = load("res://game/crash.gd").new(); add_child(crash); crash.begin(self, sgn, burst); shake = 2.2
 	crash.finished.connect(func(info): _wreck(why, info)); await get_tree().create_timer(1.6).timeout; say("derail" if not burst else "v_burst", true)

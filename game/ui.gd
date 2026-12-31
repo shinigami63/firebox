@@ -35,7 +35,7 @@ func _ready() -> void:
 func caption(t: String) -> void:
 	if t == "": bubble.visible = false; sub.text = ""; return
 	var pre: String = game.saying.get_slice("_", 0) if game else ""; var at := AtlasTexture.new(); at.atlas = load("res://ui/p_%s.jpg" % face_of) if pre.begins_with("~") and ResourceLoader.exists("res://ui/p_%s.jpg" % face_of) else load("res://ui/%s.jpg" % {"c": "p_clerk", "m": "p_master", "b": "p_banker", "k": "p_mech"}.get(pre, "advisor")); at.region = Rect2(0, 0, at.atlas.get_width(), at.atlas.get_height()) if pre in ["c", "m", "b", "k"] or pre.begins_with("~") else Rect2(270, 60, 400, 400); face.texture = at
-	bubble.visible = t != ""; sub.text = t; bubble.reset_size(); await get_tree().process_frame; bubble.reset_size(); var W := root.size.x; var off := kind == "office"; var side := kind in ["crash", "result"]; sub.custom_minimum_size.x = W * .36 - 190 if off else (240.0 if side else 560.0); bubble.reset_size(); await get_tree().process_frame; bubble.reset_size(); bubble.position = Vector2(40 if off else 22, root.size.y - bubble.size.y - 16) if off or side else Vector2((W - bubble.size.x) * .5, 92 if kind == "" else root.size.y - bubble.size.y - 14)
+	bubble.visible = t != ""; sub.text = t; bubble.reset_size(); await get_tree().process_frame; bubble.reset_size(); var W := root.size.x; var off := kind in ["office", "map"]; var side := kind in ["crash", "result"]; sub.custom_minimum_size.x = W * .36 - 190 if off else (240.0 if side else 560.0); bubble.reset_size(); await get_tree().process_frame; bubble.reset_size(); bubble.position = Vector2(40 if off else 22, root.size.y - bubble.size.y - 16) if off or side else Vector2((W - bubble.size.x) * .5, 92 if kind == "" else root.size.y - bubble.size.y - 14)
 func lab(t: String, fs := 23, c := D.CREAM, f: Font = null) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_size_override("font_size", fs); l.add_theme_color_override("font_color", c); if f: l.add_theme_font_override("font", f)
 	return l
@@ -103,6 +103,15 @@ func _jobs() -> void:
 			for st_ in [[-.1, "-"], [0, ""], [.1, "+"]]:
 				if st_[1] == "": var pl := lab("$%.2f to Highcrag" % (C.fare * 11.0 * d.fares[c]) if d.at == "millbrook" else "$%.2f for 11 km" % (C.fare * 11.0 * d.fares[c]), 21, D.CREAM, F7); pl.custom_minimum_size.x = 190; pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; fh.add_child(pl)
 				else: var fb := btn(st_[1], func(): d.fares[c] = clampf(float(d.fares[c]) + st_[0], .5, 1.8); game.st.make_people(game.world.reach(d.at)); office(), false, (st_[0] < 0 and d.fares[c] > .55) or (st_[0] > 0 and d.fares[c] < 1.75)); fb.custom_minimum_size = Vector2(56, 46); fh.add_child(fb)
+	var mine: Dictionary = d.stock.get(d.at, {})
+	if d.own and not mine.is_empty():
+		body.add_child(lab("Your own goods, waiting here", 23, D.CREAM, F7))
+		for g in mine:
+			var r := row(); body.add_child(r); var v := vb(8); r.add_child(v); v.add_child(lab("%d t of %s" % [int(mine[g]), game.st.GOODS[g].name.to_lower()], 25, D.CREAM, F7)); var fl := HFlowContainer.new(); fl.add_theme_constant_override("h_separation", 8); fl.add_theme_constant_override("v_separation", 8); v.add_child(fl); var R: Array = game.world.reach(d.at); var h0: Dictionary = R.filter(func(q): return q.id == d.at)[0]
+			if game.st.life._need(d.at, g) > .4: fl.add_child(btn("Sell here  $%.1f a ton" % game.pages.ton(g, d.at), func(): game.pages.trade(d.at, g, -400.0); office(), true))
+			for q in R:
+				if q.id == d.at or (game.st.life._need(q.id, g) < .4 and not game.pages.has_store(q.id)): continue
+				fl.add_child(btn("%s  $%.1f a ton" % [q.name, game.pages.ton(g, q.id)], func(): game.ship_own(g, h0, q)))
 	for j in d.jobs:
 		var G: Dictionary = game.st.GOODS[j.g]; var tare: float = game.tare(G.car); var tn: float = j.cars * (j.t + tare); var hard: bool = j.up and tn > lim; var no: bool = j.g == "people" and game.st.coaches() < 1
 		var r := row(); body.add_child(r); var h := hb(16); r.add_child(h); var a := vb(2); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a)

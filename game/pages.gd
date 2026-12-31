@@ -152,7 +152,7 @@ func place(k: String) -> void:
 func saloon(nm: String) -> void:
 	open("saloon", nm, "Open until late"); offer("A hot meal", "Stew, bread and a drink. You'll feel it tomorrow if you skip it.", "$0.60", func(): if pay(.6, "Meal"): me().ate = int(st().d.day); me().rest = minf(1.0, me().rest + .06); game._pass(.6); say_as("barkeep", one("bar_")); saloon(nm))
 	offer("Buy a round and listen", "People talk when their hands are full.", "$1.50", func(): if pay(1.5, "A round of drinks"): game._pass(.8); rumour())
-	head("Cards tonight"); for s in [2.0, 10.0, 50.0]: offer("Sit in for %s" % cash(s), ["Farmhands and small coins.", "People who count cards badly.", "Quiet men with clean hands."][[2.0, 10.0, 50.0].find(s)], "Play", func(): cards(s), st().d.cash >= s, false)
+	own_row(game.foot.here(), game.foot.under[3], func(): saloon(nm)); head("Cards tonight"); for s in [2.0, 10.0, 50.0]: offer("Sit in for %s" % cash(s), ["Farmhands and small coins.", "People who count cards badly.", "Quiet men with clean hands."][[2.0, 10.0, 50.0].find(s)], "Play", func(): cards(s), st().d.cash >= s, false)
 func rumour() -> void:
 	var t: String = game.foot.here(); var L := []
 	for q in life().places:
@@ -191,8 +191,9 @@ func store(nm: String) -> void:
 	offer("Survey stakes, bundle of 20", "To mark out a line of your own. You have %d." % bag("stakes"), cash(6.0 * m), func(): if pay(6.0 * m, "Survey stakes"): put("stakes", 20); store(nm))
 	offer("Food for three days", "Bread, beans, coffee, bacon. You have %d days." % bag("food"), cash(1.2 * clampf(life().price("grain", t), .7, 2.4)), func(): if pay(1.2 * clampf(life().price("grain", t), .7, 2.4), "Food"): put("food", 3); store(nm))
 	for k in GIFTS: offer(GIFTS[k][0], "You have %d." % bag(k), cash(GIFTS[k][1] * m), func(): if pay(GIFTS[k][1] * m, GIFTS[k][0]): put(k, 1); store(nm), not (bare and k != "flowers"), false)
+	own_row(t, game.foot.under[3], func(): store(nm))
 func stable() -> void:
-	var H = st().d.get("horse"); var t: String = game.foot.here(); open("stable", "Livery stable", "Horses for hire and for sale")
+	var H = st().d.get("horse"); var t: String = game.foot.here(); open("stable", "Livery stable", "Horses for hire and for sale"); own_row(t, game.foot.under[3], stable)
 	if H != null:
 		offer("Your %s, %s" % [H.coat, H.name], "Hired until the end of day %d." % int(H.until) if not H.own else "She's yours. Fed and stabled wherever you leave her.", "Sell " + cash(H.price * .7) if H.own else "Hand back", _hand_back)
 		if H.own == false: offer("Buy her", "She knows you by now.", cash(H.price), func(): if pay(H.price, "Bought %s" % H.name): H.own = true; stable(), st().d.cash >= H.price)
@@ -213,7 +214,7 @@ func _bring() -> void:
 	H.x = w.x; H.z = w.z; if not H.has("yaw"): H.yaw = 0.0
 	game.foot._horse()
 func hotel(nm: String) -> void:
-	open("hotel", nm, "Rooms by the night"); offer("A room until morning", "A real bed. You wake at six.", "$1", func(): if pay(1.0, "A night at the %s" % nm): sleep(.92))
+	open("hotel", nm, "Rooms by the night"); own_row(game.foot.here(), game.foot.door, func(): hotel(nm)); offer("A room until morning", "A real bed. You wake at six.", "$1", func(): if pay(1.0, "A night at the %s" % nm): sleep(.92))
 	if game.foot.pos.length() > 700.0: offer("The mail coach back to your train", "%s, %d km." % [game.station(st().d.at).name, int(game.foot.pos.length() / 1000.0)], "$2", func(): if pay(2.0, "Mail coach"): coach())
 func coach() -> void: ui.close(); game._fade(func(): game._pass(game.foot.pos.length() / 9000.0); game.foot._tie_up() if game.foot.horse else null; game.foot.pos = Vector2(game.foot.cab_point().x, 6.0); game.foot.gy = game.foot.floor_at(game.foot.pos)[0]; game.world.update(1.0, game.foot.wp(), 9999))
 func sleep(q: float) -> void:
@@ -237,8 +238,8 @@ func house(t: String, q: Dictionary) -> void:
 func _sell(key: String, v: float) -> void:
 	st().d.houses.erase(key); st().money(v, "Sold a house"); if me().home == key: me().home = ""
 func _home_of(t: String, p: Dictionary) -> int:
-	var ho: Array = game.world.towns.town(t).b.filter(func(q): return q.m.begins_with("house") or q.m == "farm"); var k: String = p.id; if p.sp != "" and p.sp != "me": k = min(p.id, p.sp)
-	elif p.j == "child" and p.par.size(): var a: String = p.par[0]; if a != "me" and not P(a).is_empty(): k = min(a, P(a).sp) if P(a).sp != "" and P(a).sp != "me" else a
+	var ho: Array = game.world.towns.town(t).b.filter(func(q): return q.m.begins_with("house") or q.m == "farm"); var k: String = p.id; if p.sp != "" and p.sp != "me": k = p.id if p.id < p.sp else p.sp
+	elif p.j == "child" and p.par.size(): var a: String = p.par[0]; if a != "me" and not P(a).is_empty(): k = P(a).sp if P(a).sp != "" and P(a).sp != "me" and P(a).sp < a else a
 	return int(ho[absi(hash(k)) % ho.size()].i) if ho.size() else -1
 func _family_to(t: String) -> void:
 	var s := P(me().sp); s.t = t; for k in s.kid: if not P(k).is_empty() and life().age(P(k)) < 17: P(k).t = t
@@ -254,7 +255,7 @@ func _box(t: String) -> void:
 	life().D.t[t].u = minf(100, float(life().D.t[t].u) + 2.0); church(t)
 	for p in life().here(t): p.u += .6
 func market(t: String, nm: String) -> void:
-	open("market", nm, "%s, %d people" % [life().nm(t), int(life().D.t[t].pop)]); var T: Dictionary = life().D.t[t]; text(["People are leaving.", "Times are hard here.", "They get by.", "Business is good.", "The place is booming."][clampi(int(T.good * 6.0), 0, 4)], D.CREAM, 24); var L := []
+	open("market", nm, "%s, %d people" % [life().nm(t), int(life().D.t[t].pop)]); own_row(t, game.foot.door, func(): market(t, nm)); var T: Dictionary = life().D.t[t]; text(["People are leaving.", "Times are hard here.", "They get by.", "Business is good.", "The place is booming."][clampi(int(T.good * 6.0), 0, 4)], D.CREAM, 24); var L := []
 	for g in life().EATS.keys() + ["logs", "ore", "copper"]:
 		var n: float = life()._need(t, g); var mk: float = float(life().MAKES[life().kind(t)].get(g, 0.0)); if n > .3 or mk > 0: L.append([g, n, mk, float(T.stock.get(g, 0.0)), life().price(g, t)])
 	L.sort_custom(func(a, b): return a[4] > b[4])
@@ -262,7 +263,58 @@ func market(t: String, nm: String) -> void:
 		var h: HBoxContainer = ui.hb(12); body.add_child(h); var l: Label = ui.lab(st().GOODS[e[0]].name, 22, D.CREAM, ui.F7); l.custom_minimum_size.x = 190; h.add_child(l)
 		var w: Label = ui.lab(("makes %d t a day, " % int(e[2]) if e[2] > 0 else "") + "%d t in store" % int(e[3]) + (", %d days" % int(e[3] / e[1]) if e[1] > .3 and e[2] < e[1] else ""), 20, D.DIM); w.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(w)
 		h.add_child(ui.lab("%d%%" % int(e[4] * 100), 22, D.GREEN if e[4] > 1.15 else (D.RED if e[4] < .8 else D.CREAM), ui.F7))
+		if (has_store(t) or held(t, e[0]) > 0.0) and VALUE.has(e[0]):
+			var h2: HBoxContainer = ui.hb(8); body.add_child(h2); var l2: Label = ui.lab("%s a ton. You hold %d t" % [cash(ton(e[0], t)), int(held(t, e[0]))], 20, D.BRASS if held(t, e[0]) > 0 else D.DIM); l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h2.add_child(l2)
+			for q in [[-20.0, "Sell 20"], [20.0, "Buy 20"]]: var bb: Button = ui.btn(q[1], func(): trade(t, e[0], q[0]); market(t, nm), false, held(t, e[0]) > 0 if q[0] < 0 else (e[3] > 1.0 and has_store(t))); bb.custom_minimum_size = Vector2(110, 48); h2.add_child(bb)
 	text("100% is the usual price.")
+# ---------- owning things: a business in town, a warehouse, and trade of your own
+const VALUE := {"grain": 9.0, "goods": 60.0, "tools": 110.0, "logs": 4.0, "lumber": 14.0, "coal": 3.2, "ore": 4.0, "cattle": 45.0, "fish": 50.0, "copper": 22.0, "salt": 8.0, "imports": 90.0}      # dollars a ton at the usual price
+const BIZ := {"saloon": 1800.0, "store": 2400.0, "stable": 1300.0, "hotel": 3600.0, "smithy": 1100.0, "warehouse": 900.0, "sawmill": 5200.0, "mine": 11000.0, "elevator": 2600.0}
+func ton(g: String, t: String) -> float: return VALUE.get(g, 10.0) * life().price(g, t)
+func biz_income(t: String, m: String) -> float:       # a day, after wages
+	var T: Dictionary = life().D.t[t]; var k: float = T.pop / 330.0
+	match m:
+		"saloon": return 26.0 * k * (T.good * 1.7 - .25)
+		"store": return 34.0 * k * (T.good * 1.6 - .2) * (.2 if T.short == "goods" else 1.0)
+		"stable": return 15.0 * k * (.4 + T.good)
+		"hotel": return 46.0 * k * (T.good * 1.7 - .35) * (1.0 if life().rail.has(t) else .3)
+		"smithy": return 14.0 * k * (.3 + T.good) * (.5 if T.short in ["coal", "tools"] else 1.0)
+		"sawmill", "mine": return float(T.made) * (95.0 if m == "sawmill" else 190.0) * (T.good * 1.9 - .45)
+		"elevator": return 30.0 * k * T.good
+	return 0.0
+func own_row(t: String, q, back: Callable) -> void:       # the line on every page of a place that can be bought
+	if q == null or q.is_empty() or not BIZ.has(q.m): return
+	var k := "%s/%d" % [t, int(q.i)]; var O: Dictionary = st().d.biz; var pr: float = roundf(BIZ[q.m] * clampf(.5 + life().D.t[t].good, .6, 1.5) / 50.0) * 50.0; var inc := biz_income(t, q.m); var what := "About %s a day after wages, as things are now." % cash(roundf(inc)) if q.m != "warehouse" else "Room for 400 tons of your own goods. Buy when it's cheap, sell when it's short."
+	if O.has(k): offer("This is yours", what if q.m == "warehouse" else what + " It has made you %s." % cash(roundf(O[k].earned)), "Sell %s" % cash(pr * .85), func(): O.erase(k); st().money(pr * .85, "Sold the %s in %s" % [q.m, life().nm(t)]); back.call(), true, false)
+	else: offer("Buy the %s" % q.m, what, cash(pr), func(): if pay(pr, "Bought the %s in %s" % [q.m, life().nm(t)]): O[k] = {m = q.m, t = t, earned = 0.0}; st().d.book.append([int(st().d.day), "biz", "You bought the %s in %s." % [q.m, life().nm(t)], ""]); back.call(), st().d.cash >= pr, false)
+func has_store(t: String) -> bool: return st().d.biz.values().any(func(b): return b.t == t and b.m in ["warehouse", "elevator"])
+func held(t: String, g := "") -> float:
+	var S: Dictionary = st().d.stock.get(t, {}); if g != "": return float(S.get(g, 0.0))
+	var a := 0.0; for k in S: a += float(S[k])
+	return a
+func trade(t: String, g: String, tons: float) -> void:       # positive buys from the town, negative sells to it. The price moves as you go
+	var S: Dictionary = st().d.stock.get(t, {}); var p := ton(g, t)
+	if tons > 0:
+		tons = minf(tons, float(life().D.t[t].stock.get(g, 0.0))); if tons < 1.0: ui.toast("There's none to buy"); return
+		if held(t) + tons > 400.0: ui.toast("Your warehouse is full"); return
+		if not pay(tons * p * 1.05, "%d t of %s" % [int(tons), st().GOODS[g].name.to_lower()]): return
+		life().take(g, t, tons); S[g] = held(t, g) + tons
+	else:
+		tons = minf(-tons, held(t, g)); if tons <= 0.0: return
+		life().deliver(g, t, tons); st().money(tons * (p + ton(g, t)) * .5 * .97, "Sold %d t of %s" % [int(tons), st().GOODS[g].name.to_lower()]); game.sound.ui("coin", -9.0); S[g] = held(t, g) - tons; if S[g] < .5: S.erase(g)
+	st().d.stock[t] = S
+# ---------- fishing
+var fish_t := 0.0
+func fish() -> void:
+	open("fish", "Fishing", "Pull when she bites", "Pack up"); text("The line lies still. You can hear the water, and nothing else.", D.CREAM, 24); var b: Button = ui.btn("Wait for it", func(): _strike()); b.custom_minimum_size.y = 120; body.add_child(b); fish_t = 0.0
+	await ui.get_tree().create_timer(randf_range(2.5, 8.0)).timeout; if cur != "fish" or not is_instance_valid(b): return
+	fish_t = Time.get_ticks_msec(); b.text = "Pull!"; b.add_theme_stylebox_override("normal", ui.box(D.EMBER, 12)); Input.vibrate_handheld(120); game.sound.ui("clack0", -8.0)
+	await ui.get_tree().create_timer(1.1).timeout; if cur == "fish" and is_instance_valid(b) and fish_t > 0.0: _fished("It got away. It's still laughing.")
+func _strike() -> void:
+	if fish_t <= 0.0: _fished("Too early. You pulled the hook right out of its mouth."); return
+	var k := randf(); fish_t = 0.0; put("fish", 3 if k >= .9 else 1); me().mood = minf(1.0, me().mood + .05); _fished(["A small one. It counts.", "A good trout. Supper is settled.", "A big one! People will not believe you."][0 if k < .45 else (1 if k < .9 else 2)])
+func _fished(t: String) -> void:
+	game._pass(.4); open("fishd", "Fishing", "%d fish in your bag" % bag("fish"), "Pack up"); text(t, D.CREAM, 26); body.add_child(ui.btn("Throw the line again", fish, true)); if bag("fish") > 0: body.add_child(ui.btn("Eat one by the water", func(): put("fish", -1); me().ate = int(st().d.day); me().rest = minf(1.0, me().rest + .03); _fished("Salt would have helped. It's still the best thing you've eaten this week.")))
 # ---------- your father's engine
 func shed() -> void:
 	var F = st().d.get("father"); open("shed", "Rosalind", "Your father's engine"); if F == null: text("Dust, a workbench, and a lot of quiet."); return
@@ -292,6 +344,7 @@ func notebook(tab := "you") -> void:
 			for id in m.kids: if not P(id).is_empty(): text("%s, %d, %s in %s." % [P(id).f, int(life().age(P(id))), job(P(id)), life().nm(P(id).t)], D.CREAM, 23)
 			for k in st().d.houses: text("A house in %s." % life().nm(st().d.houses[k].t))
 			var F = st().d.get("father"); if F != null and not F.done: text("Your father's engine stands in the shed beside Millbrook station. %d of 6 repairs done. He left a debt of %s at the bank." % [F.parts.size(), cash(st().d.loan)], D.BRASS)
+			for k in st().d.biz: text("The %s in %s, %s so far." % [st().d.biz[k].m, life().nm(st().d.biz[k].t), cash(roundf(st().d.biz[k].earned))])
 			for w in st().d.staff: if not P(w.id).is_empty(): text("%s works for you, %s a day." % [life().full(P(w.id)), cash(w.wage)])
 			if heirs().size():
 				head("Go on as somebody else"); text("One way only. The life you leave goes on without you: you stay in the world as somebody they know.")

@@ -169,6 +169,7 @@ func _country() -> void:
 	off = (S.size() / 3) * 2.0; var P := S.duplicate(); P.append_array(track.P); P.append_array(NN); var home_len: float = track.length + 2.0; track.set_points(P)
 	info.tunnel = [info.tunnel[0] + off, info.tunnel[1] + off]; info.bridge = [info.bridge[0] + off, info.bridge[1] + off]; info.home = info.stations; var st := []
 	for q in info.stations: q.s += off; q.home = true
+	for q in signals: q.s += off
 	for q in J.south: st.append({id = q.id, name = q.name, s = float(q.s)})
 	st.append_array(info.stations)
 	for q in J.north: st.append({id = q.id, name = q.name, s = float(q.s) + off + home_len})
