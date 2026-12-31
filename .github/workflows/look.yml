@@ -38,7 +38,7 @@ jobs:
       - name: Look
         env: { S: "${{ matrix.j.s }}", WHAT: "${{ matrix.j.w }}", LOOK: "${{ matrix.j.l }}" }
         run: |
-          set +e; mkdir -p out /tmp/A /tmp/B /tmp/C
+          set +e; mkdir -p out /tmp/A /tmp/B /tmp/C /tmp/E
           timeout 1500 xvfb-run -a -s "-screen 0 1600x720x24" godot --path . --rendering-method mobile --audio-driver Dummy --resolution 1600x720 "res://$S.tscn" > out/log.txt 2>&1 & P=$!
           while kill -0 $P 2>/dev/null; do sleep 2; if grep -qE "SCRIPT ERROR|Parse Error|^DONE" out/log.txt; then sleep 3; pkill godot; fi; done
           find /tmp -maxdepth 2 -name "lf*.jpg" -exec cp {} out/ \; 2>/dev/null; grep -vE "godot-cpu|^$" out/log.txt | tail -40; ls out; exit 0
