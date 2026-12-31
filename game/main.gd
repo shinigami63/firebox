@@ -646,6 +646,18 @@ func buy_engine() -> void:
 	_engine(1500.0); st.make_jobs(world.reach(st.d.at)); sound.ui("coin", -4)
 	if vq.size(): _voice_done()
 	_keep(); ui.office("jobs")
+var far_t := 0.0
+func _far_train() -> void:            # from a distance the engine loses its small parts and its shadow
+	for a in [tr.nodes] + traffic.ag.map(func(q): return q.nodes):
+		for n in a:
+			if not is_instance_valid(n): continue
+			var d: float = n.global_position.distance_to(cam.global_position); var f: bool = d > 55.0; if n.get_meta("f", false) == f and n.has_meta("f"): continue
+			n.set_meta("f", f)
+			for m in n.find_children("*", "MeshInstance3D", true, false):
+				if m.get_parent().name.begins_with("far") or String(m.get_parent().name).begins_with("far"): continue
+				if not m.has_meta("cs"): m.set_meta("cs", m.cast_shadow); m.set_meta("sm", m.get_aabb().size.length() < 1.3)
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if f else m.get_meta("cs")
+				if m.get_meta("sm"): m.transparency = 0.0; m.visibility_range_end = 55.0
 var cost := [0, 0, 0, 0, 0]
 func _log(t: String) -> void:
 	print(t); var P := "/storage/emulated/0/Android/data/com.shinigami63.firebox/files/perf.txt"; var f := FileAccess.open(P, FileAccess.READ_WRITE if FileAccess.file_exists(P) else FileAccess.WRITE); if f: f.seek_end(); f.store_line(t)
@@ -661,7 +673,8 @@ func _process(dt: float) -> void:
 	elif mode == "crash" and crash: crash.camera(cam, dt, shake); RenderingServer.global_shader_parameter_set("g_clear", 1.0)
 	else: _camera(dt)
 	var c3 := Time.get_ticks_usec(); world.update(dt, cam.global_position); var c4 := Time.get_ticks_usec(); sound.cab = mode == "drive" and view == 0; sound.update(dt); var c5 := Time.get_ticks_usec(); if has_meta("demo"): cost[0] += c1 - c0; cost[1] += c2 - c1; cost[2] += c4 - c3; cost[3] += c5 - c4; cost[4] = maxi(cost[4], c5 - c0)
-	shake = move_toward(shake, 0.0, dt * 2.2)
+	if has_meta("bench") and Time.get_ticks_usec() - c0 > 25000: _log("SLOW train %d foot %d world %d sound %d us" % [c1 - c0, c2 - c1, c4 - c3, c5 - c4])
+	shake = move_toward(shake, 0.0, dt * 2.2); far_t -= dt; if far_t < 0.0: far_t = .7; _far_train()
 	alive += dt; if alive > 8.0 and alive < 900.0: alive = 1000.0; load("res://boot.gd").confirm()
 	# keep the frame rate steady: lower the 3D resolution a little when the phone struggles
 	fps_t += dt; fps_n += 1

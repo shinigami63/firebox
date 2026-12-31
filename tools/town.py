@@ -11,6 +11,18 @@ def wall(p,ax,c,a0,a1,z0,z1,holes,mat,t=.16,inner=None):      # a wall with real
             if any(h[0]<um<h[1] and h[2]<vm<h[3] for h in holes): continue
             q=((um,c,vm),(u1-u0,t,v1-v0)) if ax=='x' else ((c,um,vm),(t,u1-u0,v1-v0)); p.box(q[0],q[1],mat)
 def siding(p,ax,c,a0,a1,z0,z1,sg,mat='cream',step=.2,holes=()):     # clapboards: every board throws its own small shadow
+    if FAR:
+        zs=sorted({z0,z1,*[min(z1,max(z0,h[i])) for h in holes for i in(2,3)]})
+        for a,b in zip(zs[:-1],zs[1:]):
+            if b-a<.02: continue
+            zm=(a+b)/2; segs=[(a0,a1)]
+            for h in holes:
+                if h[2]-.02<zm<h[3]+.02: segs=[q for s in segs for q in ((s[0],min(s[1],h[0])),(max(s[0],h[1]),s[1])) if q[1]-q[0]>.04]
+            for u0,u1 in segs:
+                o=c+sg*.02; q=[(u0,o,a),(u1,o,a),(u1,o,b),(u0,o,b)] if ax=='x' else [(o,u0,a),(o,u1,a),(o,u1,b),(o,u0,b)]
+                if (ax=='x')==(sg>0): q=q[::-1]
+                p._add(q,[(0,1,2,3)],mat)
+        return
     n=max(1,round((z1-z0)/step))
     for k in range(n):
         z=z0+(k+.5)*(z1-z0)/n; segs=[(a0,a1)]

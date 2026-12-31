@@ -2,6 +2,8 @@ import bpy,bmesh,math
 from mathutils import Vector as V, Matrix as M
 MATS=['paint','black','steel','brass','red','wood','glass','glow','coal','dark','dial','white','brick','roof','stone','plank','iron','leaf','cream','lamp','canvas','sign','pane','uber']
 SEP=('dial','sign','pane','uber')
+import os
+FAR=os.environ.get('FAR')=='1'      # a light version of a building, for when it stands further away
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for m in MATS:
@@ -21,6 +23,9 @@ class Part:
                 for l,a in zip(q.loops,f): l[s.uv].uv=uvs[a]
         return vs,out
     def box(s,c,d,mat,bev=.0,rot=None):
+        if FAR:
+            bev=0
+            if sorted(d)[1]<.085: return [],[]
         x,y,z=[a/2 for a in d]; b=min(bev,x*.9,y*.9,z*.9); R=rot.to_3x3() if rot else M.Identity(3); C=V(c)
         if b<=0:
             v=[(i*x,j*y,k*z) for i in(-1,1) for j in(-1,1) for k in(-1,1)]; f=[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]
@@ -52,6 +57,7 @@ class Part:
         return s._add(v,f,mat)
     def lathe(s,prof,c,axis,mat,seg=24,a0=0,a1=2*math.pi,uvcap=False):
         """prof: [(dist along axis, radius)]"""
+        if FAR: seg=min(seg,7) if a1-a0>4 else min(seg,4)
         ax=V(axis).normalized(); up=V((0,0,1)) if abs(ax.z)<.9 else V((1,0,0)); e1=ax.cross(up).normalized(); e2=ax.cross(e1); C=V(c); v=[];f=[]
         full=abs(a1-a0-2*math.pi)<1e-6; n=seg if full else seg+1
         for h,r in prof:
@@ -62,10 +68,14 @@ class Part:
                 k=(i+1)%n; f.append((j*n+i,j*n+k,(j+1)*n+k,(j+1)*n+i))
         r=s._add(v,[q[::-1] for q in f],mat); return r
     def cyl(s,a,b,r,mat,seg=16,r2=None,bev=0):
+        if FAR and r<.035: return [],[]
         a,b=V(a),V(b); L=(b-a).length; r2=r if r2 is None else r2
         p=[(0,0),(0,r-bev),(bev,r),(L-bev,r2),(L,r2-bev),(L,0)] if bev else [(0,0),(0,r),(1e-5,r),(L-1e-5,r2),(L,r2),(L,0)]
         return s.lathe(p,a,b-a,mat,seg)
     def tube(s,pts,r,mat,seg=8,fil=0):
+        if FAR:
+            if r<.035: return [],[]
+            seg=4; fil=0
         P=[V(p) for p in pts]
         if fil:
             Q=[P[0]]
@@ -91,6 +101,7 @@ class Part:
         return s._add(v,f,mat)
     def quad(s,p,mat,uv=((0,0),(1,0),(1,1),(0,1))): r=s._add(p,[(0,1,2,3)],mat,uv); s.ex+=r[1]; return r
     def rivets(s,pts,nor,mat,r=.018):
+        if FAR: return
         n=V(nor).normalized(); u=n.cross(V((0,0,1)) if abs(n.z)<.9 else V((1,0,0))).normalized(); w=n.cross(u)
         for p in pts:
             p=V(p); s._add([p+u*r,p+w*r,p-u*r,p-w*r,p+n*r*.8],[(0,1,4),(1,2,4),(2,3,4),(3,0,4)],mat)
@@ -109,6 +120,7 @@ class Part:
         for m in s.used: me.materials.append(bpy.data.materials[m])
         bpy.context.scene.collection.objects.link(ob); return ob
 def finish(parts,path,ao=True,dist=1.2,samples=48,skip=()):
+    if FAR: path=path.replace('.glb','_far.glb'); parts=[p for p in parts if p.n not in('inside','load','coal')]
     obs=[p.done() for p in parts]; sc=bpy.context.scene
     if ao:
         sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=samples

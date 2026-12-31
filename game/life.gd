@@ -37,6 +37,9 @@ func fresh(seed_ := -1) -> Dictionary:
 		for g in MAKES[q.kind]: D.t[q.id].stock[g] = MAKES[q.kind][g] * r.randf_range(4.0, 8.0)
 	# the people you can get to know
 	for q in [["millbrook", 11], ["pinegate", 7], ["highcrag", 7], ["orc", 4], ["ship", 5], ["port", 6], ["pass", 3], ["sil", 3]]: for i in q[1]: _person(q[0], r.randf_range(56, 70) if i % 6 == 5 else (r.randf_range(18.5, 32.0) if i % 2 else r.randf_range(24.0, 50.0)))
+	for q in places:          # and in every other place at least the ones who keep it going
+		if D.p.values().any(func(P): return P.t == q.id): continue
+		for i in (3 if START[q.kind] > 160 else 2): var id := _person(q.id, r.randf_range(22.0, 58.0)); if i == 0: D.p[id].j = "barkeep" if START[q.kind] > 160 else "keeper"; _look(D.p[id])
 	# some of them are families, friends, or enemies from the start
 	var ids: Array = D.p.keys()
 	for a in ids:
@@ -170,7 +173,7 @@ func _live(P: Dictionary) -> void:          # one day in one life
 			elif r.randf() < .35: P.love = Q.id; Q.love = P.id; ev("courting", P.id, Q.id)
 	elif mates.is_empty() and r.randf() < .02 and P.sp == "": _move(P, _good_town(P), "lonely"); return
 	# children
-	if P.s == "f" and not lone and P.sp != "me" and a < 43 and a > 18 and P.kid.size() < 5 and r.randf() < .055 * (1.35 if P.w == "child" else 1.0) * (.5 if D.p.size() > 90 else 1.0): var c := _person(P.t, 0.0); _child_of(c, P.id, P.sp); remember(P, "birth", c, 3); remember(D.p[P.sp], "birth", c, 3); ev("born", c, P.id)
+	if P.s == "f" and not lone and P.sp != "me" and a < 43 and a > 18 and P.kid.size() < 5 and r.randf() < .055 * (1.35 if P.w == "child" else 1.0) * (.5 if D.p.size() > 150 else 1.0): var c := _person(P.t, 0.0); _child_of(c, P.id, P.sp); remember(P, "birth", c, 3); remember(D.p[P.sp], "birth", c, 3); ev("born", c, P.id)
 	# acting on what they want
 	match P.w:
 		"work": if r.randf() < .35: P.j = _find_job(P)
@@ -245,7 +248,7 @@ func _migrate() -> void:
 	var pool := 0.0
 	for q in places: var T: Dictionary = D.t[q.id]; var over: float = clampf(T.pop / (START[q.kind] * 1.9) - 1.0, 0.0, .6); var g: float = T.good - avg - over; if g < -.03: var o: float = T.pop * minf(.012, -g * .035); if T.pop - o > float(T.pop0) * .5: T.pop -= o; pool += o
 	D.world.mood = clampf(float(D.world.mood) * .985 + r.randf_range(-.05, .05), -1, 1); var ship := 0
-	if int(D.day) >= int(D.world.ship): ship = int(maxf(6, 26.0 + 30.0 * D.world.mood + r.randf_range(-10, 16))); D.world.ship = int(D.day) + r.randi_range(4, 7); D.world.from = LAND[r.randi() % LAND.size()]; pool += ship * .8; ev("ship", str(ship), "", "port"); if D.p.size() < 76 and r.randf() < .8: var id := _person("port", r.randf_range(18.5, 34), "", LAND.find(D.world.from)); D.p[id].c = r.randf_range(2, 30); remember(D.p[id], "came_by_ship", D.world.from, 3); D.p[id].w = "work"
+	if int(D.day) >= int(D.world.ship): ship = int(maxf(6, 26.0 + 30.0 * D.world.mood + r.randf_range(-10, 16))); D.world.ship = int(D.day) + r.randi_range(4, 7); D.world.from = LAND[r.randi() % LAND.size()]; pool += ship * .8; ev("ship", str(ship), "", "port"); if D.p.size() < 160 and r.randf() < .8: var id := _person("port", r.randf_range(18.5, 34), "", LAND.find(D.world.from)); D.p[id].c = r.randf_range(2, 30); remember(D.p[id], "came_by_ship", D.world.from, 3); D.p[id].w = "work"
 	var W := []; var ws := 0.0
 	for q in places: var T: Dictionary = D.t[q.id]; var w: float = maxf(0.0, T.good - .22) * START[q.kind] * (1.0 if rail.has(q.id) else .3) * maxf(.02, 1.0 - T.pop / (START[q.kind] * 2.3)); W.append(w); ws += w
 	if ws > 0: for i in places.size(): D.t[places[i].id].pop += pool * W[i] / ws
@@ -256,12 +259,15 @@ func tick() -> void:                       # one day everywhere
 	for q in places: _town(q)
 	_carts(); _trade(); _migrate(); for id in D.p.keys(): if D.p.has(id): _live(D.p[id])
 	if int(D.day) % SEASON == 0: for q in places: var T: Dictionary = D.t[q.id]; T.hist.append(int(T.pop)); if T.hist.size() > 40: T.hist.pop_front()
-	if int(D.day) % 5 == 0 and D.p.size() < 72: var id := _person(["millbrook", "pinegate", "highcrag", "ship", "orc", "port", "pass"][r.randi() % 7], r.randf_range(18.5, 29)); D.p[id].c = r.randf_range(3, 25); remember(D.p[id], "new_here", "", 2)
+	if int(D.day) % 5 == 0 and D.p.size() < 150: var id := _person(["millbrook", "pinegate", "highcrag", "ship", "orc", "port", "pass"][r.randi() % 7], r.randf_range(18.5, 29)); D.p[id].c = r.randf_range(3, 25); remember(D.p[id], "new_here", "", 2)
+	if int(D.day) % 4 == 0:                  # nobody left who knows anyone: somebody new takes over the saloon
+		var c := {}; for P in D.p.values(): if age(P) > 16: c[P.t] = int(c.get(P.t, 0)) + 1
+		for q in places: if int(c.get(q.id, 0)) < 2: var id := _person(q.id, r.randf_range(20, 45)); remember(D.p[id], "new_here", "", 2); break
 	while D.p.size() < 34: _person(["millbrook", "pinegate", "highcrag", "ship"][r.randi() % 4], r.randf_range(19, 40))
-	if D.p.size() > 130:                   # quiet people nobody knows fade back into the crowd
+	if D.p.size() > 200:                   # quiet people nobody knows fade back into the crowd
 		for id in D.p.keys():
 			var P: Dictionary = D.p[id]
-			if D.p.size() > 118 and not P.met and age(P) > 17 and P.kid.is_empty() and P.sp == "" and P.par.all(func(x): return not D.p.has(x)):
+			if D.p.size() > 185 and not P.met and age(P) > 17 and P.kid.is_empty() and P.sp == "" and P.par.all(func(x): return not D.p.has(x)):
 				for q in D.p.values(): q.tie.erase(id)
 				D.p.erase(id)
 func houses(t: String) -> int: var T: Dictionary = D.t[t]; return clampi(int((float(T.pop) - float(T.pop0)) / 26.0), -3, 14)

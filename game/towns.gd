@@ -16,6 +16,10 @@ var live := {}               # id -> {nodes, left}
 var home_pads: Array = []
 var tick := 0.0
 func town(id: String) -> Dictionary: return T.get(id, {})
+func on_line(q: Dictionary, out: Array) -> bool: return out.any(func(o): return o.x < 0 and Vector2(o.t.origin.x - q.t.origin.x, o.t.origin.z - q.t.origin.z).length() < o.r + q.r - 3.0)
+func stands(id: String, q: Dictionary) -> bool:       # is this house built yet
+	if q.x < 0: return true
+	var g = world.get_parent().get("st"); return g != null and g.life != null and q.x < g.life.houses(id) and not on_line(q, T[id].b)
 func nearest(p: Vector3, lim := 400.0) -> String:
 	var best := ""; var bd := lim
 	for id in T: var o: Vector3 = T[id].mid; var d := Vector2(o.x - p.x, o.z - p.z).length(); if d < bd: bd = d; best = id
@@ -32,6 +36,9 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 		for m in row[side]:
 			var d: Array = B[m]; var s: int = 1 if n % 2 == 0 else -1; n += 1; var x: float = xs[s] + s * (d[0] + rng.randf_range(1.6, 3.6)); xs[s] = x + s * d[0]; ends[0] = minf(ends[0], x - d[0]); ends[1] = maxf(ends[1], x + d[0])
 			var z: float = zs + (1 if side else -1) * (6.5 + d[3] + d[1] + rng.randf_range(0, 1.2)); L.append([m, x, z, PI if side else 0.0, d])
+	var L2 := []        # room to grow: houses that stand only when enough people live here
+	for i in 14:
+		var side := i % 2; var m := "house%d" % rng.randi_range(0, 3); var d: Array = B[m]; var s: int = 1 if (i / 2) % 2 == 0 else -1; var e: float = ends[1] if s > 0 else ends[0]; var x: float = e + s * (30.0 + (i / 4) * 15.0 + rng.randf_range(0, 3)); L2.append([m, x, zs + (1 if side else -1) * (6.5 + d[3] + d[1] + rng.randf_range(0, 2.0)), PI if side else 0.0, d, i])
 	if size > 0 or rng.randf() < .5: var cx: float = ends[1] + 16.0; L.append(["church", cx, zs + 16.0, PI, B.church]); ends[1] = cx + 4.0
 	# what the place lives from
 	var wx: float = ends[0] - 22.0; var ex: float = ends[1] + 26.0
@@ -49,12 +56,12 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 		var a := 0.0; for kk in 9: var w := base * Vector3(x + (kk - 4) * 9.0, 0, zs); a += ground.call(w.x, w.z) / 9.0
 		return a
 	var out := []; var i := 0
-	for q in L:
+	for q in L + L2:
 		var t := base * Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[1], 0, q[2])); var hw: float = q[4][0]; var hd: float = q[4][1]; var ys := []
 		for c in [[0, 0], [hw, hd], [-hw, hd], [hw, -hd], [-hw, -hd]]: var w := t * Vector3(c[0], 0, c[1]); ys.append(ground.call(w.x, w.z))
 		ys.sort(); if ys[4] - ys[0] > 9.0 and q[0] != "shed": continue        # too steep to build
 		t.origin.y = ys[2] if absf(q[2] - zs) > 30.0 else lerpf(ys[2], prof.call(q[1]), .8); var nmx := ""; if NAMES.has(q[0]): nmx = NAMES[q[0]][(hash(id) + i) % NAMES[q[0]].size()]
-		out.append({m = q[0], t = t, name = nmx, r = Vector2(hw, hd).length() + 2.0, i = i}); i += 1
+		out.append({m = q[0], t = t, name = nmx, r = Vector2(hw, hd).length() + 2.0, i = i, x = q[5] if q.size() > 5 else -1}); i += 1
 	var S := []; var x0: float = ends[0] - 6.0
 	while x0 < ends[1] + 8.0: var w := base * Vector3(x0, 0, zs); S.append(Vector3(w.x, prof.call(x0), w.z)); x0 += 8.0
 	if rail:       # the way from the station up to the street
@@ -63,7 +70,7 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 	for j in 2: for a in range(1, S.size() - 1): if absf(S[a].x - S[a - 1].x) + absf(S[a].z - S[a - 1].z) < 20: S[a].y = (S[a - 1].y + S[a].y * 2.0 + S[a + 1].y) * .25
 	T[id] = {id = id, name = nm, kind = kind, size = size, base = base, b = out, rail = rail, street = S, mid = base * Vector3(0, 0, zs * .6), x0 = ends[0], x1 = ends[1], zs = zs}
 	for q in S: home_pads.append([q.x, q.z, 5.5, q.y])
-	for q in out: var B_: Array = B[q.m]; home_pads.append([q.t.origin.x, q.t.origin.z, q.r, q.t.origin.y - .06, B_[0] + .8, B_[1] + .8 + B_[3] * .5, q.t.basis.x.x, q.t.basis.x.z, B_[3] * .5])
+	for q in out: if q.x < 0 or not on_line(q, out): var B_: Array = B[q.m]; home_pads.append([q.t.origin.x, q.t.origin.z, q.r, q.t.origin.y - .06, B_[0] + .8, B_[1] + .8 + B_[3] * .5, q.t.basis.x.x, q.t.basis.x.z, B_[3] * .5])
 # ---------- putting up what is near
 func update(dt: float, cam: Vector3, fast := false) -> void:
 	tick -= dt
@@ -71,7 +78,7 @@ func update(dt: float, cam: Vector3, fast := false) -> void:
 		tick = .5
 		for id in T:
 			var o: Vector3 = T[id].mid; var d := Vector2(o.x - cam.x, o.z - cam.z).length()
-			if d < 1700.0 and not live.has(id): live[id] = {nodes = [], left = T[id].b.duplicate(), extra = true}
+			if d < 1700.0 and not live.has(id): live[id] = {nodes = [], left = T[id].b.filter(func(q): return stands(id, q)), extra = true}
 			elif d > 2500.0 and live.has(id):
 				for n in live[id].nodes: n.queue_free()
 				live.erase(id); if not world.KINDS.has(id): world.spouts.erase(id)
@@ -86,20 +93,28 @@ func redo(id: String) -> void:
 	if live.has(id): for n in live[id].nodes: n.queue_free()
 	live.erase(id)
 func _build(id: String, v: Dictionary, q: Dictionary) -> void:
-	var m := Kit.model(q.m); m.transform = q.t; add_child(m); v.nodes.append(m); var h := hash(id + str(q.i)); var reds := [Color(.30, .07, .05), Color(.24, .16, .09), Color(.13, .20, .22), Color(.33, .24, .10), Color(.20, .10, .12)]; var greens := [Color(.11, .19, .15), Color(.10, .14, .22), Color(.20, .12, .08), Color(.16, .20, .10)]
+	var m := Kit.model(q.m); m.transform = q.t; add_child(m); v.nodes.append(m); var h := hash(id + str(q.i)); var reds := [Color(.40, .10, .07), Color(.34, .23, .13), Color(.20, .30, .33), Color(.44, .33, .15), Color(.32, .17, .19)]; var greens := [Color(.17, .30, .23), Color(.15, .22, .34), Color(.32, .19, .12), Color(.27, .33, .17)]
 	Kit.paint(m, greens[h % 4], reds[(h / 7) % 5], .3); Kit.param(m, "lit", 1.0)
 	for g in m.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = 1500.0
+	Kit.light(m, q.m); Kit.paint(m, greens[h % 4], reds[(h / 7) % 5], .3); Kit.param(m, "lit", 1.0)
 	if q.name != "": Kit.sign_text(m, String(q.name).to_upper(), Color(.16, .07, .04), Color(.80, .74, .58), 7.0 if q.m != "elevator" else 4.7)
 	var ins: MeshInstance3D = m.find_child("inside", true, false)
-	if ins: ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 70.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if ins: ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 34.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if q.m == "shed" and world.get_parent().get("st") != null and world.get_parent().st.d.get("father") != null and not world.get_parent().st.d.father.done:      # Rosalind, cold for six years
 		for e in [["loco", 3.4], ["tender", -5.5]]:
 			var r := Kit.model(e[0]); m.add_child(r); r.transform = Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(0, .02, e[1])); Kit.paint(r, Color(.10, .12, .10), Color(.16, .10, .07), 1.0); r.name = "rosalind"; for g in r.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = 90.0
+	if q.m == "saloon":
+		_pic(m, Vector3(5.045, 2.45, 0), Vector2(1.26, .76), h % 3 * 2 % 3); _pic(m, Vector3(5.045, 2.45, -3.4), Vector2(.66, .86), 1)
+	if q.m == "store": _pic(m, Vector3(3.62, 2.35, 4.6), Vector2(.62, .8), 3, -PI / 2)
 	if q.m == "windpump": var fan := m.find_child("fan", true, false); var tw := fan.create_tween().set_loops(); tw.tween_property(fan, "rotation:z", TAU, 5.0).from(0.0)
+static var pmat: Array = []
+func _pic(m: Node3D, at: Vector3, sz: Vector2, k: int, turn := -PI / 2) -> void:       # a painting or a poster, one of six on a sheet
+	if pmat.is_empty(): for i in 6: var t := StandardMaterial3D.new(); t.albedo_texture = load("res://tex/pics.jpg"); t.uv1_scale = Vector3(1 / 3.0, .5, 1); t.uv1_offset = Vector3((i % 3) / 3.0, (i / 3) * .5, 0); t.roughness = .5; t.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; t.albedo_color = Color(.62, .56, .48); pmat.append(t)
+	var q := MeshInstance3D.new(); var me := QuadMesh.new(); me.size = sz; q.mesh = me; q.material_override = pmat[k]; q.position = at; q.rotation.y = turn; q.visibility_range_end = 24.0; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.add_child(q)
 func _thing(v: Dictionary, n: String, t: Transform3D, far := 260.0) -> Node3D:
 	var m := Kit.model(n); m.transform = t; add_child(m); v.nodes.append(m); Kit.paint(m, Color(.11, .19, .15), Color(.30, .07, .05), .3)
 	for g in m.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = far
-	return m
+	Kit.light(m, n, far); return m
 static func pad_d(q: Array, x: float, z: float) -> float:      # how far outside the level place, 0 when on it
 	var dx: float = x - q[0]; var dz: float = z - q[1]; if q.size() < 6: return maxf(0.0, sqrt(dx * dx + dz * dz) - q[2])
 	var u: float = dx * q[6] + dz * q[7]; var v: float = -dx * q[7] + dz * q[6]; return Vector2(maxf(0.0, absf(u) - q[4]), maxf(0.0, absf(v - q[8]) - q[5])).length()
@@ -133,7 +148,7 @@ func _extras(id: String, v: Dictionary) -> void:
 	if t.size > 1: var c := prop("carriage"); c.transform = g.call(rng.randf_range(-20, 20), t.zs - 3.4, PI / 2); add_child(c); v.nodes.append(c)
 	if t.kind in ["farm", "cattle", "rest", "market"]: for i in (9 if t.kind == "cattle" else 4): var c := prop("cow"); c.transform = g.call(t.x0 - 30.0 - rng.randf() * 44.0, t.zs + 32.0 + rng.randf() * 34.0, rng.randf() * TAU); add_child(c); v.nodes.append(c)
 	if (t.rail or t.has("sbase")) and not world.KINDS.has(id):       # the station itself
-		var b: Transform3D = t.get("sbase", t.base); var st := _thing(v, "station", b, 1600.0); Kit.param(st, "lit", 1.0); Kit.sign_text(st, String(t.name).to_upper()); var ins: MeshInstance3D = st.find_child("inside", true, false); ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 90.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var b: Transform3D = t.get("sbase", t.base); var st := _thing(v, "station", b, 1600.0); Kit.param(st, "lit", 1.0); Kit.sign_text(st, String(t.name).to_upper()); var ins: MeshInstance3D = st.find_child("inside", true, false); ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 38.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var tf := func(o: float) -> Transform3D: return world._level(land_frame(id, o)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 		var wt := _thing(v, "watertower", tf.call(92.0), 1100.0); world.spouts[id] = wt.find_child("spout", true, false); _thing(v, "coalstage", tf.call(-82.0), 1100.0)
 		if t.kind == "port": _harbour(id, v)
@@ -147,7 +162,7 @@ func feel(p: Vector3) -> Array:
 			var l: Vector3 = T[id].get("sbase", T[id].base).affine_inverse() * p; if absf(l.x) < 64.0 and l.z > 2.3 and l.z < 8.12: return [T[id].get("sbase", T[id].base).origin.y + .55, false, false, null]
 			if l.x > -15.0 and l.x < 9.4 and l.z > 8.0 and l.z < 15.6: return [T[id].get("sbase", T[id].base).origin.y, true, false, null]
 		for q in T[id].b:
-			if absf(q.t.origin.x - p.x) > q.r + 3.0 or absf(q.t.origin.z - p.z) > q.r + 3.0: continue
+			if absf(q.t.origin.x - p.x) > q.r + 3.0 or absf(q.t.origin.z - p.z) > q.r + 3.0 or not stands(id, q): continue
 			var l: Vector3 = q.t.affine_inverse() * p; var d: Array = B[q.m]; var top: float = q.t.origin.y + d[2]
 			if absf(l.x) < d[0] + .3 and l.z > d[1] - .1 and l.z < d[1] + d[3] + .1 and d[3] > 0.0: # porch
 				if l.z < d[1] + .28 and not (ROOM.has(q.m) and l.x > ROOM[q.m].door[0] and l.x < ROOM[q.m].door[1]): return [top, true, false, q]

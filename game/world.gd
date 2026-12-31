@@ -342,7 +342,7 @@ func at_track(s: float, off := Vector3.ZERO, flip := false) -> Transform3D:
 func _place(name: String, t: Transform3D, wear := .3, livery := Color(.05, .14, .10)) -> Node3D:
 	var m := Kit.model(name); m.transform = t; add_child(m)
 	for g in m.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = 1600.0 if name in ["bridge", "mine", "station", "sawmill"] else 1100.0
-	prop_nodes.append(m); Kit.paint(m, livery, Color(.34, .06, .03), wear); return m
+	Kit.light(m, name, 1600.0 if name in ["mine", "station"] else 1100.0); prop_nodes.append(m); Kit.paint(m, livery, Color(.34, .06, .03), wear); return m
 
 func _level(t: Transform3D) -> Transform3D:
 	var x := Vector3(t.basis.x.x, 0, t.basis.x.z).normalized(); return Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), t.origin)
@@ -352,7 +352,7 @@ func _lit(n: Node3D) -> void: Kit.param(n, "lit", 1.0)
 func _props() -> void:
 	# station platform sits on the right-hand side going up the line (+Z local); sidings are on the other side
 	for q in info.stations:
-		var t := _level(at_track(q.s)); var m := _place("station", t); _lit(m); var ins: MeshInstance3D = m.find_child("inside", true, false); ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 90.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; Kit.sign_text(m, String(q.name).to_upper())
+		var t := _level(at_track(q.s)); var m := _place("station", t); _lit(m); var ins: MeshInstance3D = m.find_child("inside", true, false); ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 38.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; Kit.sign_text(m, String(q.name).to_upper())
 		var w := _place("watertower", _level(at_track(q.s + 92.0)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)); spouts[q.id] = w.find_child("spout", true, false)
 		_place("coalstage", _level(at_track(q.s - 82.0)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
 		for sd in [-1, 1]:
@@ -443,7 +443,7 @@ func set_time(h: float, force := false) -> void:
 	var se2 := season(); RenderingServer.global_shader_parameter_set("g_autumn", 1.0 if se2 == 2 else 0.0); RenderingServer.global_shader_parameter_set("g_snow", .85 if se2 == 3 else 0.0)
 
 func set_quality(q: int) -> void:
-	quality = q; sun.directional_shadow_max_distance = [45.0, 80.0, 150.0][q]; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q < 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; env.glow_enabled = q > 1; grass.visible = q > 0; _grass_q(); tick = 0.0
+	quality = q; sun.directional_shadow_max_distance = [45.0, 68.0, 150.0][q]; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; env.glow_enabled = q > 1; grass.visible = q > 0; _grass_q(); tick = 0.0
 	again = true; last_cam = Vector3(9e9, 0, 0)
 
 func update(dt: float, cam: Vector3, budget := 2) -> void:

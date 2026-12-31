@@ -242,4 +242,4 @@ func camera(cam: Camera3D, dt: float) -> void:
 	ease = minf(1.0, ease + dt * 1.7); var e := ease * ease * (3.0 - 2.0 * ease)
 	if ease < 1.0 and cam_t != Transform3D(): cam_t = cam_t.interpolate_with(t, clampf(e * .35 + dt * 3.0, 0, 1)); cam.fov = lerpf(cam.fov, fov, clampf(dt * 5.0, 0, 1))
 	else: cam_t = t; cam.fov = lerpf(cam.fov, fov, clampf(dt * 8.0, 0, 1))
-	cam.global_transform = cam_t
+	cam.global_transform = cam_t; cam.far = 320.0 if indoors() else 26000.0

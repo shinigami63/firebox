@@ -51,7 +51,7 @@ func fresh() -> void:
 func has_save() -> bool: return FileAccess.file_exists(path)
 func load_() -> bool:
 	if not has_save(): return false
-	var j = JSON.parse_string(FileAccess.get_file_as_string(path)); if typeof(j) != TYPE_DICTIONARY or not j.has("cash"): return false
+	var raw := FileAccess.get_file_as_bytes(path); var j = JSON.parse_string(raw.get_string_from_utf8()) if raw.size() > 0 and raw[0] == 123 else bytes_to_var(raw); if typeof(j) != TYPE_DICTIONARY or not j.has("cash"): return false
 	fresh(); for k in j: d[k] = j[k]
 	if j.has("cond") and not j.has("parts"): for k in d.parts: d.parts[k] = clampf(float(j.cond) + randf_range(-.08, .08), .1, 1.0)
 	d.erase("cond")
@@ -62,7 +62,7 @@ func load_() -> bool:
 	return true
 func save() -> void:
 	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE); if f == null: return
-	f.store_string(JSON.stringify(d)); f.close(); DirAccess.rename_absolute(path + ".tmp", path)
+	f.store_buffer(var_to_bytes(d)); f.close(); DirAccess.rename_absolute(path + ".tmp", path)
 func has(u: String) -> bool: return d.ups.has(u)
 func apply(st) -> void:
 	for k in d.parts: st.parts[k] = float(d.parts[k])

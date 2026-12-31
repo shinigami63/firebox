@@ -131,9 +131,10 @@ func _hide(a: Dictionary) -> void:
 func _show(a: Dictionary) -> void:
 	var lv: Color = game.LIVERY[int(fleet(a).livery)] if a.own else Color(.028, .030, .036)
 	for k in a.kinds:
-		var m := Kit.model("flatm" if k.get("g", "") == "tools" else k.kind); add_child(m); a.nodes.append(m); Kit.paint(m, lv if k.kind != "coach" else Color(.03, .05, .12), Color(.42, .05, .025) if a.own else Color(.16, .10, .04), .35)
+		var mn: String = "flatm" if k.get("g", "") == "tools" else k.kind; var m := Kit.model(mn); add_child(m); a.nodes.append(m); Kit.paint(m, lv if k.kind != "coach" else Color(.03, .05, .12), Color(.42, .05, .025) if a.own else Color(.16, .10, .04), .35)
 		if k.kind == "boxcar": Kit.sign_text(m, "F.B. & CO" if a.own else "N.V.R.", Color(.92, .9, .84), Color(.26, .045, .03) if a.own else Color(.13, .08, .035))
 		for q in m.find_children("*", "GeometryInstance3D", true, false): q.visibility_range_end = 900.0
+		Kit.light(m, mn, 900.0); Kit.paint(m, lv if k.kind != "coach" else Color(.03, .05, .12), Color(.42, .06, .04) if a.own else Color(.13, .10, .08), .4)
 	for n in a.nodes[0].find_children("*", "MeshInstance3D", true, false): a.L[String(n.name)] = n; a.base[String(n.name)] = n.position; n.set_instance_shader_parameter("org", n.position)
 func show_all(dt: float) -> void:
 	for a in ag:

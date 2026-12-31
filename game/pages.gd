@@ -238,7 +238,7 @@ func house(t: String, q: Dictionary) -> void:
 func _sell(key: String, v: float) -> void:
 	st().d.houses.erase(key); st().money(v, "Sold a house"); if me().home == key: me().home = ""
 func _home_of(t: String, p: Dictionary) -> int:
-	var ho: Array = game.world.towns.town(t).b.filter(func(q): return q.m.begins_with("house") or q.m == "farm"); var k: String = p.id; if p.sp != "" and p.sp != "me": k = p.id if p.id < p.sp else p.sp
+	var ho: Array = game.world.towns.town(t).b.filter(func(q): return (q.m.begins_with("house") or q.m == "farm") and q.x < 0); var k: String = p.id; if p.sp != "" and p.sp != "me": k = p.id if p.id < p.sp else p.sp
 	elif p.j == "child" and p.par.size(): var a: String = p.par[0]; if a != "me" and not P(a).is_empty(): k = P(a).sp if P(a).sp != "" and P(a).sp != "me" and P(a).sp < a else a
 	return int(ho[absi(hash(k)) % ho.size()].i) if ho.size() else -1
 func _family_to(t: String) -> void:

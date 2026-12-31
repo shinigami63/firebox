@@ -23,6 +23,14 @@ var bs := {}
 var mood := "calm"            # calm, happy, sad, angry, tired
 var ml := {}
 const MOODS := {"calm": {}, "happy": {"smile": .65, "squint": .25}, "sad": {"sad": .8}, "angry": {"angry": .85, "press": .3}, "tired": {"squint": .55, "sad": .25}}
+static var asked := {}
+static var keep := {}
+static func ready_for(n: String) -> bool:        # load a person in the background first, so nothing stutters
+	if keep.has(n): return true
+	var F := ["res://people/%s.glb" % n, "res://people/%s.png" % n, "res://people/%s_n.png" % n]
+	if not asked.has(n): asked[n] = 1; for f in F: ResourceLoader.load_threaded_request(f)
+	for f in F: if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
+	keep[n] = F.map(func(f): return ResourceLoader.load_threaded_get(f)); return true
 static func make(n: String, clip := "idle") -> Folk:
 	var f := Folk.new(); f.who = n; var g: Node3D = load("res://people/%s.glb" % n).instantiate(); f.add_child(g)
 	f.sk = g.find_children("*", "Skeleton3D", true, false)[0]; f.mesh = g.find_children("*", "MeshInstance3D", true, false)[0]

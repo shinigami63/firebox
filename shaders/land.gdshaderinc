@@ -11,7 +11,7 @@ void fragment(){
 #endif
 	vec3 N = normalize(wn); float forest = COLOR.r, yard = COLOR.g, rock = COLOR.b, desert = COLOR.a, plains = UV.x, mount = UV.y;
 	float dist = length(CAMERA_POSITION_WORLD - wp); float far = smoothstep(60.0, 420.0, dist); float vfar = smoothstep(700.0, 1500.0, dist);
-	vec3 a = texture(tex, vec3(wp.xz * 0.23, 0.0)).rgb; vec3 a2 = texture(tex, vec3(wp.zx * 0.031, 0.0)).rgb; float mac = texture(tex, vec3(wp.xz * 0.0041, 2.0)).g; float mac2 = texture(tex, vec3(wp.xz * 0.00072, 2.0)).g;
+	vec3 a2 = texture(tex, vec3(wp.zx * 0.031, 0.0)).rgb; vec3 a = a2; if(far < 0.98) a = mix(texture(tex, vec3(wp.xz * 0.23, 0.0)).rgb, a2, far); float mac = texture(tex, vec3(wp.xz * 0.0041, 2.0)).g; float mac2 = texture(tex, vec3(wp.xz * 0.00072, 2.0)).g;
 	vec3 grass = mix(a, a2, 0.35 + 0.4 * far) * mix(vec3(0.95, 0.88, 0.95), vec3(1.55, 1.15, 1.05), smoothstep(0.08, 0.26, mac));
 	grass = mix(vec3(dot(grass, vec3(0.35, 0.55, 0.1))) * vec3(1.18, 1.05, 0.62), grass, 0.62) * mix(0.86, 1.12, smoothstep(0.09, 0.19, mac2));
 	grass = mix(grass, vec3(dot(grass, vec3(0.4, 0.5, 0.1))) * vec3(1.75, 1.30, 0.62), clamp(plains * 0.85 + (mac2 - 0.13) * 1.6 * plains, 0.0, 0.95));      // dry prairie

@@ -23,7 +23,7 @@ void fragment(){
 	vec2 uv = (wp.xz + 2050.0) / 4100.0; vec3 n3 = texture(nmap, uv).rgb; vec3 s = texture(splat, uv).rgb;
 	vec3 N = vec3(n3.r * 2.0 - 1.0, 0.0, n3.g * 2.0 - 1.0); N.y = sqrt(max(0.05, 1.0 - dot(N.xz, N.xz)));
 	float dist = length(CAMERA_POSITION_WORLD - wp); float far = smoothstep(60.0, 420.0, dist);
-	vec3 a = texture(tex, vec3(wp.xz * 0.23, 0.0)).rgb; vec3 a2 = texture(tex, vec3(wp.zx * 0.031, 0.0)).rgb;
+	vec3 a2 = texture(tex, vec3(wp.zx * 0.031, 0.0)).rgb; vec3 a = a2; if(far < 0.98) a = mix(texture(tex, vec3(wp.xz * 0.23, 0.0)).rgb, a2, far);
 	float mac = texture(tex, vec3(wp.xz * 0.0041, 2.0)).g;                 // broad colour variation
 	vec3 grass = mix(a, a2, 0.35 + 0.4 * far) * mix(vec3(0.95, 0.88, 0.95), vec3(1.55, 1.15, 1.05), smoothstep(0.08, 0.26, mac));
 	grass = mix(grass, grass * vec3(1.55, 1.05, 0.5), g_autumn * 0.7);

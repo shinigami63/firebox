@@ -15,7 +15,7 @@ func _b(T: Dictionary, ms: Array, k: int) -> Dictionary:
 	var L: Array = T.b.filter(func(q): return q.m in ms); return L[k % L.size()] if L.size() else {}
 func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] or [] when at home behind a closed door
 	var T: Dictionary = game.world.towns.town(P.t); if T.is_empty(): return []
-	var k := absi(hash(P.id)); var ho = T.b.filter(func(q): return q.m.begins_with("house") or q.m == "farm"); var home: Dictionary = ho[k % ho.size()] if ho.size() else {}
+	var k := absi(hash(P.id)); var ho = T.b.filter(func(q): return (q.m.begins_with("house") or q.m == "farm") and q.x < 0); var home: Dictionary = ho[k % ho.size()] if ho.size() else {}
 	var out := func(q: Dictionary, dx: float, dz := .8) -> Array:
 		if q.is_empty(): return []
 		var B: Array = Towns.B[q.m]; return [q.t * Vector3(clampf(dx, -B[0] + .6, B[0] - .6), 0, B[1] + maxf(B[3], .0) * .5 + dz * (0.0 if B[3] > 0 else 1.0)), q.t.basis.get_euler().y + (k % 7 - 3) * .16, false]
@@ -57,6 +57,7 @@ func update(dt: float, at: Vector3) -> void:
 		var P: Dictionary = e[1]; keep[P.id] = 1; var f: Folk = nodes.get(P.id)
 		if f != null and f.who != P.m: f.queue_free(); nodes.erase(P.id); f = null
 		if f == null:
+			if not Folk.ready_for(P.m): continue
 			f = Folk.make(P.m, "idle2" if absi(hash(P.id)) % 2 else "idle"); add_child(f); nodes[P.id] = f; _put(f, e[2]); f.mood = _mood(P); f.set_meta("s", e[2][0])
 			if P.j == "child": f.scale = Vector3.ONE * clampf(.62 + game.st.life.age(P) * .028, .62, 1.05)
 			return           # one new face at a time, so nothing stutters
@@ -68,7 +69,8 @@ func update(dt: float, at: Vector3) -> void:
 	var T: Dictionary = game.world.towns.town(t); var want: int = 0 if h < 6.2 or h > 21.0 else clampi(int(game.st.life.D.t[t].pop / 130.0) + 1, 1, maxi(1, most - nodes.size() - 2)); want = mini(want, 5)
 	if walkers.size() > want + 1: var w = walkers.pop_back(); w.queue_free()
 	elif walkers.size() < want:
-		var f := Folk.make(CROWD[randi() % CROWD.size()], "idle"); add_child(f); walkers.append(f); f.position = _way(T); f.set_tint([Color(1, 1, 1), Color(.8, .84, 1), Color(1, .9, .8), Color(.86, .95, .86)][randi() % 4]); f.speed = randf_range(1.0, 1.45); _go(f, T)
+		var wm: String = CROWD[(walkers.size() * 5 + hash(t)) % CROWD.size()]; if not Folk.ready_for(wm): return
+		var f := Folk.make(wm, "idle"); add_child(f); walkers.append(f); f.position = _way(T); f.set_tint([Color(1, 1, 1), Color(.8, .84, 1), Color(1, .9, .8), Color(.86, .95, .86)][randi() % 4]); f.speed = randf_range(1.0, 1.45); _go(f, T)
 func _way(T: Dictionary) -> Vector3: var p: Vector3 = T.base * Vector3(lerpf(T.x0, T.x1, randf()), 0, T.zs + (randf_range(3.6, 4.8) * (1 if randf() < .5 else -1))); p.y = game.world.height(p.x, p.z); return p
 func _go(f: Folk, T: Dictionary) -> void:
 	f.go([_way(T)], func():

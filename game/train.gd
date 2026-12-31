@@ -71,7 +71,7 @@ func make(kinds: Array, s: float, d: int) -> void:
 	for n in nodes: n.queue_free()
 	nodes.clear(); con.setup(kinds, s, d, SPEC)
 	for q in con.veh:
-		var m := Kit.model("flatm" if q.g == "tools" and q.kind == "flat" else q.kind); add_child(m); nodes.append(m)
+		var mn: String = "flatm" if q.g == "tools" and q.kind == "flat" else q.kind; var m := Kit.model(mn); Kit.light(m, mn, 2600.0); add_child(m); nodes.append(m)
 		if q.kind == "boxcar": Kit.sign_text(m, "F.B. & CO", Color(.92, .9, .84), Color(.26, .045, .03))
 		var ld := m.find_child("load", true, false); if ld: ld.visible = q.load > 0.0
 	L.clear(); base.clear()
