@@ -3,7 +3,7 @@ extends Node
 var g; var F; var n := 0; var q; var T
 func f(k := 1): for i in k: await get_tree().process_frame
 func shot(nm):
-	RenderingServer.render_loop_enabled = true; await f(5); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("/tmp/C/ho_%02d.jpg" % n, .92); RenderingServer.render_loop_enabled = false      # needs --fixed-fps
+	RenderingServer.render_loop_enabled = true; await f(5); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("/tmp/C/lf%02d.jpg" % n, .92); RenderingServer.render_loop_enabled = false      # needs --fixed-fps
 	print("shot ", n, " ", nm, "  act '", F.act, "'  people ", F.tf.nodes.size(), " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " calls ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); n += 1
 func go(a: Vector3, b: Vector3, k := 14):       # stand at a, look at b, both in the hotel's own metres
 	var p: Vector3 = q.t * a; var look: Vector3 = q.t * b; F.pos = F._loc(p); F.air = false; F.climb = {}; F.gy = p.y + .5; F.gy = F.floor_at(F.pos)[0]; F.under = F.floor_at(F.pos); var d: Vector3 = look - Vector3(p.x, F.gy + 1.62, p.z); F.yaw = atan2(-d.x, -d.z) - F.base.basis.get_euler().y; F.pitch = atan2(d.y, Vector2(d.x, d.z).length()); F.ease = 1.0; F.cam_t = Transform3D(); g.world.update(1.0, p, 9999); g.hush(); await f(k)

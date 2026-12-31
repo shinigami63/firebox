@@ -131,13 +131,14 @@ static var pmat: Array = []
 func _pic(m: Node3D, at: Vector3, sz: Vector2, k: int, turn := -PI / 2) -> void:       # a painting or a poster, one of six on a sheet
 	if pmat.is_empty(): for i in 6: var t := StandardMaterial3D.new(); t.albedo_texture = load("res://tex/pics.jpg"); t.uv1_scale = Vector3(1 / 3.0, .5, 1); t.uv1_offset = Vector3((i % 3) / 3.0, (i / 3) * .5, 0); t.roughness = .5; t.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; t.albedo_color = Color(.62, .56, .48); pmat.append(t)
 	var q := MeshInstance3D.new(); var me := QuadMesh.new(); me.size = sz; q.mesh = me; q.material_override = pmat[k]; q.position = at; q.rotation.y = turn; q.visibility_range_end = 24.0; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.add_child(q)
-const PAPER := [Color(.30, .36, .27), Color(.42, .25, .20), Color(.24, .31, .37), Color(.46, .37, .21)]      # wallpaper
-const CLOTH := [Color(.34, .06, .06), Color(.10, .20, .16), Color(.36, .09, .05), Color(.13, .15, .27)]      # chairs, curtains and rugs
+const PAPER := [Color(.42, .49, .36), Color(.55, .34, .28), Color(.35, .44, .50), Color(.60, .49, .29)]      # wallpaper
+const CLOTH := [Color(.42, .09, .08), Color(.16, .30, .22), Color(.44, .12, .07), Color(.18, .21, .36)]      # chairs, curtains and rugs
 static var fmat: ShaderMaterial
 func _lobby(m: Node3D, q: Dictionary, id: String, ins: MeshInstance3D, h: int) -> void:       # the hotel downstairs: its door, pictures, a clock that keeps time and a fire
 	ins.set_instance_shader_parameter("livery", PAPER[h % 4]); ins.set_instance_shader_parameter("body", CLOTH[h % 4]); ins.set_instance_shader_parameter("wear", .0)
 	hinged = hinged.filter(func(s): return is_instance_valid(s[1])); hinged.append([q, m.find_child("swing1", true, false), m.find_child("swing3", true, false), 0.0, 0.0, 0.0, id]); clocks = clocks.filter(func(s): return is_instance_valid(s[0])); clocks.append([m.find_child("swing_h", true, false), m.find_child("swing_m", true, false)])
-	_pic(m, Vector3(4.15, 2.47, -1.978), Vector2(.92, .68), [0, 2, 5][h % 3], 0.0); _pic(m, Vector3(6.284, 2.35, -.55), Vector2(.60, .80), 1); _pic(m, Vector3(-6.284, 2.35, -.35), Vector2(.82, .56), [2, 0, 3][h % 3], PI / 2)
+	for k in ["swing1", "swing3"]: var d: MeshInstance3D = m.find_child(k, true, false); d.set_instance_shader_parameter("room", 1.0); d.set_instance_shader_parameter("amb", .45); for i in d.mesh.get_surface_count(): if d.get_surface_override_material(i) == Kit.outer: d.set_surface_override_material(i, Kit.uber)
+	_pic(m, Vector3(4.15, 2.47, -2.058), Vector2(.92, .68), [0, 2, 4][h % 3], 0.0); _pic(m, Vector3(6.284, 2.35, -.55), Vector2(.60, .80), 1); _pic(m, Vector3(-6.284, 2.35, -.35), Vector2(.82, .56), [2, 0, 3][h % 3], PI / 2)
 	if fmat == null: fmat = ShaderMaterial.new(); fmat.shader = load("res://shaders/flame.gdshader")
 	var f: MeshInstance3D = m.find_child("swing_f", true, false); f.material_override = fmat; f.visibility_range_end = 24.0; for k in f.mesh.get_surface_count(): f.set_surface_override_material(k, null)
 	var l := OmniLight3D.new(); l.light_color = Color(1, .56, .24); l.light_energy = .8; l.omni_range = 3.6; l.omni_attenuation = 1.4; l.shadow_enabled = false; l.light_specular = .2; l.distance_fade_enabled = true; l.distance_fade_begin = 11.0; l.distance_fade_length = 4.0; l.position = Vector3(4.15, .95, -1.35); m.add_child(l)
