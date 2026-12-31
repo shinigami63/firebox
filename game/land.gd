@@ -2,6 +2,7 @@ extends Node3D
 # The country beyond the home valley: real ground everywhere, made in pieces around you by worker threads.
 # Heights = country map + fine detail + rivers cut in + railway beds (cuttings, banks) + the player's own changes.
 const Towns = preload("res://game/towns.gd")
+const Solid = preload("res://game/solid.gd")
 const RAIL_W := 1300.0
 var world
 var W := 0; var H := 0; var M := 41.6667; var CX := 0.0; var CY := 0.0
@@ -12,6 +13,7 @@ var n1 := FastNoiseLite.new(); var n2 := FastNoiseLite.new(); var nf := FastNois
 var rivers := {}             # cell -> [x0,z0,x1,z1,w,y0,y1]
 var lines := {}              # id -> {P, n, off, tunnels, bridges, stations}
 var rail_cells := {}         # cell -> [[line id, point index], ...]
+var flats := {}              # cell -> a town with a station: the whole place is graded to the level of its platform, with slopes around it
 var pads := {}               # cell -> [x, z, radius, y]     level ground under houses and yards
 var nodes := {}              # key -> chunk record
 var want := []
@@ -104,6 +106,11 @@ func height(x: float, z: float) -> float:      # the ground you stand on
 		return lerpf(lerpf(q[o], q[o + 1], f), lerpf(q[o + 67], q[o + 68], f), g)
 	var a := PackedFloat32Array([ground(x, z)]); var g := PackedByteArray([0]); _carve(a, g, x, z, 1.0, 1); return a[0]
 
+static func graded(f: Dictionary, x: float, z: float, h: float) -> float:      # the ground of a town: gently uneven inside, sloping up or down to the country outside
+	var dx: float = x - f.o.x; var dz: float = z - f.o.z; var u: float = dx * f.ux.x + dz * f.ux.y; var v: float = -dx * f.ux.y + dz * f.ux.x
+	var d := Vector2(maxf(0.0, maxf(f.x0 - u, u - f.x1)), maxf(0.0, maxf(f.z0 - v, v - f.z1))).length(); if d > 70.0: return h
+	var k := clampf((u - f.s0) / 8.0, 0.0, f.p.size() - 1.001); var i := int(k); var st: float = lerpf(f.p[i], f.p[i + 1], k - i); var y := lerpf(f.y0, st, smoothstep(18.0, f.zs - 8.0, v)); var sl := .35 + d * .5
+	return lerpf(clampf(h, y - sl, y + sl), h, smoothstep(45.0, 70.0, d))
 # rivers and railway beds, cut into a grid of heights (n x n points, first at x0,z0)
 func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, c: float, n: int) -> void:
 	var x1 := x0 + c * (n - 1); var z1 := z0 + c * (n - 1); var ka := ck(x0, z0); var kb := ck(x1, z1); var seen := {}; var wide := c > 40.0
@@ -140,6 +147,14 @@ func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, 
 				var sl := (d - w0) * .62; var y2 := clampf(h[o], y - sl, y + sl)
 				if absf(h[o] - y2) > .3: yard[o] = maxi(yard[o], 60)
 				h[o] = y2
+	var got := {}
+	for kj in range(ka.y, kb.y + 1): for ki in range(ka.x, kb.x + 1):
+		for f in flats.get(Vector2i(ki, kj), []):
+			if got.has(f.id): continue
+			got[f.id] = 1
+			for j in n: for i in n:
+				var o := j * n + i; if any and bd[o] <= 7.0 * bw[o]: continue
+				h[o] = graded(f, x0 + i * c, z0 + j * c, h[o])
 	var pw := PackedFloat32Array(); var py := PackedFloat32Array(); var pd := PackedFloat32Array(); var done_ := {}
 	for kj in range(ka.y, kb.y + 1): for ki in range(ka.x, kb.x + 1):
 		for q in pads.get(Vector2i(ki, kj), []):
@@ -315,7 +330,7 @@ func refresh(x0: float, z0: float, x1: float, z1: float) -> void:      # the gro
 		if tx < x1 and tz < z1 and tx + 128 > x0 and tz + 128 > z0: _fell(k)
 func _fell(k) -> void:
 	for q in tcells[k].n: q.queue_free()
-	tcells.erase(k)
+	tcells.erase(k); Solid.fell(k)
 
 # ---------- rails, laid in 60 m pieces near you
 func frame(id: String, s: float, half := 1.2) -> Transform3D:
@@ -380,6 +395,8 @@ func _grow(k: Vector2i) -> void:
 		var f := forest(x, z, c, 0.0, kc.r, kc.g, kc.b, kc.a); var dry: bool = kc.g > .42; var lone: bool = r > (.985 if dry else .9925) and f < .3
 		if not lone and r > pow(f, 1.3) * .93: continue
 		var y := c + detail(x, z, c, kc.a, kc.g, kc.b); var y2 := coarse(x + 5, z) + detail(x + 5, z, c, kc.a, kc.g, kc.b); var y3 := coarse(x, z + 5) + detail(x, z + 5, c, kc.a, kc.g, kc.b); if absf(y2 - y) + absf(y3 - y) > 5.6 or not clear_of(x, z): continue
+		var cut := false; for fl in flats.get(ck(x, z), []): if absf(graded(fl, x, z, y) - y) > .4: cut = true
+		if cut: continue
 		var fir := r2 < clampf(.30 + (y - 90.0) / 260.0 + kc.a * .5 + (kc.r - .5) * .5 + clampf(-z / 26000.0, -.3, .5), .06, .97) and not lone and not dry; var a := r3 * TAU; var B: PackedFloat32Array = out.firs if fir else out.leaf; var w: float; var hh: float; var c0: float; var c1: float; var kd := 0
 		if dry: kd = 1; var sc := rng.randf_range(.14, .42); hh = 11.5 * sc; w = hh * 1.2; c0 = .5; c1 = .75; fir = false
 		elif fir: kd = 0 if r4 < .5 else (1 if r4 < .8 else 2); var sc := rng.randf_range(.62, 1.18); w = [9.66, 7.18, 7.42][kd] * sc; hh = [19.33, 14.38, 14.84][kd] * sc; c0 = kd * .25; c1 = c0 + .125
@@ -396,6 +413,7 @@ func _plant(r: Dictionary) -> void:
 	var N := []
 	for f in r.b:
 		var B: PackedFloat32Array = r.b[f]; if B.is_empty(): continue
+		Solid.plant(r.key, f, B)
 		var mi := MultiMeshInstance3D.new()
 		for q in ["near", "far"]: var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = world.far_mesh[f] if q == "near" else world.flat_mesh[f]; mm.instance_count = B.size() / 16; mm.buffer = B; mi.set_meta(q, mm)
 		mi.multimesh = mi.get_meta("far"); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.custom_aabb = AABB(Vector3(r.key.x * 128.0 - 14, r.lo - 2, r.key.y * 128.0 - 14), Vector3(156, r.hi - r.lo + 6, 156)); add_child(mi); N.append(mi)

@@ -1,6 +1,7 @@
 extends RefCounted
 # Streets of a place: packed earth with ruts, plank walks along the fronts, troughs, benches, posts and shop boards.
 const Kit = preload("res://game/kit.gd")
+const Solid = preload("res://game/solid.gd")
 static var mat: ShaderMaterial
 static func ribbon(world, pts: Array, hw: float) -> MeshInstance3D:      # pts = world points along the middle
 	if mat == null: mat = ShaderMaterial.new(); mat.shader = load("res://shaders/road.gdshader"); mat.set_shader_parameter("tex", load("res://tex/terrain_arr.jpg")); mat.set_shader_parameter("grime", load("res://tex/grime.png"))
@@ -25,10 +26,11 @@ static func post(st: SurfaceTool, t: Transform3D, a: Vector3, h: float, r: float
 		var p := Vector3(cos(k * TAU / 6) * r, 0, sin(k * TAU / 6) * r); var q := Vector3(cos((k + 1) * TAU / 6) * r, 0, sin((k + 1) * TAU / 6) * r); st.set_normal(t.basis * (p + q).normalized())
 		for w in [a + p, a + q, a + p + Vector3(0, h, 0), a + q, a + q + Vector3(0, h, 0), a + p + Vector3(0, h, 0)]: st.add_vertex(t * w)
 # everything along the street of town t; returns nodes, and leaves the plank walks in t.walks
-static func furnish(world, t: Dictionary, B: Dictionary, rng: RandomNumberGenerator, stands: Callable) -> Array:
+static func furnish(world, id: String, t: Dictionary, B: Dictionary, rng: RandomNumberGenerator, stands: Callable) -> Array:
 	var out := []; var zs: float = t.zs; var line := []; var x: float = t.x0 - 4.0
 	while x < t.x1 + 6.0: line.append(t.base * Vector3(x, 0, zs)); x += 6.0
 	out.append(ribbon(world, line, 5.6))
+	if t.rail: for sx in Solid.STEPS: out.append(ribbon(world, [t.base * Vector3(sx, 0, 11.0), t.base * Vector3(sx, 0, 14.0), t.base * Vector3(sx * .72, 0, 18.6), t.base * Vector3(0, 0, 20.5)], 1.5))
 	if t.rail: out.append(ribbon(world, [t.base * Vector3(0, 0, 16.5), t.base * Vector3(0, 0, zs * .5 + 8.0), t.base * Vector3(0, 0, zs - 2.0)], 3.1))
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var sm := SurfaceTool.new(); sm.begin(Mesh.PRIMITIVE_TRIANGLES); t.walks = []
 	var inv: Transform3D = t.base.affine_inverse(); var lamps := []
@@ -42,11 +44,12 @@ static func furnish(world, t: Dictionary, B: Dictionary, rng: RandomNumberGenera
 			for k in 2: box(st, f, Vector3((k * 2 - 1) * (hx - .04), top - .28, side * (z0 + z1) * .5), Vector3(.08, .42, z0 - z1), 15.0, .55)
 		var hy := func(xx: float, zz: float) -> float: var w := f * Vector3(xx, 0, zz); return world.height(w.x, w.z)
 		if shop:       # a lamp post at the corner, a trough for the horses
-			var lx: float = hx - .5; var lz: float = side * (z1 - .25); var g0: float = hy.call(lx, lz); post(st, f, Vector3(lx, g0 - .2, lz), 3.3, .055, 16.0); post(st, f, Vector3(lx, g0 - .2, lz), .9, .10, 16.0); box(st, f, Vector3(lx, g0 + 3.12, lz), Vector3(.5, .04, .04), 16.0); box(st, f, Vector3(lx, g0 + 3.34, lz), Vector3(.24, .36, .24), 19.0); box(st, f, Vector3(lx, g0 + 3.55, lz), Vector3(.34, .06, .34), 16.0); box(st, f, Vector3(lx, g0 + 3.62, lz), Vector3(.12, .1, .12), 16.0); lamps.append(f * Vector3(lx, g0 + 3.3, lz))
-			if q.m != "smithy":
+			var lx: float = hx - .5; var lz: float = side * (z1 - .25); var g0: float = hy.call(lx, lz); post(st, f, Vector3(lx, g0 - .2, lz), 3.3, .055, 16.0); post(st, f, Vector3(lx, g0 - .2, lz), .9, .10, 16.0); box(st, f, Vector3(lx, g0 + 3.12, lz), Vector3(.5, .04, .04), 16.0); box(st, f, Vector3(lx, g0 + 3.34, lz), Vector3(.24, .36, .24), 19.0); box(st, f, Vector3(lx, g0 + 3.55, lz), Vector3(.34, .06, .34), 16.0); box(st, f, Vector3(lx, g0 + 3.62, lz), Vector3(.12, .1, .12), 16.0); lamps.append(f * Vector3(lx, g0 + 3.3, lz)); Solid.add(id, f, lx - .1, lz - .1, lx + .1, lz + .1, g0 - .3, g0 + 3.0)
+			if q.m in ["hotel", "stable"]:
 				var tx: float = -hx + 1.6; var tz: float = side * (z1 - .75); var g1: float = hy.call(tx, tz); for k in 2: box(sm, f, Vector3(tx, g1 + .3, tz + (k * 2 - 1) * .3), Vector3(1.9, .5, .07), 15.0, .8); box(sm, f, Vector3(tx + (k * 2 - 1) * .92, g1 + .3, tz), Vector3(.07, .5, .6), 15.0, .8); box(sm, f, Vector3(tx + (k * 2 - 1) * .65, g1 + .04, tz), Vector3(.14, .16, .74), 5.0, .8)
-				box(sm, f, Vector3(tx, g1 + .44, tz), Vector3(1.8, .02, .54), 6.0)
+				box(sm, f, Vector3(tx, g1 + .44, tz), Vector3(1.8, .02, .54), 6.0); Solid.add(id, f, tx - .97, tz - .35, tx + .97, tz + .35, g1 - .2, g1 + .55)
 			var by: float = side * (z0 - .32); if q.m in ["store", "smithy"]:      # a bench by the door
+				Solid.add(id, f, -hx + .95, by - .18, -hx + 2.45, by + .18, top, top + .47, false)
 				box(sm, f, Vector3(-hx + 1.7, top + .45, by), Vector3(1.5, .05, .36), 15.0); for k in 2: box(sm, f, Vector3(-hx + 1.7 + (k * 2 - 1) * .62, top + .22, by), Vector3(.07, .44, .32), 5.0)
 		elif rng.randf() < .6:     # a private house: fence, gate posts and flowers in front
 			for k in 3: var fx: float = (rng.randf() - .5) * hx * 1.6; box(sm, f, Vector3(fx, top + .14, side * (z0 - .22)), Vector3(.7, .26, .26), 5.0); for j in 7: var c := Vector3(fx + (rng.randf() - .5) * .6, top + .33 + rng.randf() * .1, side * (z0 - .22) + (rng.randf() - .5) * .18); box(sm, f, c, Vector3(.11, .11, .11), [4.0, 18.0, 17.0, 17.0, 4.0][rng.randi() % 5])
@@ -59,3 +62,20 @@ static func on_walk(t: Dictionary, p: Vector3) -> float:       # height of the p
 	var l: Vector3 = t.base.affine_inverse() * p
 	for w in t.walks: if absf(l.x - w[0]) < w[2] and absf(l.z - w[1]) < w[3]: return w[4]
 	return -1e9
+
+static func steps(b: Transform3D) -> MeshInstance3D:       # wooden steps down the back of a platform, with a rail on each side
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var I := Transform3D()
+	for s in Solid.STEPS:
+		for k in 7: var y: float = .57 - (k + 1) * .186; if y > -.74: box(st, I, Vector3(s, y - .03, 8.9 + k * .30 + .16), Vector3(3.0, .06, .36), 15.0); box(st, I, Vector3(s, y - .13, 8.9 + k * .30 + .02), Vector3(2.96, .16, .04), 15.0, .5)
+		for e in [-1.0, 1.0]:
+			var x: float = s + e * 1.52; for k in 3: post(st, I, Vector3(x, .45 - k * .60, 8.95 + k * .92), 1.05, .045, 15.0)
+			var a := Vector3(x, 1.50, 8.95); var c := Vector3(x, .30, 10.79); var n := 6
+			for k in n: var p := a.lerp(c, (k + .5) / n); box(st, I, p, Vector3(.07, .24, 1.84 / n + .02), 15.0); box(st, I, p - Vector3(0, .98, 0), Vector3(.06, .34, 1.84 / n + .02), 15.0, .7)
+	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.transform = b; m.material_override = Kit.outer; m.visibility_range_end = 260.0; m.set_instance_shader_parameter("lit", 1.0); m.set_instance_shader_parameter("body", Color(.5, .08, .07)); return m
+const STONE := 14.0
+static func footing(t: Dictionary, B: Dictionary, stands: Callable) -> MeshInstance3D:       # stone under every building, down into the slope it stands on
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q in t.b:
+		if q.m == "windpump" or not stands.call(q): continue
+		var d: Array = B[q.m]; box(st, q.t, Vector3(0, -.62, 0), Vector3(d[0] * 2 - .16, 1.3, d[1] * 2 - .16), STONE, .8); if d[3] > 0.0: box(st, q.t, Vector3(0, -.72, d[1] + d[3] * .5), Vector3(d[0] * 2 - .3, 1.3, d[3] - .2), STONE, .6)
+	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = Kit.outer; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = 700.0; m.set_instance_shader_parameter("lit", 1.0); return m

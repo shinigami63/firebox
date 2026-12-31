@@ -18,6 +18,11 @@ var h := 1.7
 var walk_to: Array = []          # points to walk through, one after the other
 var walk_done: Callable
 var speed := 1.35
+var chat := false; var mate = null      # talking quietly to somebody beside him
+var keys := 0.0                  # playing the piano
+var clear: Callable               # is this spot free to walk on? asked a few times a second while walking
+var gy := -1e9                   # the ground under the feet
+var st_t := 0.0; var bend := 0.0; var bend_to := 0.0; var bend_s := 1.0; var way_t := 0.0
 var pose := "side"           # what the hands do when nobody talks: side, clasp, hip, counter, lap, table
 var top := 1.12               # height of the counter or table under the hands
 var words := ""; var at_word := 0.0      # what is being said, and how far along (0 to 1)
@@ -67,7 +72,13 @@ static func base_of(c: String) -> String: return "walk" if c == "walk" else "tal
 func set_amb(v: float) -> void: mesh.set_instance_shader_parameter("amb", v); mesh.set_instance_shader_parameter("room", 1.0 if v < .9 else 0.0)
 func set_tint(c: Color) -> void: mesh.set_instance_shader_parameter("tint", c)
 func shape(k: String, v: float) -> void: if bs[k] >= 0: mesh.set_blend_shape_value(bs[k], v)
-func go(pts: Array, done := Callable()) -> void: walk_to = pts.duplicate(); walk_done = done
+func go(pts: Array, done := Callable()) -> void: walk_to = pts.duplicate(); walk_done = done; way_t = 0.0; bend = 0.0; bend_to = 0.0
+func _steer(n: Vector3, l: float) -> float:       # the smallest turn that leads past whatever stands in the way. 99 when there is none
+	for a in [0.0, .5, -.5, 1.0, -1.0, 1.5, -1.5, 2.1, -2.1]:
+		var d: Vector3 = n.rotated(Vector3.UP, a * bend_s); if clear.call(self, position + d * minf(.55, l)) and clear.call(self, position + d * minf(1.15, l)):
+			if a != 0.0: bend_s = signf(a * bend_s)
+			return a * bend_s if a != 0.0 else 0.0
+	return 99.0
 var vis := [0.0, 0.0, 0.0, 0.0]      # open, round, wide, closed
 static func _lips(two: String) -> Array:          # the shape the mouth makes for these letters
 	var c := two[0] if two != "" else " "
@@ -119,8 +130,8 @@ static func arc(a: Vector3, b: Vector3) -> Basis: return Basis(Quaternion(a, b))
 func _hands(dt: float) -> void:
 	aw = move_toward(aw, 0.0 if cur == "walk" else 1.0, dt * 3.0); clock += dt
 	# talking: now and then one hand or both come up, say something small, and go back
-	beat = lerpf(beat, mouth if talking else 0.0, minf(1.0, dt * 7.0)); beat2 = lerpf(beat2, beat, minf(1.0, dt * 5.0)); g_t -= dt
-	if not talking: ga = ["", ""]; g_t = minf(g_t, .25)
+	beat = lerpf(beat, mouth if talking or chat else 0.0, minf(1.0, dt * 7.0)); beat2 = lerpf(beat2, beat, minf(1.0, dt * 5.0)); g_t -= dt
+	if not talking and not chat or sit and chat and fmod(clock, 5.0) < 2.4: ga = ["", ""]; g_t = minf(g_t, .25)
 	elif g_t <= 0.0:
 		var k := randf(); var one := randi() % 2; ga = ["", ""]
 		if k < .30: ga[one] = "open"; g_t = randf_range(1.3, 2.4)
@@ -133,6 +144,9 @@ func _hands(dt: float) -> void:
 	for q in [[1, 0], [-1, 1]]:
 		var sd: int = q[0]; var A := _arm(sd); var L: float = A.l1 + A.l2; var S := sk.get_bone_global_pose(A.c) * sk.get_bone_pose_position(A.b1); var g: String = ga[q[1]]; var u: Array; var T: Vector3
 		if g != "" and pose != "counter" or g in ["open", "chest"]: u = HH[g]; T = S + Vector3(sd * u[0].x, u[0].y, u[0].z) * L; T += Vector3(sd * .02 * sin(clock * 1.7 + q[1]), (beat - beat2) * .16 + .012 * sin(clock * 2.3), (beat - beat2) * .10); T.y = maxf(T.y, top / scale.y - sk.position.y + .11) if pose == "counter" else T.y
+		elif pose == "piano":      # hands wander over the keys and strike in turn
+			var pl := keys; u = [0, Vector3(.75, -.35, -.45), .95, -.18]; var wx := sin(clock * (.9 if sd > 0 else 1.3) + sd) * .10 * pl; var hit := pow(maxf(0.0, sin(clock * (11.0 if sd < 0 else 5.6) + sd)), 3.0) * .035 * pl
+			T = Vector3(sd * .17 + wx, (top + .06 - hit) / scale.y - sk.position.y, .47); var df2 := T - S; if df2.length() > L * .985: T = S + df2.normalized() * L * .985
 		elif pose in ["counter", "table", "lap"]:
 			u = [0, Vector3(.75, -.25, -.45), .75, -.30 if pose != "lap" else .1]; T = Vector3(sd * ((.17 if q[1] else .13) if pose == "counter" else .12), (top + (.045 if pose == "counter" else .0)) / scale.y - sk.position.y, (.40 if q[1] else .36) if pose != "lap" else .30); var df := T - S; if df.length() > L * .985: T = S + df.normalized() * L * .985
 		else:
@@ -151,11 +165,17 @@ func _process(dt: float) -> void:
 	if not is_visible_in_tree(): return
 	if not walk_to.is_empty():
 		var d: Vector3 = walk_to[0] - position; d.y = 0; var l := d.length()
-		if l < .08:
-			walk_to.pop_front()
+		way_t += dt; var late: bool = clear.is_valid() and way_t > 6.0 + l * 2.0
+		if l < .08 or late:
+			walk_to.pop_front(); way_t = 0.0
 			if walk_to.is_empty(): play("idle"); if walk_done.is_valid(): walk_done.call()
 		else:
-			rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), minf(1.0, dt * 6.0)); position += d / l * minf(l, speed * dt); play("walk", .25)
+			var n := d / l; st_t -= dt
+			if clear.is_valid() and st_t <= 0.0: st_t = .14; bend_to = _steer(n, l)
+			if bend_to > 9.0: play("idle", .3)
+			else:
+				bend = lerpf(bend, bend_to, minf(1.0, dt * 9.0)); n = n.rotated(Vector3.UP, bend)
+				rotation.y = lerp_angle(rotation.y, atan2(n.x, n.z), minf(1.0, dt * 6.0)); position += n * minf(l, speed * dt); play("walk", .25)
 	ap.advance(dt)
 	if sit: _seat(); sk.position.y = 0.0
 	else: _stand(dt)
@@ -177,6 +197,7 @@ func _process(dt: float) -> void:
 	if blink_t <= 0.0: blink_t = randf_range(1.8, 5.5)
 	shape("blink", clampf(b, 0, 1)); var m := 0.0
 	if talking: m = clampf((AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index("Voice"), 0) + 34.0) / 26.0, 0.0, 1.0)
+	elif chat: m = clampf(sin(clock * 9.0) * sin(clock * 5.3 + h * 7.0) * 1.3 + .15, 0.0, .8) * (1.0 if fmod(clock + h * 9.0, 4.0) < 2.8 else 0.0)
 	mouth = lerpf(mouth, m, minf(1.0, dt * 16.0)); var tm := Time.get_ticks_msec() * .001; var v := [.32, .1, .1, 0.0]
 	if talking and words != "": v = _lips(words.substr(clampi(int(at_word * words.length()), 0, maxi(0, words.length() - 2)), 2).to_lower())
 	var vk := minf(1.0, dt * 20.0); for k in 4: vis[k] = lerpf(vis[k], v[k] * (clampf(mouth * 1.5, 0.0, 1.0) if k < 3 else (1.0 if talking else 0.0)), vk)

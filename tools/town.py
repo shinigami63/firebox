@@ -64,7 +64,7 @@ def porch(p,x0,x1,y,dep,z,h,mat='white',posts=4,rail=True,gap=None,roof='roof',b
     p.box(((x0+x1)/2,y-dep+.12,z+h+.09),(x1-x0,.16,.18),mat,.01); p.poly([(x0-.25,y-dep-.25,z+h+.18),(x0-.25,y,z+h+.78),(x0-.25,y,z+h+.88),(x0-.25,y-dep-.25,z+h+.26)],(x1-x0+.5,0,0),roof)
     if rail:
         for a,b in zip(X[:-1],X[1:]):
-            if gap and a<gap<b: continue
+            if gap is not None and a<gap<b: continue
             p.box(((a+b)/2,y-dep+.12,z+.92),(b-a,.07,.06),mat,.01); p.box(((a+b)/2,y-dep+.12,z+.18),(b-a,.05,.05),mat); m=int((b-a)/.17)
             for k in range(1,m): p.cyl((a+(b-a)*k/m,y-dep+.12,z+.18),(a+(b-a)*k/m,y-dep+.12,z+.92),.018,mat,6)
 def cornice(p,x0,x1,y,z,mat='white',n=9):
@@ -98,6 +98,7 @@ def shell(p,w,d,h,front,side,back,ext='cream',trim='white',ins='plank',floor='pl
     for a in(-1,1):
         for b in(-1,1): p.box((a*(w/2+.02),b*(d/2+.02),z+h/2),(.16,.16,h),trim,.008)
 def saloon():
+    swing=[]
     reset(); random.seed(3); p=Part('body'); I=Part('inside'); w,d,h,z=11.0,12.0,6.4,.45; y0=-d/2; fh=[(-1.0,1.0,z,z+2.6),(-4.6,-1.9,z+.7,z+2.5),(1.9,4.6,z+.7,z+2.5)]; up=[(x-.55,x+.55,z+4.0,z+5.6) for x in(-3.6,-1.2,1.2,3.6)]
     shell(p,w,d,h,fh+up,[(-3,-2,z+1,z+2.5),(1,2,z+1,z+2.5)],[],ext='red',z=z)
     p.box((0,y0-.03,z+h+.9),(w+.3,.22,1.9),'plank'); siding(p,'x',y0-.14,-w/2-.12,w/2+.12,z+h-.05,z+h+1.75,-1,'red'); cornice(p,-w/2-.12,w/2+.12,y0-.16,z+h+1.9,n=11); p.box((0,y0-.18,z+h+2.25),(3.2,.2,.5),'white',.06); p.lathe([(0,.0),(0,.9),(.2,.9),(.2,0)],(0,y0-.08,z+h+2.2),(0,-1,0),'white',24)
@@ -113,8 +114,9 @@ def saloon():
         for yy in(-4,-1,2,4.4): sash(p,'y',yy,sg*w/2,z+4.8,.9,1.4,sg)
     rdoor(p,'x',0,y0,z,2.0,2.6,-1,open_=True)
     for s in(-1,1):       # swing doors
-        for k in range(9): I.box((s*(.12+k*.1),y0+.1,z+1.15),(.085,.03,.95+.12*math.sin(k/8*math.pi)),'wood',.004)
-        I.box((s*.5,y0+.1,z+.78),(.94,.045,.09),'wood',.01); I.box((s*.5,y0+.1,z+1.5),(.94,.045,.09),'wood',.01)
+        q=Part('swing%d'%(s+2),(s*.985,y0+.1,z)); swing.append(q)
+        for k in range(9): q.box((s*(.12+k*.1),y0+.1,z+1.15),(.085,.03,.95+.12*math.sin(k/8*math.pi)),'wood',.004)
+        q.box((s*.5,y0+.1,z+.78),(.94,.045,.09),'wood',.01); q.box((s*.5,y0+.1,z+1.5),(.94,.045,.09),'wood',.01); [q.box((s*.965,y0+.1,z+zz),(.05,.07,.10),'iron',.005) for zz in(.78,1.5)]
     gable(p,-d/2+.1,d/2,w,z+h,2.0,.35,'roof') if False else None
     p.poly([(-w/2-.3,y0+.1,z+h),(w/2+.3,y0+.1,z+h),(0,y0+.1,z+h+2.0)],(0,.2,0),'plank'); p.poly([(-w/2-.3,d/2,z+h),(w/2+.3,d/2,z+h),(0,d/2,z+h+2.0)],(0,-.2,0),'plank')
     for s in(-1,1): p.poly([(s*(w/2+.45),y0+.1,z+h-.12),(0,y0+.1,z+h+2.12),(0,y0+.1,z+h+2.26),(s*(w/2+.45),y0+.1,z+h+.04)],(0,d+.25,0),'roof')
@@ -126,26 +128,27 @@ def saloon():
         q=((a0+a1)/2,c,z+.5) if ax=='x' else (c,(a0+a1)/2,z+.5); I.box(q,(a1-a0,.05,1.0) if ax=='x' else (.05,a1-a0,1.0),'wood'); q=(q[0],q[1],z+1.03); I.box(q,(a1-a0,.09,.07) if ax=='x' else (.09,a1-a0,.07),'wood',.01)
     bx=-3.2; I.box((bx,2.4,z+.55),(.62,5.6,1.1),'wood',.01); I.box((bx,2.4,z+1.13),(.82,5.8,.07),'wood',.02); I.cyl((bx+.46,-.3,z+.18),(bx+.46,5.1,z+.18),.03,'brass',10)
     for k in range(6): I.box((bx+.325,.1+k*.92,z+.55),(.03,.72,.72),'red',.01)
-    I.box((-w/2+.42,2.4,z+.5),(.45,5.4,1.0),'wood',.01); I.box((-w/2+.24,2.4,z+1.95),(.06,3.0,1.35),'glass'); 
+    I.box((-w/2+.42,2.4,z+.5),(.45,5.4,1.0),'wood',.01); I.box((-w/2+.24,2.4,z+1.95),(.06,3.0,1.35),'steel'); 
     for zz in(1.25,1.65,2.05,2.45):
         for a,b in((-.35,.85),(3.95,5.1)): I.box((-w/2+.36,(a+b)/2,z+zz),(.3,b-a,.035),'wood')
         for k in range(16):
             yy=-.3+k*.15 if k<8 else 3.98+(k-8)*.15
-            if random.random()<.9: bottle(I,-w/2+.36+random.uniform(-.05,.05),yy,z+zz+.02,random.choice(['glass','brass','red','paint','cream','black']),random.uniform(.8,1.05))
+            if random.random()<.9: bottle(I,-w/2+.36+random.uniform(-.05,.05),yy,z+zz+.02,random.choice(['paint','brass','red','paint','cream','black']),random.uniform(.8,1.05))
     for yy in(.9,3.9): I.box((-w/2+.30,yy,z+1.95),(.16,.12,1.6),'wood',.02)
     I.box((-w/2+.30,2.4,z+2.78),(.2,3.3,.16),'wood',.03)
-    for k in range(7): bottle(I,bx+random.uniform(-.2,.2),.3+k*.75,z+1.17,random.choice(['glass','brass','red']),.9)
+    for k in range(7): bottle(I,bx+random.uniform(-.2,.2),.3+k*.75,z+1.17,random.choice(['paint','brass','red']),.9)
     for k in range(4): I.lathe([(0,0),(0,.16),(.03,.16),(.06,.035),(.70,.035),(.72,.17),(.77,.17),(.77,0)],(bx+.95,.4+k*1.3,z),(0,0,1),'wood',12)
     for tx,ty in((1.4,-3.3),(3.6,-1.2),(1.5,.9),(3.6,3.2)):
         table(I,tx,ty,z,.55); a0=random.random()*3
         for k in range(4 if ty<2 else 3): a=a0+k*math.pi/2; chair(I,tx+math.cos(a)*.95,ty+math.sin(a)*.95,z,a-math.pi/2)
         bottle(I,tx+.1,ty,z+.76,'brass',.9); [I.cyl((tx+random.uniform(-.35,.35),ty+random.uniform(-.35,.35),z+.76),(tx+random.uniform(-.35,.35)*0+tx*0+0,0,0),.0,'glass') if False else None]
         for k in range(5): I.box((tx+random.uniform(-.3,.3),ty+random.uniform(-.3,.3),z+.765),(.06,.09,.004),'white',0,M.Rotation(random.random()*3,4,'Z'))
+    I.lathe([(0,.0),(0,.15),(.03,.15),(.06,.03),(.42,.03),(.44,.18),(.50,.18),(.50,0)],(4.2,4.16,z),(0,0,1),'wood',14)      # piano stool
     I.box((4.2,5.3,z+.62),(1.5,.6,1.25),'wood',.02); I.box((4.2,4.93,z+.74),(1.4,.3,.06),'wood',.01); I.box((4.2,4.86,z+.785),(1.25,.16,.02),'white'); [I.box((3.63+k*.098,4.9,z+.80),(.035,.10,.02),'black') for k in range(13)]
     I.lathe([(.12,.0),(.12,.26),(.3,.32),(.62,.30),(.72,.22),(.78,.24),(.8,0)],(-.6,4.6,z),(0,0,1),'iron',18); I.cyl((-.6,4.6,z+.78),(-.6,4.6,z+3.3),.07,'iron',10); [I.cyl((-.6+a*.18,4.6+b*.18,z),(-.6+a*.18,4.6+b*.18,z+.16),.02,'iron',6) for a in(-1,1) for b in(-1,1)]
     for lx,ly in((1.6,-2.4),(2.6,1.6),(-3.2,1.2),(-3.2,3.8)): I.cyl((lx,ly,z+2.75),(lx,ly,z+3.3),.012,'brass',6); lamp(I,lx,ly,z+2.38)
     for x,yy,W,H in((w/2-.2,0,1.4,.9),(w/2-.2,3.4,.8,1.0)): I.box((x,yy,z+2.0),(.04,W,H),'brass',.01); I.box((x-.025,yy,z+2.0),(.02,W-.14,H-.14),'canvas')
-    return finish([p,I],O+'saloon.glb',samples=24,dist=2.2)
+    return finish([p,I]+swing,O+'saloon.glb',samples=24,dist=2.2)
 def store():
     reset(); random.seed(5); p=Part('body'); I=Part('inside'); w,d,h,z=9.0,11.0,3.6,.45; y0=-d/2; H=[(-.65,.65,z,z+2.5),(-3.8,-1.3,z+.6,z+2.6),(1.3,3.8,z+.6,z+2.6)]
     shell(p,w,d,h,H,[(-1,0,z+1.1,z+2.4)],[],ext='cream',trim='paint',z=z); siding(p,'x',y0-.14,-w/2-.1,w/2+.1,z+h-.05,z+h+1.7,-1,'cream'); p.box((0,y0-.03,z+h+.82),(w+.2,.2,1.75),'plank'); cornice(p,-w/2-.1,w/2+.1,y0-.16,z+h+1.8,'paint',9); p.box((0,y0-.2,z+h+.78),(6.4,.08,1.0),'paint',.02); p.quad([(-3.05,y0-.25,z+h+.36),(3.05,y0-.25,z+h+.36),(3.05,y0-.25,z+h+1.12),(-3.05,y0-.25,z+h+1.12)],'sign')
@@ -227,7 +230,7 @@ def hotel():
         for k,x in enumerate((-5,-3,3,5) if f==0 else (-5.1,-3.06,-1.02,1.02,3.06,5.1)): sash(p,'x',x,y0,z+1.75+f*3.1,1.05 if f else 1.4,1.7,-1,sh='red' if f else None)
         for s in(-1,1):
             for yy in(-3.6,-1.2,1.2,3.6): sash(p,'y',yy,s*w/2,z+1.75+f*3.1,.95,1.6,s)
-    rdoor(p,'x',0,y0,z,1.6,2.6,-1,'wood',glass=True); porch(p,-w/2,w/2,y0,2.8,z,2.9,posts=7,gap=0.0,brk=True); zz=z+3.95
+    rdoor(p,'x',0,y0,z,1.6,2.6,-1,'wood',glass=True); porch(p,-w/2,w/2,y0,2.8,z,2.9,posts=8,gap=0.0,brk=True); zz=z+3.95
     for f in range(3):      # the back: windows, a kitchen door and outside stairs
         for x in (-5.1,-3.06,-1.02,1.02,3.06,5.1):
             if f>0 or abs(x)>2: sash(p,'x',x,d/2,z+1.75+f*3.1,.95,1.6,1)
@@ -314,10 +317,11 @@ def farm():
         for x in((-3,3) if f==0 else (-3,0,3)): sash(p,'x',x,y0,z+1.7+f*2.8,1.0,1.5,-1,sh='paint'); sash(p,'x',x,d/2,z+1.7+f*2.8,1.0,1.5,1)
         for s in(-1,1): [sash(p,'y',yy,s*w/2,z+1.7+f*2.8,.95,1.4,s) for yy in(-1.7,1.7)]
     for s in(-1,1): p.poly([(s*w/2-.08*s,y0,z+h),(s*w/2-.08*s,d/2,z+h),(s*w/2-.08*s,0,z+h+rh)],(s*.16,0,0),'plank'); [siding(p,'y',s*w/2+s*.09,-(d/2)*(1-(k*.2+.1)/rh),(d/2)*(1-(k*.2+.1)/rh),z+h+k*.2,z+h+k*.2+.2,s,'white',.2) for k in range(13)]; p.poly([(-w/2-.45,s*(d/2+.5),z+h-.38),(-w/2-.45,0,z+h+rh),(-w/2-.45,0,z+h+rh+.15),(-w/2-.45,s*(d/2+.5),z+h-.2)],(w+.9,0,0),'roof')
-    rdoor(p,'x',0,y0,z,1.2,2.3,-1,'red'); porch(p,-w/2,w/2,y0,2.2,z,2.6,posts=5,gap=0.0 if False else -.01); chimney(p,-3.4,0,z+h+1.2,z+h+rh+1.2); chimney(p,3.4,0,z+h+1.2,z+h+rh+1.2); chair(p,-3,y0-1.0,z,3.0); barrel(p,4.2,y0-.6,z,.25,.7)
+    rdoor(p,'x',0,y0,z,1.2,2.3,-1,'red'); porch(p,-w/2,w/2,y0,2.2,z,2.6,posts=4,gap=0.0); chimney(p,-3.4,0,z+h+1.2,z+h+rh+1.2); chimney(p,3.4,0,z+h+1.2,z+h+rh+1.2); chair(p,-3,y0-1.0,z,3.0); barrel(p,4.2,y0-.6,z,.25,.7)
     return finish([p],O+'farm.glb',samples=16,dist=2.2)
 def small():
-    reset(); p=Part('body'); [p.box((x,0,.55),(.14,.14,1.3),'wood',.02) for x in(-1.6,1.6)]; p.cyl((-1.8,0,1.05),(1.8,0,1.05),.055,'wood',8); p.box((0,1.0,.25),(2.6,.55,.5),'wood',.03); p.box((0,1.0,.44),(2.4,.40,.06),'glass'); finish([p],O+'hitch.glb',samples=12,dist=1.0)
+    reset(); p=Part('body'); [p.box((x,0,.55),(.14,.14,1.3),'wood',.02) for x in(-1.6,1.6)]; p.cyl((-1.8,0,1.05),(1.8,0,1.05),.055,'wood',8); [p.box((0,1.0+q*.26,.28),(2.6,.05,.5),'wood',.008) for q in(-1,1)]; [p.box((q*1.28,1.0,.28),(.05,.50,.5),'wood',.008) for q in(-1,1)]; p.box((0,1.0,.06),(2.5,.5,.05),'wood'); [p.box((q*.9,1.0,.03),(.12,.62,.08),'dark') for q in(-1,1)]; p.box((0,1.0,.43),(2.5,.47,.02),'paint'); finish([p],O+'hitch.glb',samples=12,dist=1.0)
+    if len(sys.argv)>2 and sys.argv[2]=='hitch': return
     reset(); p=Part('body'); p.cyl((0,0,0),(0,0,1.25),.025,'wood',6); p.poly([(0,0,1.22),(.42,0,1.17),(.42,0,.95),(0,0,.92)],(0,.012,0),'red'); finish([p],O+'stake.glb',samples=8,dist=.5)
     reset(); random.seed(1); p=Part('body')      # a farm wagon
     p.box((0,0,1.0),(3.2,1.25,.08),'plank'); [p.box((0,s*.62,1.25),(3.2,.05,.45),'plank',.004) for s in(-1,1)]; [p.box((s*1.6,0,1.25),(.05,1.25,.45),'plank',.004) for s in(-1,1)]; [p.box((x,s*.67,1.2),(.07,.06,.6),'wood') for x in(-1.2,0,1.2) for s in(-1,1)]; p.box((0,0,.85),(2.6,.14,.14),'wood'); p.tube([(1.5,0,.72),(3.9,0,.8)],.045,'wood',7); p.box((1.35,0,1.75),(.4,1.2,.06),'wood',.01)
@@ -327,4 +331,4 @@ def small():
     finish([p],O+'cart.glb',samples=12,dist=1.2)
     for nm,f in(('barrel',lambda p:barrel(p,0,0,0)),('crate',lambda p:crate(p,0,0,0,.7)),('sacks',lambda p:[sack(p,0,0,0,.1),sack(p,.1,.5,0,-.1),sack(p,.05,.25,.27,.3)])): reset(); p=Part('body'); f(p); finish([p],O+nm+'.glb',samples=12,dist=1.0)
 if __name__=='__main__':
-    for n in sys.argv[1:]: globals()[n]()
+    for n in sys.argv[1:]: n in globals() and globals()[n]()

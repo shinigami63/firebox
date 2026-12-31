@@ -12,6 +12,7 @@ var F7: Font = load("res://fonts/b7.woff2")
 func _ready() -> void: set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 func act_rect() -> Rect2: return Rect2(size.x * .5 - 190, size.y - 150, 380, 74)
 func btns() -> Dictionary: var W := size.x; return {"pause": Vector2(W - 76, 46), "phone": Vector2(W - 154, 46), "list": Vector2(W - 232, 46)}.merged({"stake": Vector2(W - 310, 46)} if foot.game.pages.bag("stakes") > 0 and not foot.indoors() else {})
+func jump_at() -> Vector2: return Vector2(size.x - 128, size.y - 118)
 func board_rect() -> Rect2: return Rect2(size.x - 46 - 250, 142, 250, 56)
 func _input(e: InputEvent) -> void:
 	if not is_visible_in_tree() or foot == null or foot.game.modal or foot.with != "": return
@@ -28,6 +29,7 @@ func _input(e: InputEvent) -> void:
 						"list": foot.game.pages.map()
 						"stake": foot.plant()
 					get_viewport().set_input_as_handled(); return
+			if not foot.riding and jump_at().distance_to(p) < 62: foot.jump(); get_viewport().set_input_as_handled(); return
 			if p.x < size.x * .45 and stick_id < 0: stick_id = e.index; origin = p; knob = Vector2.ZERO
 			else: looks[e.index] = true
 		else:
@@ -54,6 +56,8 @@ func _draw() -> void:
 	var o := origin if stick_id >= 0 else Vector2(170, H - 170); var a := .5 if stick_id >= 0 else .22
 	draw_circle(o, 92, Color(0, 0, 0, a * .45), true, -1, true); draw_arc(o, 92, 0, TAU, 56, Color(D.CREAM, a), 3, true); draw_circle(o + knob.limit_length(92), 36, Color(D.CREAM, a + .15), true, -1, true)
 	if stick_id < 0: txt(o + Vector2(0, 122), "walk", 17, D.DIM, 1, F5)
+	if not foot.riding: var j := jump_at(); draw_circle(j, 46, Color(0, 0, 0, .22), true, -1, true); draw_arc(j, 46, 0, TAU, 44, Color(D.CREAM, .34), 2.5, true); for k in 2: draw_polyline([j + Vector2(-13, 5 - k * 13), j + Vector2(0, -8 - k * 13), j + Vector2(13, 5 - k * 13)], Color(D.CREAM, .75), 3.5, true)
+	if not foot.riding: txt(jump_at() + Vector2(0, 27), "jump", 16, Color(D.CREAM, .7), 1, F5)
 	if foot.act != "": var r := act_rect(); panel(r, D.BRASS, 16); txt(r.get_center() + Vector2(0, 10), foot.act, 28, D.INK, 1)
 	# names over people nearby, and an arrow to where you should go next
 	var cam := get_viewport().get_camera_3d(); var sc := get_viewport_rect().size / Vector2(cam.get_viewport().get_visible_rect().size)
@@ -63,4 +67,5 @@ func _draw() -> void:
 		var s: Vector2 = cam.unproject_position(p) * sc; var al := clampf((9.0 - ds) / 3.0, 0, 1); txt(s, foot.label(k), 22, Color(D.CREAM, al), 1); txt(s + Vector2(0, 20), foot.PEOPLE[k].role, 17, Color(D.BRASS, al), 1, F5)
 	var tg: Vector3 = foot.base * (Vector3(foot.cab_point().x, 2.6, 1.6) if d.job != null else (Vector3(-7.6, 3.6, 8.3) if foot.pos.y < 8.4 else Vector3(-6, 2.8, 13.6)))
 	if foot.pos.length() < 140.0 and not foot.indoors() and not foot.riding and not cam.is_position_behind(tg) and cam.global_position.distance_to(tg) > 3.0:
-		var s: Vector2 = cam.unproject_position(tg) * sc + Vector2(0, sin(Time.get_ticks_msec() * .004) * 5.0 - 18.0); draw_colored_polygon(PackedVector2Array([s + Vector2(0, 12), s + Vector2(-13, -9), s + Vector2(13, -9)]), D.EMBER); txt(s + Vector2(0, -18), "%d m" % int(cam.global_position.distance_to(tg)), 17, D.CREAM, 1, F5)
+		var s: Vector2 = cam.unproject_position(tg) * sc + Vector2(0, sin(Time.get_ticks_msec() * .004) * 5.0 - 18.0); if s.x < -40.0 or s.y < -40.0 or s.x > W + 40.0 or s.y > H + 40.0: return
+		draw_colored_polygon(PackedVector2Array([s + Vector2(0, 12), s + Vector2(-13, -9), s + Vector2(13, -9)]), D.EMBER); txt(s + Vector2(0, -18), "%d m" % int(cam.global_position.distance_to(tg)), 17, D.CREAM, 1, F5)

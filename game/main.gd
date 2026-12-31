@@ -359,7 +359,7 @@ func say(id: String, force := false) -> void:
 	said[id] = Time.get_ticks_msec()
 	if force: vq.clear(); voice.stop()
 	speaker = ""; voice.pitch_scale = 1.0; saying = id; voice.stream = load("res://voice/%s.ogg" % id); voice.play(); ui.caption(lines[id])
-func hush() -> void: speaker = ""; vq.clear(); voice.stop(); saying = ""; ui.caption("")
+func hush() -> void: speaker = ""; vq.clear(); voice.stop(); saying = ""; ui.caption("", true)
 func _voice_done() -> void:
 	speaker = ""; voice.pitch_scale = 1.0; saying = ""; ui.caption(""); if vq.size() > 0: var n: String = vq.pop_front(); saying = n; said[n] = Time.get_ticks_msec(); voice.stream = load("res://voice/%s.ogg" % n); voice.play(); ui.caption(lines[n])
 

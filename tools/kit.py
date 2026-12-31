@@ -120,7 +120,7 @@ class Part:
         for m in s.used: me.materials.append(bpy.data.materials[m])
         bpy.context.scene.collection.objects.link(ob); return ob
 def finish(parts,path,ao=True,dist=1.2,samples=48,skip=()):
-    if FAR: path=path.replace('.glb','_far.glb'); parts=[p for p in parts if p.n not in('inside','load','coal')]
+    if FAR: path=path.replace('.glb','_far.glb'); parts=[p for p in parts if p.n not in('inside','load','coal') and not p.n.startswith('swing')]
     obs=[p.done() for p in parts]; sc=bpy.context.scene
     if ao:
         sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=samples

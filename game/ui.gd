@@ -32,8 +32,13 @@ func _ready() -> void:
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); bubble.add_child(h)
 	face = TextureRect.new(); var at := AtlasTexture.new(); at.atlas = load("res://ui/advisor.jpg"); at.region = Rect2(270, 60, 400, 400); face.texture = at; face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; face.custom_minimum_size = Vector2(84, 84); face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; h.add_child(face)
 	sub = Label.new(); sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sub.custom_minimum_size = Vector2(560, 0); sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sub.add_theme_font_size_override("font_size", 22); h.add_child(sub); bubble.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: game.hush())
-func caption(t: String) -> void:
-	if t == "": bubble.visible = false; sub.text = ""; return
+var read_till := 0             # words stay up long enough to be read, even when they were said quickly
+func caption(t: String, now := false) -> void:
+	if t == "":
+		var left := read_till - Time.get_ticks_msec(); if left > 60 and not now and bubble.visible:
+			var was := sub.text; await get_tree().create_timer(left / 1000.0).timeout; if sub.text != was or game.saying != "": return
+		bubble.visible = false; sub.text = ""; return
+	if t != sub.text: read_till = Time.get_ticks_msec() + 1400 + t.length() * 48
 	var pre: String = game.saying.get_slice("_", 0) if game else ""; var at := AtlasTexture.new(); at.atlas = load("res://ui/p_%s.jpg" % face_of) if pre.begins_with("~") and ResourceLoader.exists("res://ui/p_%s.jpg" % face_of) else load("res://ui/%s.jpg" % {"c": "p_clerk", "m": "p_master", "b": "p_banker", "k": "p_mech"}.get(pre, "advisor")); at.region = Rect2(0, 0, at.atlas.get_width(), at.atlas.get_height()) if pre in ["c", "m", "b", "k"] or pre.begins_with("~") else Rect2(270, 60, 400, 400); face.texture = at
 	bubble.visible = t != ""; sub.text = t; bubble.reset_size(); await get_tree().process_frame; bubble.reset_size(); var W := root.size.x; var off := kind in ["office", "map"]; var side := kind in ["crash", "result"]; sub.custom_minimum_size.x = W * .36 - 190 if off else (240.0 if side else 560.0); bubble.reset_size(); await get_tree().process_frame; bubble.reset_size(); bubble.position = Vector2(40 if off else 22, root.size.y - bubble.size.y - 16) if off or side else Vector2((W - bubble.size.x) * .5, 92 if kind == "" else root.size.y - bubble.size.y - 14)
 func lab(t: String, fs := 23, c := D.CREAM, f: Font = null) -> Label:

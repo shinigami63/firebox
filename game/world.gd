@@ -1,6 +1,7 @@
 extends Node3D
 const Track = preload("res://game/track.gd")
 const Kit = preload("res://game/kit.gd")
+const Solid = preload("res://game/solid.gd")
 const N := 1025
 const HALF := 2048.0
 var info: Dictionary
@@ -57,9 +58,10 @@ func height(x: float, z: float) -> float:
 	if land and (absf(x) > 2047.95 or absf(z) > 2047.95): return land.height(x, z)
 	var u := clampf((x + HALF) / 4.0, 0.0, N - 1.001); var v := clampf((z + HALF) / 4.0, 0.0, N - 1.001); var i := int(u); var j := int(v); var f := u - i; var g := v - j
 	var a := hts[j * N + i]; var b := hts[j * N + i + 1]; var c := hts[(j + 1) * N + i]; var d := hts[(j + 1) * N + i + 1]
-	return lerpf(lerpf(a, b, f), lerpf(c, d, f), g)
+	return a + (b - a) * f + (c - a) * g if f + g < 1.0 else d + (c - d) * (1.0 - f) + (b - d) * (1.0 - g)      # the same two triangles that are drawn
 
 func build(progress: Callable) -> void:
+	Solid.clear()
 	info = JSON.parse_string(FileAccess.get_file_as_string("res://world/world.json")); scat = JSON.parse_string(FileAccess.get_file_as_string("res://world/scatter.json"))
 	track = Track.new("res://world/track.bin"); var hb := FileAccess.get_file_as_bytes("res://world/height.bin"); hts = hb.to_float32_array()
 	towns = load("res://game/towns.gd").new(); towns.world = self; add_child(towns); _home_towns(); tex_h = ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RF, hts.to_byte_array()))
@@ -155,6 +157,7 @@ func _carve_home(P: PackedFloat32Array, tn := []) -> void:     # the home valley
 		var kx: float = (k % 64) * 128.0 - HALF + 64.0; var kz: float = (k / 64) * 128.0 - HALF + 64.0
 		if not home_pads.any(func(q): return absf(q[0] - kx) < 82.0 and absf(q[1] - kz) < 82.0): continue
 		for q in trees[k].nodes: for mm in [q.get_meta("near", null), q.get_meta("far", null)]: if mm: mm.buffer = _clear_trees(mm.buffer)
+		var sk := Vector2i(k % 64 - 16, k / 64 - 16); if Solid.raw.has(sk): for f in Solid.raw[sk].keys(): Solid.plant(sk, f, _clear_trees(Solid.raw[sk][f]) if f != "rock" else Solid.raw[sk][f])
 	home_pads = all
 func _country() -> void:
 	far_node.queue_free(); far_node = null; land = load("res://game/land.gd").new(); add_child(land); land.setup(self); var rd := func(n): return FileAccess.get_file_as_bytes("res://world/line_%s.bin" % n).to_float32_array()
@@ -164,6 +167,7 @@ func _country() -> void:
 	for q in land.info.places: KD[q.id] = q.kind; NMS[q.id] = q
 	for id in ["south", "north", "east"]: for q in J[id]: seen[q.id] = 1; towns.plan(q.id, q.name, KD[q.id], 3 if q.id == "port" else (2 if q.id in ["cen", "ship", "red"] else 1), _level(land.frame(id, float(q.s))), true, land.ground)
 	for q in land.info.places: if not seen.has(q.id) and not KINDS.has(q.id): towns.plan(q.id, q.name, q.kind, 0 if hash(q.id) % 3 else 1, Transform3D(Basis(Vector3.UP, float(hash(q.id) % 628) * .01), Vector3(q.x, land.ground(q.x, q.z), q.z)), false, land.ground)
+	for f in towns.flats: var m: Vector3 = towns.T[f.id].base * Vector3((f.x0 + f.x1) * .5, 0, (f.z0 + f.z1) * .5); var R: float = Vector2(f.x1 - f.x0, f.z1 - f.z0).length() * .5 + 72.0; land._bucket(land.flats, f, m.x - R, m.z - R, m.x + R, m.z + R)
 	for q in towns.home_pads.slice(hp): land._bucket(land.pads, q, q[0] - q[2] - 10, q[1] - q[2] - 10, q[0] + q[2] + 10, q[1] + q[2] + 10)
 	works = load("res://game/works.gd").new(); works.world = self; add_child(works)
 	# one long main line: the sea, the home valley, the mountains
@@ -317,11 +321,16 @@ func _forest() -> void:
 	bufs.clear()
 	# rocks
 	var rb := FileAccess.get_file_as_bytes("res://world/rocks.bin").to_float32_array(); var rk := Kit.mesh_of("rock")
+	var rbk := {}
+	for o in range(0, rb.size(), 12):
+		var kk := Vector2i(int(floorf(rb[o + 3] / 128.0)), int(floorf(rb[o + 11] / 128.0))); var pa: PackedFloat32Array = rbk.get(kk, PackedFloat32Array()); pa.append_array(rb.slice(o, o + 12)); rbk[kk] = pa
+	for kk in rbk: Solid.plant(kk, "rock", rbk[kk])
 	for e in scat.rocks:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = rk; mm.instance_count = int(e[2]); mm.buffer = rb.slice(int(e[1]) * 12, int(e[1] + e[2]) * 12); var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visibility_range_end = 420.0; add_child(mi)
 
 func _tree_chunk(key: int, f: String) -> MultiMeshInstance3D:
 	var e: Array = tree_idx[key][f]; var kx := (key % 64) * 128.0 - HALF + 64.0; var kz := (key / 64) * 128.0 - HALF + 64.0; var cl: bool = home_pads.any(func(q): return absf(q[0] - kx) < 90.0 and absf(q[1] - kz) < 90.0); var ba: PackedFloat32Array = bufs[f].slice(int(e[1]) * 16, int(e[1] + e[2]) * 16); var bn: PackedFloat32Array = bufs[f + "_n"].slice(int(e[1]) * 16, int(e[1] + e[2]) * 16); if cl: ba = _clear_trees(ba); bn = _clear_trees(bn)
+	Solid.plant(Vector2i(key % 64 - 16, key / 64 - 16), f, bn)
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = far_mesh[f]; mm.instance_count = int(e[2]); mm.buffer = ba
 	var mn := MultiMesh.new(); mn.transform_format = MultiMesh.TRANSFORM_3D; mn.use_custom_data = true; mn.mesh = far_mesh[f]; mn.instance_count = int(e[2]); mn.buffer = bn; mm.mesh = flat_mesh[f]
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mn; mi.set_meta("near", mn); mi.set_meta("far", mm); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.custom_aabb = AABB(Vector3((key % 64) * 128 - HALF - 14, e[3] - 2, (key / 64) * 128 - HALF - 14), Vector3(156, e[4] - e[3] + 6, 156)); add_child(mi); return mi
@@ -355,7 +364,7 @@ func _props() -> void:
 	for q in info.stations:
 		var t := _level(at_track(q.s)); var m := _place("station", t); _lit(m); var ins: MeshInstance3D = m.find_child("inside", true, false); ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 38.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; Kit.sign_text(m, String(q.name).to_upper())
 		var w := _place("watertower", _level(at_track(q.s + 92.0)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)); spouts[q.id] = w.find_child("spout", true, false)
-		_place("coalstage", _level(at_track(q.s - 82.0)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
+		_place("coalstage", _level(at_track(q.s - 82.0)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)); Solid.add("yard", w.transform, -2.4, -6.9, 2.4, -1.9, -1, 9); Solid.add("yard", prop_nodes[-1].transform, -3.7, -7.6, 8.2, -2.1, -1, 9)
 		for sd in [-1, 1]:
 			var g := _place("signal", _level(at_track(q.s + sd * 150.0, Vector3(0, 0, 2.9 * sd), sd < 0))); signals.append({node = g.find_child("arm", true, false), s = q.s + sd * 150.0, sd = sd, red = false})
 	var cars := {"millbrook": ["boxcar", "boxcar", "coach", "flat"], "pinegate": ["flat", "flat", "boxcar", "flat"], "highcrag": ["hopper", "hopper", "hopper", "boxcar"]}
@@ -367,6 +376,7 @@ func _props() -> void:
 			var c := _place(kind, Transform3D(Basis(x, x.cross(Vector3.UP).normalized().cross(x), x.cross(Vector3.UP).normalized()), o), .55, Color(.10, .05, .04)); if kind == "boxcar": Kit.sign_text(c, "F.B. & CO", Color(.92, .9, .84), Color(.26, .045, .03))
 			var ld := c.find_child("load", true, false); if ld and (k + i) % 3 == 1: ld.visible = false
 			for n in c.find_children("*", "GeometryInstance3D", true, false): n.visibility_range_end = 700.0
+			Solid.add("yard", c.transform, -6.2, -1.45, 6.2, 1.45, -.5, 4.0)
 			j += 2 if kind != "coach" else 3
 	var mill := _level(at_track(info.stations[1].s + 20.0, Vector3(0, 0, -34.0))); mill.origin.y = height(mill.origin.x, mill.origin.z) + .2; _place("sawmill", mill * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO), .5)
 	var mine := _level(at_track(info.stations[2].s + 30.0, Vector3(9.0, 0, -4.6 - 14.0))); mine.origin.y -= .3; _lit(_place("mine", mine, .5))

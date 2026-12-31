@@ -24,7 +24,8 @@ static func snd(n: String) -> AudioStream:
 	if not S.has(n): S[n] = load("res://audio/%s.ogg" % n)
 	return S[n]
 func setup(t, w) -> void:
-	tr = t; world = w
+	tr = t; world = w; AudioServer.set_bus_mute(AudioServer.get_bus_index("World"), true)
+	if AudioServer.get_bus_effect_count(0) == 0: var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -1.0; AudioServer.add_bus_effect(0, lim)
 	for n in ["roll_loop", "boiler_loop", "hiss_loop", "safety_loop", "brake_loop", "whistle_loop", "inj", "squeal"]:
 		var p := AudioStreamPlayer3D.new(); var st: AudioStreamOggVorbis = snd({"inj": "hiss_loop", "squeal": "brake_loop"}.get(n, n)).duplicate(); st.loop = true; p.stream = st; p.bus = "World"; p.unit_size = 14.0; p.max_distance = 900.0; p.volume_db = -80; p.attenuation_filter_cutoff_hz = 9000; add_child(p); p.play(); loops[n] = p
 	loops.whistle_loop.unit_size = 60.0; loops.whistle_loop.max_distance = 3000.0; loops.inj.pitch_scale = 1.7
@@ -42,8 +43,17 @@ func foot(kind: String) -> void:
 	var p := AudioStreamPlayer.new(); p.stream = snd("step%d" % (randi() % 6)); p.bus = "World"; p.volume_db = -13.0; p.pitch_scale = randf_range(.92, 1.08) * (1.0 if kind == "wood" else 1.25); add_child(p); p.play(); p.finished.connect(p.queue_free)
 func lv(p, lin: float, dt: float) -> void:
 	var c := db_to_linear(p.volume_db); p.volume_db = linear_to_db(maxf(lerpf(c, lin, clampf(dt * 7.0, 0, 1)), .00005))
+var hold := 6                # a new 3D player sounds at full volume for a moment, so the bus stays shut for the first few frames
+var rise := 0.0             # the world fades in after loading, it never starts at full volume
+func still() -> void:        # nothing the game does while it loads may be heard
+	was_whistle = false; wl = 0.0; was_door = tr.door_open; rise = 0.0; queue.clear(); joints.clear()
+	for k in loops: loops[k].volume_db = -80.0
+	for k in amb: amb[k].volume_db = -80.0
+	for p in pool + chuffs + clacks: p.stop()
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("World"), -60.0)
 func update(dt: float) -> void:
 	if tr.nodes.is_empty(): return
+	if hold > 0: hold -= 1; still(); AudioServer.set_bus_mute(AudioServer.get_bus_index("World"), hold > 0); return
 	var st = tr.steam; var v: float = absf(tr.con.speed()); var t: Transform3D = tr.loco_tf(); var tn: float = tr.tunnel
 	if tr.beat:
 		var ex: float = st.exhaust; var rate: float = (v + st.slip) / (TAU * .7) * 4.0
@@ -85,4 +95,4 @@ func update(dt: float) -> void:
 	lv(amb.river_loop, maxf(rv, .8 if pour == "water" else 0.0), dt)
 	if pour == "coal" and randf() < dt * 3.0: one("shovel%d" % (randi() % 3), t * Vector3(-10, 3, 0), -4.0, .8)
 	duck = lerpf(duck, 1.0 if get_parent().saying != "" else 0.0, clampf(dt * (6.0 if get_parent().saying != "" else 1.6), 0, 1))
-	var bus := AudioServer.get_bus_index("World"); AudioServer.set_bus_volume_db(bus, -13.0 * duck); var rb: AudioEffectReverb = AudioServer.get_bus_effect(bus, 0); rb.wet = lerpf(rb.wet, tn * .42 + .035, clampf(dt * 3, 0, 1)); var lp: AudioEffectLowPassFilter = AudioServer.get_bus_effect(bus, 1); lp.cutoff_hz = lerpf(lp.cutoff_hz, 6200.0 if cab else 18000.0, clampf(dt * 6, 0, 1))
+	var bus := AudioServer.get_bus_index("World"); rise = move_toward(rise, 1.0, dt / 2.5); AudioServer.set_bus_volume_db(bus, -13.0 * duck + linear_to_db(maxf(rise * rise, .001))); var rb: AudioEffectReverb = AudioServer.get_bus_effect(bus, 0); rb.wet = lerpf(rb.wet, tn * .42 + .035, clampf(dt * 3, 0, 1)); var lp: AudioEffectLowPassFilter = AudioServer.get_bus_effect(bus, 1); lp.cutoff_hz = lerpf(lp.cutoff_hz, 6200.0 if cab else 18000.0, clampf(dt * 6, 0, 1))

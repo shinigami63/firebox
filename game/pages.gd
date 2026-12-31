@@ -64,8 +64,9 @@ func person() -> void:
 	elif not kid and not own and p.u > 45 and p.get("love", "") != "me" and a > 18 and me().sp == "": add.call("Say what you feel", func(): court())
 	if p.c < -2.0 and not kid: add.call("Give $10. Money is short here", func(): helpm(10.0), false, st().d.cash >= 10.0)
 	if p.hp < .42: add.call("Fetch the doctor, $6", func(): doctor(), false, st().d.cash >= 6.0)
+	var tf = game.foot.tf; if pid == tf.pi_id and tf.nodes.has(pid) and tf.nodes[pid].pose == "piano": add.call("Ask for another tune, $0.25", func(): if pay(.25, "The piano player"): p.u = minf(100, p.u + 1.0); tf.next_tune(game.world.hour); ui.toast(tf.TUNES[tf.tune]); person(), false, st().d.cash >= .25)
 	if p.sp == "me": add.call("Household money, $5", func(): house_money(), false, st().d.cash >= 5.0)
-	var facts := []
+	var facts := []; if kid and not own: var pa: Array = p.par.filter(func(k): return not P(k).is_empty()).map(func(k): return P(k).f); if pa.size(): facts.append("%s of %s %s." % ["Son" if p.s == "m" else "Daughter", " and ".join(pa), p.l])
 	if p.met:
 		if p.sp != "" and p.sp != "me" and not P(p.sp).is_empty(): facts.append("Married to %s." % life().full(P(p.sp)))
 		var ks: Array = p.kid.filter(func(k): return not P(k).is_empty()).map(func(k): return P(k).f); if ks.size(): facts.append("Children: %s." % ", ".join(ks))
@@ -74,6 +75,7 @@ func person() -> void:
 		var N := [["easy-going", "ambitious"], ["hard", "kind"], ["careful", "fearless"], ["generous", "thrifty"], ["modest", "proud"]]; var w := []
 		for i in 5: if absf(p.n[i] - .5) > .22: w.append(N[i][1 if p.n[i] > .5 else 0])
 		if w.size(): facts.append("%s is %s." % [p.f, ", ".join(w)])
+	if p.t != game.foot.here() and game.foot.here() != "" and not own: facts.push_front("From %s. Only here for the day." % life().nm(p.t))
 	if facts.size(): text("  ".join(facts))
 func talk(k: String) -> void:
 	var p := P(pid); var n := fresh_talk(p); var l := ""
@@ -137,7 +139,8 @@ func age() -> float: return (float(st().d.day) - float(me().b)) / life().YEAR
 func say_as(j: String, line: String) -> void:         # the keeper of the place speaks, whoever that is today
 	var t: String = game.foot.here(); for q in life().here(t): if q.j == j: game.greet_person(q.id, line); return
 	game.greet_person("", line, {"id": "x" + j + t, "s": "f" if absi(hash(j + t)) % 3 == 0 else "m", "m": "stan", "b": st().d.day - 190.0})
-func one(t: String) -> String: var A: Array = game.speech.G[t]; return A[randi() % A.size()]
+func one(t: String) -> String:
+	var A: Array = game.speech.G.get(t, []); return A[randi() % A.size()] if A.size() > 0 else ""
 func place(k: String) -> void:
 	var t: String = game.foot.here(); var T: Dictionary = game.world.towns.town(t); var q = game.foot.under[3] if game.foot.under.size() > 3 and game.foot.under[3] != null else game.foot.door; var nm: String = q.get("name", "") if q else ""
 	match k:
