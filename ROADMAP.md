@@ -68,3 +68,16 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - Hunger, tiredness, health. General store, restaurant, food in the cab. Station bunk (nearly free, poor rest), boarding house or hotel, rented living wagon (extra weight, parking fee), own house, own private carriage coupled to the train.
 - Towns on foot, hired horse or carriage for places further out, a motor car later. A paper map to unfold instead of a minimap.
 - A few people done properly rather than many stiff ones. Small towns and villages around 1900.
+
+## Planning talk, 31 Dec (agreed with Jason unless marked open)
+- The map becomes a network, not one line: junctions, loops, branches. The player expands it himself. Many unique villages matter more than raw distance.
+- Villages start off the railway. He finds them on horseback or by rumour; connecting one changes it.
+- Building a line: choices of route (around, over, tunnel, along the river). The surveyor who offers routes comes late, once he has money. Open: how lines get built before that.
+- The horse can be bought and used to explore. It is part of his life outside work.
+- A real life besides the railway: places to eat, have fun, meet people, negotiate and make deals. Life opens doors, it never nags with bars.
+- The player names and shapes his own man.
+- Private carriage in the middle stage: his home is the train. Later an office with a desk to plan from.
+- Driving for fun once the company runs without him.
+- Insurance by type, priced by record, with inspections. Staff tire, improve, leave, strike; how he treats the hurt is remembered.
+- Death: permanent. Accidents kill only through something the player did or ignored. Natural death (old age, illness) happens but is rare. Realistic, but still fun.
+- No building until he says go.
