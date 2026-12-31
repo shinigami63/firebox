@@ -58,11 +58,34 @@ static func _load_clips() -> void:
 	c.free()
 func play(c: String, blend := .45) -> void:
 	if cur == c or not ap.has_animation(c): return
-	cur = c; ap.play(c, blend); ap.speed_scale = speed / 1.46 if c == "walk" else 1.0
+	cur = c; ap.play(c, blend); ap.speed_scale = 1.0
+	if c == "walk": ap.speed_scale = speed / (_measure(c)[1] * scale.y)
 func set_amb(v: float) -> void: mesh.set_instance_shader_parameter("amb", v); mesh.set_instance_shader_parameter("room", 1.0 if v < .9 else 0.0)
 func set_tint(c: Color) -> void: mesh.set_instance_shader_parameter("tint", c)
 func shape(k: String, v: float) -> void: if bs[k] >= 0: mesh.set_blend_shape_value(bs[k], v)
 func go(pts: Array, done := Callable()) -> void: walk_to = pts.duplicate(); walk_done = done
+# feet on the ground: the captured body had longer legs than most, so each body is set down by what its own feet do in each movement
+var fl := -1; var fr := -1; var lift := 0.0; var lift_set := false
+static var gait := {}            # who + movement -> [how far to lift the body, how fast the standing foot travels under it]
+func _measure(c: String) -> Array:
+	var k := who + c; if gait.has(k): return gait[k]
+	fl = sk.find_bone("foot.L"); fr = sk.find_bone("foot.R"); var a: Animation = ap.get_animation(c); var keep_ := []; for i in sk.get_bone_count(): keep_.append([sk.get_bone_pose_position(i), sk.get_bone_pose_rotation(i)])
+	var n := 32; var lo := []; var v := []; var pl := Vector3.ZERO; var pr := Vector3.ZERO; var tk := []
+	for t in a.get_track_count(): tk.append(sk.find_bone(String(a.track_get_path(t)).get_slice(":", 1)))
+	for i in n:
+		var at := a.length * i / n
+		for t in a.get_track_count():
+			if tk[t] < 0: continue
+			if a.track_get_type(t) == Animation.TYPE_ROTATION_3D: sk.set_bone_pose_rotation(tk[t], a.rotation_track_interpolate(t, at))
+			elif a.track_get_type(t) == Animation.TYPE_POSITION_3D: sk.set_bone_pose_position(tk[t], a.position_track_interpolate(t, at))
+		var l := sk.get_bone_global_pose(fl).origin; var r := sk.get_bone_global_pose(fr).origin; lo.append(minf(l.y, r.y))
+		if i > 0: v.append(((pl.z - l.z) if l.y < r.y else (pr.z - r.z)) * n / a.length)
+		pl = l; pr = r
+	for i in keep_.size(): sk.set_bone_pose_position(i, keep_[i][0]); sk.set_bone_pose_rotation(i, keep_[i][1])
+	lo.sort(); v.sort(); var ankle := minf(sk.get_bone_global_rest(fl).origin.y, sk.get_bone_global_rest(fr).origin.y); gait[k] = [ankle - lo[2], clampf(v[int(v.size() * .6)], .6, 2.2)]; return gait[k]
+func _stand(dt: float) -> void:
+	if cur == "": return
+	var w: float = _measure(cur)[0]; lift = lerpf(lift, w, minf(1.0, dt * 6.0)) if lift_set else w; lift_set = true; sk.position.y = lift
 func _process(dt: float) -> void:
 	if not is_visible_in_tree(): return
 	if not walk_to.is_empty():
@@ -73,7 +96,8 @@ func _process(dt: float) -> void:
 		else:
 			rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), minf(1.0, dt * 6.0)); position += d / l * minf(l, speed * dt); play("walk", .25)
 	ap.advance(dt)
-	if sit: _seat()
+	if sit: _seat(); sk.position.y = 0.0
+	else: _stand(dt)
 	# head and eyes follow, within what a neck can do
 	var want := Vector2.ZERO
 	if look_at_pt != null:
