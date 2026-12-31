@@ -69,5 +69,14 @@ func _ready():
 					g.st.d.eng = k; g.st.apply(g.tr.steam); g.tr.livery = g.LIVERY[{"ten": 3, "deca": 1, "loco": 2}[k]]; g._stand(); await get_tree().process_frame
 					var lt: Transform3D = g.tr.loco_tf(); var c := Camera3D.new(); add_child(c); c.fov = 42; c.global_position = lt * Vector3(9.0, 2.3, -9.5); c.look_at(lt * Vector3(-.5, 2.1, 0)); c.current = true; g.hud.visible = false; await get_tree().create_timer(.6).timeout; c.current = true; await shot(k); c.queue_free()
 			"who": g.to_title(false); g.ui.who(true); await shot("who")
+			"own":
+				g.pages.put("stakes", 30); g.st.d.own = true; g.st.d.cash = 20000.0; g.pages.map(); var m = g.ui.root.get_children()[-1]; var v: Vector3 = g.world.towns.T["fern"].mid; var a: Vector3 = g.world.towns.T["highcrag"].base.origin
+				for i in 6: g.st.d.stakes.append([lerpf(a.x, v.x, (i + 1) / 6.0) + sin(i * 1.7) * 300.0, lerpf(a.z, v.z, (i + 1) / 6.0) + 200.0])
+				g.st.d.stakes[-1] = [v.x + 60, v.z + 60]; m.ask(); await shot("a")
+				for k in [260, 700, 1200]: m.find_children("*", "ScrollContainer", true, false)[0].scroll_vertical = k; await shot("s%d" % k)
+				g.ui.close()
+			"fish": g.pages.fish(); await shot("fish"); g.ui.close()
+			"pause": g.ui.pause(); await shot("pause"); g.ui.credits(); await shot("credits"); g.ui.close()
+			"family": g.st.d.me.sp = g.st.life.D.p.keys()[3]; g.pages.notebook("family"); await shot("family"); g.pages.notebook("people"); await shot("people"); g.pages.notebook("accounts"); await shot("accounts"); g.ui.close()
 			"note": g.pages.notebook(); await shot("note"); g.pages.notebook("news"); await shot("news"); g.ui.close()
 	print("DONE"); get_tree().quit()

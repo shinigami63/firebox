@@ -25,6 +25,39 @@ static func resample(A: PackedVector2Array, step: float) -> PackedVector2Array:
 static func bend(A: PackedVector2Array, i: int, k: int, step: float) -> float:
 	if i < k or i + k >= A.size(): return 0.0
 	return absf((A[i] - A[i - k]).angle_to(A[i + k] - A[i])) / (k * step)
+# the cheapest heights from end to end that never break the slope: tries every height at every 60 m and keeps the best way there
+func _heights(B: PackedVector2Array, g: PackedFloat32Array, y0: float, y1: float, grade: float, step: float, flat: int) -> PackedFloat32Array:
+	var n := B.size(); var K := 6; var N := (n - 1) / K + 1; var q := grade * .97 * step * K * .5; var lo := minf(y0, y1); var hi := maxf(y0, y1); var G := PackedFloat32Array(); var W := PackedFloat32Array()
+	for k in N:
+		var i := mini(k * K, n - 1); var a := g[i]; if i + 3 < n: a = (a * 2.0 + g[maxi(0, i - 3)] + g[i + 3]) * .25
+		G.append(a); var w := _water(B[i]); if i + 3 < n: w = maxf(w, _water(B[i + 3]))
+		W.append(w + 4.5 if w > -900.0 else -1e9); lo = minf(lo, a - 4.0); hi = maxf(hi, maxf(a + 6.0, w + 8.0))
+	hi = minf(hi, maxf(maxf(y0, y1) + 60.0, lo + 420.0)); var M := int((hi - lo) / q) + 2; const INF := 1e12
+	var cur := PackedFloat32Array(); cur.resize(M); cur.fill(INF); cur[clampi(int(roundf((y0 - lo) / q)), 0, M - 1)] = 0.0; var back := PackedByteArray(); back.resize(N * M); var e0 := (n - flat) / K
+	for k in range(1, N):
+		var nx := PackedFloat32Array(); nx.resize(M); nx.fill(INF); var gr := G[k]; var wt := W[k]; var fixed: int = clampi(int(roundf((y1 - lo) / q)), 0, M - 1) if k >= e0 else -1; var row := k * M
+		for h in M:
+			if fixed >= 0 and h != fixed: continue
+			var b := cur[h]; var bi := 2
+			if h >= 1 and cur[h - 1] + .02 < b: b = cur[h - 1] + .02; bi = 1
+			if h + 1 < M and cur[h + 1] + .02 < b: b = cur[h + 1] + .02; bi = 3
+			if h >= 2 and cur[h - 2] + .06 < b: b = cur[h - 2] + .06; bi = 0
+			if h + 2 < M and cur[h + 2] + .06 < b: b = cur[h + 2] + .06; bi = 4
+			if b >= INF: continue
+			var yy := lo + h * q; var dh := yy - gr; var a := absf(dh); var c := a * (7.0 + a * 1.3) * .012
+			if yy < wt: c += 60.0
+			elif dh < -15.0: c = 24.0
+			elif dh > 9.0 or wt > -900.0: c = 10.0 + a * .8
+			nx[h] = b + c; back[row + h] = bi
+		cur = nx
+	var best := -1; var bv := INF
+	for h in M: if cur[h] < bv: bv = cur[h]; best = h
+	var y := PackedFloat32Array(); y.resize(n); if best < 0: for i in n: y[i] = lerpf(y0, y1, float(i) / (n - 1))       # can't be done at this slope: the caller sees it and says so
+	if best < 0: return y
+	var Y := PackedFloat32Array(); Y.resize(N); Y[N - 1] = lo + best * q
+	for k in range(N - 1, 0, -1): best += int(back[k * M + best]) - 2; Y[k - 1] = lo + best * q
+	for i in n: var u := float(i) / K; var a := mini(int(u), N - 1); y[i] = lerpf(Y[a], Y[mini(a + 1, N - 1)], u - a)
+	return y
 # start: a station on some route. stakes: [[x, z], ...]. grade: the steepest slope allowed, .012 to .035
 func plan(from: Dictionary, stakes: Array, grade: float, end_id: String) -> Dictionary:
 	var R: Dictionary = world.routes[from.route]; var tr = R.track; var first := Vector2(stakes[0][0], stakes[0][1]); var best := {}
@@ -49,10 +82,7 @@ func plan(from: Dictionary, stakes: Array, grade: float, end_id: String) -> Dict
 	for i in n: y[i] = maxf(g[i], _water(B[i]) + 4.5)
 	for i in range(n - flat, n): y[i] = ye + .3
 	for i in 5: y[i] = best.y
-	var up := y.duplicate(); var lo := y.duplicate(); var m := grade * step
-	for i in range(1, n): up[i] = maxf(up[i], up[i - 1] - m); lo[i] = minf(lo[i], lo[i - 1] + m)
-	for i in range(n - 2, -1, -1): up[i] = maxf(up[i], up[i + 1] - m); lo[i] = minf(lo[i], lo[i + 1] + m)
-	for i in n: y[i] = (up[i] + lo[i]) * .5
+	var m := grade * step; y = _heights(B, g, best.y, ye + .3, grade, step, flat)
 	for it in 3:
 		for i in 5: y[i] = best.y
 		for i in range(n - flat, n): y[i] = ye + .3
