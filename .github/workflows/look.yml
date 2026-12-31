@@ -1,0 +1,46 @@
+name: Look
+# Photographs of the game on many machines at once. One line in look.txt = one machine: name | scene | WHAT | LOOK
+on:
+  push:
+    branches: ["look-*"]
+    paths: [look.txt]
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      m: ${{ steps.s.outputs.m }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: look.txt, sparse-checkout-cone-mode: false }
+      - id: s
+        run: echo "m=$(grep '|' look.txt | jq -Rnc '[inputs | split("|") | map(gsub("^ +| +$";"")) | {n:.[0], s:.[1], w:.[2], l:(.[3] // "")}]')" >> $GITHUB_OUTPUT
+  look:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        j: ${{ fromJson(needs.list.outputs.m) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: .godot, key: "imp-${{ hashFiles('models/**','people/**','tex/**','ui/**','audio/**','world/**','props/**','voice/*.ogg') }}", restore-keys: "imp-" }
+      - name: Tools
+        run: |
+          sudo apt-get update -q; sudo apt-get install -y -q xvfb mesa-vulkan-drivers libvulkan1 > /dev/null
+          curl -fsSL -o g.zip https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          mkdir -p $RUNNER_TEMP/g; unzip -q g.zip -d $RUNNER_TEMP/g; mv $RUNNER_TEMP/g/Godot_v* $RUNNER_TEMP/g/godot; echo $RUNNER_TEMP/g >> $GITHUB_PATH; rm g.zip
+      - name: Import
+        run: timeout 900 godot --headless --path . --import > /dev/null 2>&1 || true
+      - name: Look
+        env: { S: "${{ matrix.j.s }}", WHAT: "${{ matrix.j.w }}", LOOK: "${{ matrix.j.l }}" }
+        run: |
+          set +e; mkdir -p out /tmp/A /tmp/B /tmp/C /tmp/E
+          timeout 1500 xvfb-run -a -s "-screen 0 1600x720x24" godot --path . --rendering-method mobile --audio-driver Dummy --resolution 1600x720 "res://$S.tscn" > out/log.txt 2>&1 & P=$!
+          while kill -0 $P 2>/dev/null; do sleep 2; if grep -qE "SCRIPT ERROR|Parse Error|^DONE" out/log.txt; then sleep 3; pkill godot; fi; done
+          find /tmp -maxdepth 2 -name "lf*.jpg" -exec cp {} out/ \; 2>/dev/null; grep -vE "godot-cpu|^$" out/log.txt | tail -40; ls out; exit 0
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.j.n }}", path: out, retention-days: 3 }
