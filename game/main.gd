@@ -71,7 +71,7 @@ func _ready() -> void:
 	fade = ColorRect.new(); fade.color = Color(0, 0, 0, 0); fade.visible = false; fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(fade)
 	if not st.load_(): st.fresh()
 	world = World.new(); add_child(world); world.day = int(st.d.day); world.hour = float(st.d.hour)
-	speech = load("res://game/speech.gd").new(); await world.build(func(t, f): splash.set_p(t, f); await get_tree().process_frame; await get_tree().process_frame)
+	speech = load("res://game/speech.gd").new(); speech.game = self; await world.build(func(t, f): splash.set_p(t, f); await get_tree().process_frame; await get_tree().process_frame)
 	State.places = world.land.info.places; State.railed = world.info.stations.map(func(q): return q.id) + world.land.info.lines.east.map(func(q): return q.id); st.begin_life(); st.life.ev_cb = _heard
 	for L in st.d.lines: world.built(L)
 	if st.d.get("route", "main") != "main" and world.routes.has(st.d.route): world.use(st.d.route)
@@ -348,7 +348,7 @@ func _heard(key: String, a: String, b: String, t: String) -> void:      # someth
 func greet_person(id: String, line: String, P := {}) -> void:
 	if line == "" or not speech.L.has(line): return
 	var p: Dictionary = st.life.D.p.get(id, P); if p.is_empty(): return
-	var v: Array = speech.voice(p, st.life.age(p)); vq.clear(); voice.stop(); speaker = id; saying = "~" + line; var s: AudioStream = speech.stream(v[0], line); ui.face_of = p.m; ui.caption(speech.L[line])
+	var v: Array = speech.voice(p, st.life.age(p)); line = speech.fit(line, v[0]); vq.clear(); voice.stop(); speaker = id; saying = "~" + line; var s: AudioStream = speech.stream(v[0], line); ui.face_of = p.m; ui.caption(speech.L[line])
 	if s: voice.stream = s; voice.pitch_scale = v[1]; voice.play()
 	else: get_tree().create_timer(2.0 + speech.L[line].length() * .05).timeout.connect(func(): if saying == "~" + line: _voice_done())
 func say_line(line: String) -> void: greet_person("", line, {id = "x", s = "m", m = "mech", b = st.d.day - 200.0})

@@ -64,7 +64,7 @@ func person() -> void:
 	elif not kid and not own and p.u > 45 and p.get("love", "") != "me" and a > 18 and me().sp == "": add.call("Say what you feel", func(): court())
 	if p.c < -2.0 and not kid: add.call("Give $10. Money is short here", func(): helpm(10.0), false, st().d.cash >= 10.0)
 	if p.hp < .42: add.call("Fetch the doctor, $6", func(): doctor(), false, st().d.cash >= 6.0)
-	var tf = game.foot.tf; if pid == tf.pi_id and tf.nodes.has(pid) and tf.nodes[pid].pose == "piano": add.call("Ask for another tune, $0.25", func(): if pay(.25, "The piano player"): p.u = minf(100, p.u + 1.0); tf.next_tune(game.world.hour); ui.toast(tf.TUNES[tf.tune]); person(), false, st().d.cash >= .25)
+	var tf = game.foot.tf; if pid == tf.pi_id and tf.nodes.has(pid) and tf.nodes[pid].pose == "piano": add.call("Ask for another tune, $0.25", func(): if pay(.25, "The piano player"): p.u = minf(100, p.u + 1.0); tf.next_tune(game.world.hour); game.greet_person(pid, game.speech.pick(p, "piano_tip_")); ui.toast(tf.TUNES[tf.tune]); person(), false, st().d.cash >= .25)
 	if p.sp == "me": add.call("Household money, $5", func(): house_money(), false, st().d.cash >= 5.0)
 	var facts := []; if kid and not own: var pa: Array = p.par.filter(func(k): return not P(k).is_empty()).map(func(k): return P(k).f); if pa.size(): facts.append("%s of %s %s." % ["Son" if p.s == "m" else "Daughter", " and ".join(pa), p.l])
 	if p.met:
@@ -116,7 +116,7 @@ func helpm(v: float) -> void:
 func doctor() -> void:
 	var p := P(pid); if not pay(6.0, "Doctor for %s" % p.f): return
 	p.hp = minf(1.0, p.hp + .5); p.u = minf(100, p.u + 12.0); life().remember(p, "helped_by", "me", 3.5); game.greet_person(pid, game.speech.pick(p, "trouble_thanks")); person()
-func house_money() -> void: if pay(5.0, "Household"): var p := P(pid); p.c += 5.0; p.u = minf(100, p.u + 2.0); p.md = minf(1, p.md + .05); game.greet_person(pid, "sp_money1"); person()
+func house_money() -> void: if pay(5.0, "Household"): var p := P(pid); p.c += 5.0; p.u = minf(100, p.u + 2.0); p.md = minf(1, p.md + .05); game.greet_person(pid, game.speech.pick(p, "sp_money")); person()
 func hire() -> void:
 	var p := P(pid); var W: Array = st().d.staff; if W.any(func(q): return q.id == pid): ui.toast("%s already works for you" % p.f); return
 	var wage: float = maxf(2.0, life().JOBS[p.j][1] * 1.25); if (p.u < 4 and p.j != "idle") or p.u < -8: game.greet_person(pid, game.speech.pick(p, "hire_no")); return
@@ -124,14 +124,14 @@ func hire() -> void:
 	if p.j in ["idle", "fireman"] and not st().d.fireman: st().d.fireman = true
 	person()
 func court() -> void:
-	var p := P(pid); if p.sp != "" or p.get("love", "") != "": game.greet_person(pid, "love_no2"); return
+	var p := P(pid); if p.sp != "" or p.get("love", "") != "": game.greet_person(pid, game.speech.pick(p, "love_no")); return
 	if chem(p) > .5 and absf(life().age(p) - age()) < 18: p.love = "me"; game.greet_person(pid, game.speech.pick(p, "love_a")); p.u = minf(100, p.u + 8.0)
-	else: game.greet_person(pid, "love_no1" if chem(p) < .35 else "love_early1"); p.u -= 3.0
+	else: game.greet_person(pid, game.speech.pick(p, "love_no" if chem(p) < .35 else "love_early")); p.u -= 3.0
 	person()
 func marry() -> void:
 	var p := P(pid)
-	if p.u < 58: game.greet_person(pid, game.speech.pick(p, "marry_wait") if p.u > 30 else "marry_no1"); return
-	if p.n[0] > .85 and st().d.trips < 6: game.greet_person(pid, "marry_no1"); return
+	if p.u < 58: game.greet_person(pid, game.speech.pick(p, "marry_wait") if p.u > 30 else game.speech.pick(p, "marry_no")); return
+	if p.n[0] > .85 and st().d.trips < 6: game.greet_person(pid, game.speech.pick(p, "marry_no")); return
 	game.greet_person(pid, game.speech.pick(p, "marry_yes")); p.sp = "me"; me().sp = pid; p.maiden = p.l; p.love = ""; game.first("f_wed"); if p.s == "f" and me().s == "m": p.l = me().l
 	p.u = minf(100, p.u + 20.0); life().remember(p, "married", "me", 4.0); life().ev("married", pid, "", p.t); st().d.book.append([int(st().d.day), "married", "You married %s." % p.f, p.m]); person()
 func age() -> float: return (float(st().d.day) - float(me().b)) / life().YEAR
@@ -194,7 +194,7 @@ func show_cards() -> void:
 	for i in 5: if not card.keep.has(i): card.h[i] = randi() % 13
 	var oh := hand(card.o); var c := {}; for x in card.o: c[x] = card.o.count(x)
 	for i in 5: if c[card.o[i]] < 2: card.o[i] = randi() % 13
-	var a := hand(card.h); var b := hand(card.o); const N := ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]; var win: bool = a[0] >= b[0]; st().money(card.s if win else -card.s, "Won at cards" if win else "Lost at cards"); game._pass(.3); say_as("barkeep", "card_lose1" if not win else "card_win1")
+	var a := hand(card.h); var b := hand(card.o); const N := ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]; var win: bool = a[0] >= b[0]; st().money(card.s if win else -card.s, "Won at cards" if win else "Lost at cards"); game._pass(.3); say_as("barkeep", one("card_lose" if not win else "card_win"))
 	open("cards", "You win %s" % cash(card.s) if win else "You lose %s" % cash(card.s), "", "Back", func(): place("saloon")); text("Yours: %s   (%s)" % ["  ".join(card.h.map(func(x): return N[x])), a[1]], D.CREAM, 26); text("Theirs: %s   (%s)" % ["  ".join(card.o.map(func(x): return N[x])), b[1]], D.CREAM, 26); body.add_child(ui.btn("Another hand", func(): cards(card.s), true, st().d.cash >= card.s))
 func store(nm: String) -> void:
 	var t: String = game.foot.here(); var m: float = clampf(life().price("goods", t), .8, 2.2) if t != "" else 1.0; open("store", nm, "Prices follow what's on the shelves"); var bare: bool = life().D.t[t].short == "goods"

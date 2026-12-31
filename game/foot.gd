@@ -206,7 +206,7 @@ func update(dt: float) -> void:
 	if under.size() and under[3] != null and under[2]: RenderingServer.global_shader_parameter_set("g_roomd", under[3].t.basis.z.normalized())
 	elif room_of(pos) > 0: RenderingServer.global_shader_parameter_set("g_roomd", -base.basis.z.normalized())
 	var ppl := [Vector3(wp().x, gy, wp().z)]; for f in tf.nodes.values() + tf.walkers: if f.visible and not f.sit: ppl.append(f.position)
-	game.world.towns.doors(minf(dt, .05), ppl); _near()
+	game.world.towns.doors(minf(dt, .05), ppl); var was := act_id; _near(); if act_id != was and tf.nodes.has(act_id) and game.st.life.D.p.has(act_id): game.speech.warm(game.st.life.D.p[act_id])
 func on_wood() -> bool: return under.size() > 3 and under[3] != null
 func indoors() -> bool: return room_of(pos) > 0 or (under.size() > 3 and under[2])
 func who_is(id: String): return folk.get(id) if folk.has(id) else tf.nodes.get(id)
