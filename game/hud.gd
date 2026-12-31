@@ -98,7 +98,11 @@ func _down(id: String) -> void:
 		"injector": tr.steam.injector = not tr.steam.injector
 		"blower": tr.steam.blower = not tr.steam.blower
 		_: pressed.emit(id)
-func _process(dt: float) -> void: glow += dt; toast_t = maxf(0, toast_t - dt); queue_redraw()
+var cost := 0
+var odd := false
+func _process(dt: float) -> void:
+	glow += dt; toast_t = maxf(0, toast_t - dt); odd = not odd
+	if odd or not touch.is_empty(): queue_redraw()        # every second frame is plenty, unless a finger is on it
 func say(t: String, s := 3.0) -> void: toast = t; toast_t = s
 func txt(p: Vector2, s: String, fs: int, c: Color, al := 0, f: Font = null) -> void:
 	var ff := f if f else F7; var w := ff.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x; draw_string(ff, p - Vector2(w * [0.0, .5, 1.0][al], 0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
@@ -128,7 +132,8 @@ func _gauge(c: Vector2, r: float, v: float, col: Color, ic: String, big: String,
 	draw_circle(c, r + 7, D.PANEL, true, -1, true); draw_arc(c, r - 5, deg_to_rad(135), deg_to_rad(405), 48, Color(1, 1, 1, .12), 8, true)
 	if hi > lo: draw_arc(c, r - 5, deg_to_rad(135 + 270 * lo), deg_to_rad(135 + 270 * hi), 32, Color(D.GREEN, .35), 8, true)
 	draw_arc(c, r - 5, deg_to_rad(135), deg_to_rad(135 + 270 * clampf(v, .003, 1)), 48, col, 8, true); txt(c + Vector2(0, 9), big, int(r * .62), D.CREAM, 1); D.icon(self, ic, c + Vector2(0, -r * .5), r * .16, col); txt(c + Vector2(0, r - 1), sub, 15, D.DIM, 1, F5)
-func _draw() -> void:
+func _draw() -> void: var c0 := Time.get_ticks_usec(); _paint(); cost += Time.get_ticks_usec() - c0
+func _paint() -> void:
 	if tr == null or tr.nodes.is_empty(): return
 	layout(); var W := size.x; var H := size.y; var st = tr.steam; var v: float = tr.con.speed(); var kmh := absf(v) * 3.6; var s: float = tr.s_front()
 	# top strip: where next, limit, grade, money

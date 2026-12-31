@@ -601,21 +601,27 @@ func buy_engine() -> void:
 	_engine(1500.0); st.make_jobs(world.info.stations); sound.ui("coin", -4)
 	if vq.size(): _voice_done()
 	_keep(); ui.office("jobs")
+var cost := [0, 0, 0, 0, 0]
+func _log(t: String) -> void:
+	print(t); var P := "/storage/emulated/0/Android/data/com.shinigami63.firebox/files/perf.txt"; var f := FileAccess.open(P, FileAccess.READ_WRITE if FileAccess.file_exists(P) else FileAccess.WRITE); if f: f.seek_end(); f.store_line(t)
 func _process(dt: float) -> void:
 	if mode == "load" or mode == "warm" or tr == null or tr.nodes.is_empty(): return
-	dt = minf(dt, .1); tr.animate(dt); if tr.shovel_t > 0: tr.shovel_t -= dt
+	var c0 := Time.get_ticks_usec(); dt = minf(dt, .1); tr.animate(dt); if tr.shovel_t > 0: tr.shovel_t -= dt
+	var c1 := Time.get_ticks_usec()
 	hud.show_ctl = view != 5
 	foot.update(dt); traffic.show_all(dt)
 	for g in world.signals: g.red = traffic.red(g.s, g.sd)
+	var c2 := Time.get_ticks_usec()
 	if mode == "foot": foot.camera(cam, dt); RenderingServer.global_shader_parameter_set("g_clear", 0.0)
 	elif mode == "crash" and crash: crash.camera(cam, dt, shake); RenderingServer.global_shader_parameter_set("g_clear", 1.0)
 	else: _camera(dt)
-	world.update(dt, cam.global_position); sound.cab = mode == "drive" and view == 0; sound.update(dt); shake = move_toward(shake, 0.0, dt * 2.2)
+	var c3 := Time.get_ticks_usec(); world.update(dt, cam.global_position); var c4 := Time.get_ticks_usec(); sound.cab = mode == "drive" and view == 0; sound.update(dt); var c5 := Time.get_ticks_usec(); if has_meta("demo"): cost[0] += c1 - c0; cost[1] += c2 - c1; cost[2] += c4 - c3; cost[3] += c5 - c4; cost[4] = maxi(cost[4], c5 - c0)
+	shake = move_toward(shake, 0.0, dt * 2.2)
 	alive += dt; if alive > 8.0 and alive < 900.0: alive = 1000.0; load("res://boot.gd").confirm()
 	# keep the frame rate steady: lower the 3D resolution a little when the phone struggles
 	fps_t += dt; fps_n += 1
 	if fps_t > 2.5 and not has_meta("bench") and (not modal or mode != "drive"):
-		var f := fps_n / fps_t; if has_meta("demo"): print("perf fps %.1f gpu %.1f cpu %.1f script %.1f phys %.1f prims %dk draws %d res %.2f view %d s %d" % [f, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), scale3, view, int(tr.s_front())])
+		var f := fps_n / fps_t; if has_meta("demo"): _log("perf fps %.1f gpu %.1f cpu %.1f script %.1f phys %.1f prims %dk draws %d res %.2f view %d s %d" % [f, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), scale3, view, int(tr.s_front())] + " | anim %.1f traffic %.1f world %.1f sound %.1f worst %.1f hud %.1f" % [cost[0] / 1000.0 / fps_n, cost[1] / 1000.0 / fps_n, cost[2] / 1000.0 / fps_n, cost[3] / 1000.0 / fps_n, cost[4] / 1000.0, hud.cost / 1000.0 / fps_n]); cost = [0, 0, 0, 0, 0]; hud.cost = 0
 		var mx: float = [.60, .72, 1.0][int(st.d.quality)]; if f < 27.0: scale3 = maxf(.56, scale3 - .04)
 		elif f > 29.2 and scale3 < mx: scale3 = minf(mx, scale3 + .03)
 		if absf(get_viewport().scaling_3d_scale - scale3) > .02: get_viewport().scaling_3d_scale = scale3

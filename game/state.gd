@@ -31,6 +31,8 @@ func load_() -> bool:
 	if j.has("cond") and not j.has("parts"): for k in d.parts: d.parts[k] = clampf(float(j.cond) + randf_range(-.08, .08), .1, 1.0)
 	d.erase("cond")
 	if int(d.coaches) > 0 and coaches() == 0: d.cars.third = int(d.coaches)
+	var old: Array = d.jobs.duplicate(); if d.job != null: old.append(d.job)
+	for q in old: if q.g == "people" and not q.has("pax"): q.pax = {n = 40, seats = 56, third = 40, second = 0, first = 0, pay = q.pay}; q.stops = []
 	for g in GOODS: if not d.market.has(g): d.market[g] = {"millbrook": 1.0, "pinegate": 1.0, "highcrag": 1.0}
 	return true
 func save() -> void:

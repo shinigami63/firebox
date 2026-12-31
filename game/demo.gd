@@ -14,7 +14,7 @@ func _ready() -> void:
 	# a plain drive: nothing is switched off, no jumps except one change of place
 	for vv in [[0, 0.0, 5.0], [2, 0.0, 5.0], [0, -1.2, 4.0], [3, 0.0, 4.0]]: g.view = vv[0]; g.yaw = vv[1]; await get_tree().create_timer(vv[2]).timeout
 	var off: float = 2350.0 - g.tr.s_front(); for q in g.tr.con.veh: q.s += off; q.v = 14.0
-	s.regulator = .7; s.reverser = .45; s.fire = 230; g.view = 0; g.yaw = 0.0; g.side_cam = Vector3.ZERO; print("DEMO forest"); g._press("shovel")
+	s.regulator = .7; s.reverser = .45; s.fire = 230; g.view = 0; g.yaw = 0.0; g.side_cam = Vector3.ZERO; g._log("DEMO forest"); g._press("shovel")
 	for vv in [[0, 0.0, 9.0], [0, -1.1, 9.0], [2, 0.0, 14.0], [3, 0.0, 14.0], [1, 0.0, 8.0], [4, 0.0, 7.0], [0, 1.1, 6.0]]:
 		g.view = vv[0]; g.yaw = vv[1]; g.orbit = Vector2(2.4, .2); s.psi = maxf(s.psi, 130.0); s.water = maxf(s.water, .6); await get_tree().create_timer(vv[2]).timeout
-	print("DEMO done"); g.mode = "x"; get_tree().quit()
+	g._log("DEMO done"); g.mode = "x"; get_tree().quit()
