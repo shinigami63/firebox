@@ -40,7 +40,11 @@ func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] 
 	elif P.j != "child" and (k + int(game.st.d.day) * 7) % 5 < 3:
 		var q := _b(T, ["saloon"], k); if q.size(): var c: Array = SEATS[(k + int(game.st.d.day) * 5) % SEATS.size()]; return [q.t * Vector3(c[0], .45, c[1]), q.t.basis.get_euler().y + c[2], true, true]
 	return out.call(home, off) if home.size() else []
-func _put(f: Folk, s: Array) -> void: f.position = s[0]; f.rotation.y = s[1]; f.set_amb(.24 if s[2] else 1.0); f.set_meta("in", s[2]); f.sit = s.size() > 3; _ground(f)
+func _put(f: Folk, s: Array) -> void:
+	f.position = s[0]; f.rotation.y = s[1]; f.set_amb(.24 if s[2] else 1.0); f.set_meta("in", s[2]); f.sit = s.size() > 3
+	if f.sit: f.pose = "lap"; f.top = .66
+	elif f.pose == "lap": f.pose = "side"
+	_ground(f)
 func _ground(f: Folk) -> void: f.position.y = game.world.towns.feel(f.position)[0]
 var au := {}
 var bell_h := -1
@@ -87,7 +91,7 @@ func update(dt: float, at: Vector3) -> void:
 		if f != null and f.who != P.m: f.queue_free(); nodes.erase(P.id); f = null
 		if f == null:
 			if not Folk.ready_for(P.m): continue
-			f = Folk.make(P.m, "idle2" if absi(hash(P.id)) % 2 else "idle"); add_child(f); nodes[P.id] = f; _put(f, e[2]); f.mood = _mood(P); f.set_meta("s", e[2][0])
+			f = Folk.make(P.m, "idle"); f.pose = (["clasp", "side", "clasp"] if P.s == "f" else ["side", "hip", "side", "clasp"])[absi(hash(P.id)) % 3]; add_child(f); nodes[P.id] = f; _put(f, e[2]); f.mood = _mood(P); f.set_meta("s", e[2][0])
 			if P.j == "child": f.scale = Vector3.ONE * clampf(.62 + game.st.life.age(P) * .028, .62, 1.05)
 			return           # one new face at a time, so nothing stutters
 		elif f.get_meta("s").distance_to(e[2][0]) > .6 and game.foot.with != P.id:

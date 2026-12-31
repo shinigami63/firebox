@@ -1,6 +1,6 @@
 class_name Folk
 extends Node3D
-# One animated person: motion-captured clips, blinking, a moving mouth while talking, and a head that turns to whoever is near.
+# One animated person: a captured walk, a quiet stance that stays on its feet, hands with something to do, lips that follow the words, and a head that turns to whoever is near.
 static var clips: AnimationLibrary
 static var mats := {}
 var who := ""
@@ -18,6 +18,9 @@ var h := 1.7
 var walk_to: Array = []          # points to walk through, one after the other
 var walk_done: Callable
 var speed := 1.35
+var pose := "side"           # what the hands do when nobody talks: side, clasp, hip, counter, lap, table
+var top := 1.12               # height of the counter or table under the hands
+var words := ""; var at_word := 0.0      # what is being said, and how far along (0 to 1)
 var sit := false              # on a chair 45 cm high
 var ih := -1; var ineck := -1
 var bs := {}
@@ -30,7 +33,6 @@ func _seat() -> void:            # the captured upper body on a sitting lower bo
 	var X := Vector3.RIGHT; var hp := sk.get_bone_pose_position(bn.hips); sk.set_bone_pose_position(bn.hips, Vector3(hp.x * .3, .56, -.10)); sk.set_bone_pose_rotation(bn.hips, Quaternion(X, -PI / 2 - .06))
 	for e in [["L", 1.0], ["R", -1.0]]:
 		sk.set_bone_pose_rotation(bn["leg1." + e[0]], Quaternion(Vector3(0, 0, 1), e[1] * .10) * Quaternion(X, -1.42)); sk.set_bone_pose_rotation(bn["leg2." + e[0]], Quaternion(X, 1.38)); sk.set_bone_pose_rotation(bn["foot." + e[0]], Quaternion(X, .06))
-		var a: int = bn["arm1." + e[0]]; sk.set_bone_pose_rotation(a, Quaternion(X, -.42) * sk.get_bone_pose_rotation(a)); var f: int = bn["arm2." + e[0]]; sk.set_bone_pose_rotation(f, Quaternion(X, -.75) * sk.get_bone_pose_rotation(f))
 static var asked := {}
 static var keep := {}
 static func ready_for(n: String) -> bool:        # load a person in the background first, so nothing stutters
@@ -56,14 +58,31 @@ static func _load_clips() -> void:
 	for l in a.get_animation_library_list():
 		for n in a.get_animation_library(l).get_animation_list(): var an: Animation = a.get_animation_library(l).get_animation(n).duplicate(); an.loop_mode = Animation.LOOP_LINEAR; clips.add_animation(String(n).get_slice("_rig", 0), an)
 	c.free()
-func play(c: String, blend := .45) -> void:
-	if cur == c or not ap.has_animation(c): return
-	cur = c; ap.play(c, blend); ap.speed_scale = 1.0
-	if c == "walk": ap.speed_scale = speed / (_measure(c)[1] * scale.y)
+func play(c: String, blend := .45) -> void:      # only walking uses the captured arms; every other mood stands on the quietest captured stance
+	if cur == c: return
+	cur = c; var b := base_of(c)
+	if ap.current_animation != b: ap.play(b, blend)
+	ap.speed_scale = speed / (_measure(b)[1] * scale.y) if b == "walk" else .55
+static func base_of(c: String) -> String: return "walk" if c == "walk" else "talk"
 func set_amb(v: float) -> void: mesh.set_instance_shader_parameter("amb", v); mesh.set_instance_shader_parameter("room", 1.0 if v < .9 else 0.0)
 func set_tint(c: Color) -> void: mesh.set_instance_shader_parameter("tint", c)
 func shape(k: String, v: float) -> void: if bs[k] >= 0: mesh.set_blend_shape_value(bs[k], v)
 func go(pts: Array, done := Callable()) -> void: walk_to = pts.duplicate(); walk_done = done
+var vis := [0.0, 0.0, 0.0, 0.0]      # open, round, wide, closed
+static func _lips(two: String) -> Array:          # the shape the mouth makes for these letters
+	var c := two[0] if two != "" else " "
+	if two in ["th", "sh", "ch"]: return [.16, .15 if two != "th" else 0.0, .2, 0.0]
+	if two in ["oo", "ou", "ow"]: return [.30, .85, 0.0, 0.0]
+	if c in "a": return [.62, 0.0, .25, 0.0]
+	if c in "e": return [.36, 0.0, .45, 0.0]
+	if c in "iy": return [.26, 0.0, .55, 0.0]
+	if c in "o": return [.48, .60, 0.0, 0.0]
+	if c in "uwq": return [.24, .75, 0.0, 0.0]
+	if c in "mbp": return [0.0, 0.0, 0.0, .65]
+	if c in "fv": return [.07, 0.0, .15, .30]
+	if c in "r": return [.20, .35, 0.0, 0.0]
+	if c in "ldtnszckghjx": return [.18, 0.0, .25, 0.0]
+	return [.05, 0.0, 0.0, .1]
 # feet on the ground: the captured body had longer legs than most, so each body is set down by what its own feet do in each movement
 var fl := -1; var fr := -1; var lift := 0.0; var lift_set := false
 static var gait := {}            # who + movement -> [how far to lift the body, how fast the standing foot travels under it]
@@ -85,7 +104,49 @@ func _measure(c: String) -> Array:
 	lo.sort(); v.sort(); var ankle := minf(sk.get_bone_global_rest(fl).origin.y, sk.get_bone_global_rest(fr).origin.y); gait[k] = [ankle - lo[2], clampf(v[int(v.size() * .6)], .6, 2.2)]; return gait[k]
 func _stand(dt: float) -> void:
 	if cur == "": return
-	var w: float = _measure(cur)[0]; lift = lerpf(lift, w, minf(1.0, dt * 6.0)) if lift_set else w; lift_set = true; sk.position.y = lift
+	var w: float = _measure(base_of(cur))[0]; lift = lerpf(lift, w, minf(1.0, dt * 6.0)) if lift_set else w; lift_set = true; sk.position.y = lift
+# ---------- hands: each one is led to a place, and the elbow follows
+# across, down, forward from the shoulder in arm lengths; elbow direction; turn of the palm; bend of the wrist
+static var HH := {"side": [Vector3(.12, -.945, .13), Vector3(.35, 0, -1), .05, .06], "hip": [Vector3(.05, -.62, .02), Vector3(1, .1, -.45), .9, .5], "clasp": [Vector3(-.245, -.80, .47), Vector3(.7, -.2, -.6), .55, .20],
+	"open": [Vector3(.03, -.50, .68), Vector3(.35, -.75, -.45), -1.05, -.10], "wide": [Vector3(.24, -.50, .62), Vector3(.4, -.75, -.45), -.85, -.12], "small": [Vector3(-.10, -.53, .62), Vector3(.45, -.75, -.4), -.45, .0], "chest": [Vector3(-.24, -.30, .40), Vector3(.8, -.5, -.3), .35, .30]}
+var ar := {}                     # side -> bones, lengths, where the hand is now
+var ga := ["", ""]; var g_t := 0.0; var beat := 0.0; var beat2 := 0.0; var aw := 1.0; var clock := randf() * 60.0
+func _arm(sd: int) -> Dictionary:
+	if ar.has(sd): return ar[sd]
+	var e: String = ".L" if sd > 0 else ".R"; var b1 := sk.find_bone("arm1" + e); var b2 := sk.find_bone("arm2" + e); var b3 := sk.find_bone("hand" + e); var g1 := sk.get_bone_global_rest(b1); var g2 := sk.get_bone_global_rest(b2); var g3 := sk.get_bone_global_rest(b3)
+	ar[sd] = {b1 = b1, b2 = b2, b3 = b3, c = sk.get_bone_parent(b1), l1 = g1.origin.distance_to(g2.origin), l2 = g2.origin.distance_to(g3.origin), d1 = (g2.origin - g1.origin).normalized(), d2 = (g3.origin - g2.origin).normalized(), r1 = g1.basis.orthonormalized(), r2 = g2.basis.orthonormalized(), r3 = g3.basis.orthonormalized(), at = null, pole = Vector3.BACK, roll = 0.0, flex = 0.0}; return ar[sd]
+static func arc(a: Vector3, b: Vector3) -> Basis: return Basis(Quaternion(a, b)) if a.dot(b) > -.999 else Basis()
+func _hands(dt: float) -> void:
+	aw = move_toward(aw, 0.0 if cur == "walk" else 1.0, dt * 3.0); clock += dt
+	# talking: now and then one hand or both come up, say something small, and go back
+	beat = lerpf(beat, mouth if talking else 0.0, minf(1.0, dt * 7.0)); beat2 = lerpf(beat2, beat, minf(1.0, dt * 5.0)); g_t -= dt
+	if not talking: ga = ["", ""]; g_t = minf(g_t, .25)
+	elif g_t <= 0.0:
+		var k := randf(); var one := randi() % 2; ga = ["", ""]
+		if k < .30: ga[one] = "open"; g_t = randf_range(1.3, 2.4)
+		elif k < .46: ga[one] = "small"; g_t = randf_range(1.0, 1.9)
+		elif k < .62: ga = ["wide", "wide"]; g_t = randf_range(1.2, 2.0)
+		elif k < .70: ga[one] = "chest"; g_t = randf_range(1.2, 1.9)
+		else: g_t = randf_range(1.2, 2.8)
+	if aw < .01: for sd in ar: ar[sd].at = null
+	if aw < .01: return
+	for q in [[1, 0], [-1, 1]]:
+		var sd: int = q[0]; var A := _arm(sd); var L: float = A.l1 + A.l2; var S := sk.get_bone_global_pose(A.c) * sk.get_bone_pose_position(A.b1); var g: String = ga[q[1]]; var u: Array; var T: Vector3
+		if g != "" and pose != "counter" or g in ["open", "chest"]: u = HH[g]; T = S + Vector3(sd * u[0].x, u[0].y, u[0].z) * L; T += Vector3(sd * .02 * sin(clock * 1.7 + q[1]), (beat - beat2) * .16 + .012 * sin(clock * 2.3), (beat - beat2) * .10); T.y = maxf(T.y, top / scale.y - sk.position.y + .11) if pose == "counter" else T.y
+		elif pose in ["counter", "table", "lap"]:
+			u = [0, Vector3(.75, -.25, -.45), .75, -.30 if pose != "lap" else .1]; T = Vector3(sd * ((.17 if q[1] else .13) if pose == "counter" else .12), (top + (.045 if pose == "counter" else .0)) / scale.y - sk.position.y, (.40 if q[1] else .36) if pose != "lap" else .30); var df := T - S; if df.length() > L * .985: T = S + df.normalized() * L * .985
+		else:
+			var pn: String = "side" if pose == "hip" and sd > 0 else pose; u = HH[pn]; T = S + Vector3(sd * u[0].x, u[0].y, u[0].z) * L; if pn == "side": T += Vector3(0, 0, .008 * sin(clock * .7 + sd))
+			if pn == "clasp" and sd < 0: T += Vector3(0, .035, .02)
+		if A.at == null: A.at = T; A.pole = u[1]; A.roll = u[2]; A.flex = u[3]
+		var kk := minf(1.0, dt * (5.5 if g != "" else 4.0)); A.at = A.at.lerp(T, kk); A.pole = A.pole.lerp(u[1], kk); A.roll = lerpf(A.roll, u[2], kk); A.flex = lerpf(A.flex, u[3], kk)
+		var to: Vector3 = A.at - S; var d := clampf(to.length(), absf(A.l1 - A.l2) + .02, L * .998); var n := to.normalized(); var x: float = (d * d + A.l1 * A.l1 - A.l2 * A.l2) / (2.0 * d); var hh := sqrt(maxf(0.0, A.l1 * A.l1 - x * x)); var po := Vector3(A.pole.x * sd, A.pole.y, A.pole.z); po = (po - n * po.dot(n)).normalized()
+		var E := S + n * x + po * hh; var W := S + n * d; var n1 := (E - S).normalized(); var n2 := (W - E).normalized(); var q1 := arc(A.d1, n1); var B1: Basis = q1 * A.r1; var q2 := arc(q1 * A.d2, n2) * q1; var tw := Basis(n2, A.roll * sd * .5); var B2: Basis = tw * q2 * A.r2
+		var side := n2.cross(Vector3.UP).normalized() if absf(n2.y) < .97 else Vector3.RIGHT; var B3: Basis = Basis(side, A.flex) * Basis(n2, A.roll * sd) * q2 * A.r3; var P := sk.get_bone_global_pose(A.c).basis.orthonormalized()
+		for e in [[A.b1, P.inverse() * B1], [A.b2, B1.inverse() * B2], [A.b3, B2.inverse() * B3]]: var r_: Quaternion = e[1].orthonormalized().get_rotation_quaternion(); sk.set_bone_pose_rotation(e[0], sk.get_bone_pose_rotation(e[0]).slerp(r_, aw) if aw < 1.0 else r_)
+func _life(dt: float) -> void:            # breath, and weight that shifts a little over planted feet
+	if cur == "walk": return
+	var br := sin(clock * 1.5); var c := sk.find_bone("chest"); var s1 := sk.find_bone("spine1"); sk.set_bone_pose_rotation(c, sk.get_bone_pose_rotation(c) * Quaternion(Vector3.RIGHT, br * .011)); sk.set_bone_pose_rotation(s1, Quaternion(Vector3.FORWARD, sin(clock * .37 + h) * .018) * Quaternion(Vector3.UP, sin(clock * .23) * .035) * Quaternion(Vector3.RIGHT, .05 if pose == "counter" else beat2 * .03) * sk.get_bone_pose_rotation(s1))
 func _process(dt: float) -> void:
 	if not is_visible_in_tree(): return
 	if not walk_to.is_empty():
@@ -98,6 +159,7 @@ func _process(dt: float) -> void:
 	ap.advance(dt)
 	if sit: _seat(); sk.position.y = 0.0
 	else: _stand(dt)
+	_life(dt); _hands(dt)
 	# head and eyes follow, within what a neck can do
 	var want := Vector2.ZERO
 	if look_at_pt != null:
@@ -107,7 +169,7 @@ func _process(dt: float) -> void:
 	if lw > .01:       # neck and head turn toward the target; the captured motion keeps a little of its own life
 		var gb := (sk.global_transform.basis.orthonormalized().inverse() * global_transform.basis.orthonormalized())
 		for e in [[ineck, .45], [ih, 1.0]]:
-			var pg := sk.get_bone_global_pose(sk.get_bone_parent(e[0])).basis.orthonormalized(); var now := pg * Basis(sk.get_bone_pose_rotation(e[0])); var tg := gb * Basis(Vector3.UP, look.x * e[1]) * Basis(Vector3.RIGHT, look.y * e[1]) * gb.inverse() * sk.get_bone_global_rest(e[0]).basis.orthonormalized()
+			var pg := sk.get_bone_global_pose(sk.get_bone_parent(e[0])).basis.orthonormalized(); var now := pg * Basis(sk.get_bone_pose_rotation(e[0])); var tg := gb * Basis(Vector3.UP, look.x * e[1]) * Basis(Vector3.RIGHT, look.y * e[1] + (beat - beat2) * .22 + beat2 * .03) * gb.inverse() * sk.get_bone_global_rest(e[0]).basis.orthonormalized()
 			sk.set_bone_pose_rotation(e[0], (pg.inverse() * Basis(now.get_rotation_quaternion().slerp(tg.get_rotation_quaternion(), lw))).get_rotation_quaternion())
 	# face
 	blink_t -= dt; var b := 0.0
@@ -115,11 +177,13 @@ func _process(dt: float) -> void:
 	if blink_t <= 0.0: blink_t = randf_range(1.8, 5.5)
 	shape("blink", clampf(b, 0, 1)); var m := 0.0
 	if talking: m = clampf((AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index("Voice"), 0) + 34.0) / 26.0, 0.0, 1.0)
-	mouth = lerpf(mouth, m, minf(1.0, dt * 18.0)); var tm := Time.get_ticks_msec() * .001; var vow := sin(tm * 9.0 + h * 7.0) * .5 + sin(tm * 14.3) * .5
-	shape("open", mouth * lerpf(.25, .6, vow * .5 + .5)); shape("round", clampf(vow, 0, .7) * mouth); shape("wide", clampf(-vow, 0, .7) * mouth * .8); var talk_brow: float = clampf(sin(tm * 2.1 + h) - .55, 0, 1) * (.9 if talking else .25)
+	mouth = lerpf(mouth, m, minf(1.0, dt * 16.0)); var tm := Time.get_ticks_msec() * .001; var v := [.32, .1, .1, 0.0]
+	if talking and words != "": v = _lips(words.substr(clampi(int(at_word * words.length()), 0, maxi(0, words.length() - 2)), 2).to_lower())
+	var vk := minf(1.0, dt * 20.0); for k in 4: vis[k] = lerpf(vis[k], v[k] * (clampf(mouth * 1.5, 0.0, 1.0) if k < 3 else (1.0 if talking else 0.0)), vk)
+	shape("open", vis[0]); shape("round", vis[1]); shape("wide", vis[2]); var talk_brow: float = clampf(sin(tm * 2.1 + h) - .55, 0, 1) * (.9 if talking else .25)
 	var t: Dictionary = MOODS[mood]
 	for k in ["smile", "sad", "angry", "squint", "press"]:
 		var to: float = t.get(k, 0.0); if k == "smile" and look_at_pt != null and mood == "calm": to = .22
-		if k == "press": to *= 1.0 - mouth
+		if k == "press": to = maxf(to * (1.0 - mouth), vis[3])
 		ml[k] = lerpf(ml.get(k, 0.0), to, minf(1.0, dt * 3.0)); shape(k, ml[k])
 	shape("brow", talk_brow)

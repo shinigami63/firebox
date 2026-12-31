@@ -2,12 +2,12 @@ extends Node
 # On foot at a station: walk the platform and the rooms, talk to people, climb back into the cab.
 const D = preload("res://game/draw.gd")
 const PEOPLE := {
-	"clerk": {name = "Ada Finch", role = "Tickets and telegraph", tab = "jobs", first = "c_first", at = Vector2(-6, 13.75), rot = PI, inside = true},
+	"clerk": {name = "Ada Finch", role = "Tickets and telegraph", tab = "jobs", first = "c_first", pose = "counter", at = Vector2(-6, 13.56), rot = PI, inside = true},
 	"master": {name = "Harlan Reed", role = "Station master", tab = "contracts", first = "m_first", at = Vector2(-12.4, 14.25), rot = PI, inside = true},
-	"banker": {name = "Mr Pruitt", role = "Northern Valley Bank", tab = "bank", first = "b_first", at = Vector2(.3, 13.3), rot = PI, inside = true},
+	"banker": {name = "Mr Pruitt", role = "Northern Valley Bank", tab = "bank", first = "b_first", pose = "counter", at = Vector2(.3, 13.07), rot = PI, inside = true},
 	"mech": {name = "Sully", role = "Mechanic", tab = "garage", first = "k_first", at = Vector2(0, 0), rot = 0.0},
-	"amos": {name = "Amos Whitlock", role = "Your advisor", tab = "advisor", first = "a_hello", at = Vector2(-11.0, 6.7), rot = PI},
-	"lady": {name = "", role = "", tab = "", at = Vector2(9.5, 6.2), rot = PI},
+	"amos": {name = "Amos Whitlock", role = "Your advisor", tab = "advisor", first = "a_hello", pose = "hip", at = Vector2(-11.0, 6.7), rot = PI},
+	"lady": {name = "", role = "", tab = "", pose = "clasp", at = Vector2(9.5, 6.2), rot = PI},
 	"gent": {name = "", role = "", tab = "", at = Vector2(14.0, 6.4), rot = PI}}
 const WHO := {"c": "clerk", "m": "master", "b": "banker", "k": "mech"}
 # where you can walk: x0, z0, x1, z1 in station metres
@@ -109,7 +109,7 @@ func _people() -> void:
 	hold = Node3D.new(); game.add_child(hold); hold.global_transform = base * Transform3D(Basis(), Vector3(0, .55, 0)); var h: float = game.world.hour
 	for k in PEOPLE:
 		if k in ["lady", "gent"] and (h < 6.5 or h > 21.0): continue
-		var f: Folk = Folk.make(k, {"clerk": "idle2", "lady": "idle2"}.get(k, "idle")); hold.add_child(f); f.position = Vector3(PEOPLE[k].at.x, 0, PEOPLE[k].at.y); f.rotation.y = PEOPLE[k].rot; f.set_amb(.22 if PEOPLE[k].get("inside", false) else 1.0); folk[k] = f
+		var f: Folk = Folk.make(k, {"clerk": "idle2", "lady": "idle2"}.get(k, "idle")); hold.add_child(f); f.position = Vector3(PEOPLE[k].at.x, 0, PEOPLE[k].at.y); f.rotation.y = PEOPLE[k].rot; f.set_amb(.22 if PEOPLE[k].get("inside", false) else 1.0); f.pose = PEOPLE[k].get("pose", "side"); folk[k] = f
 	for q in [Vector3(-6, 2.6, 11.3), Vector3(-12.4, 2.6, 11.6), Vector3(.3, 2.6, 11.2)]:
 		var l := OmniLight3D.new(); l.light_color = Color(1, .76, .48); l.omni_range = 6.5; l.omni_attenuation = 1.2; l.shadow_enabled = false; hold.add_child(l); l.position = q; lamp.append(l)
 	for q in [Vector3(28, 3.0, 3.8), Vector3(16, 3.0, 3.8), Vector3(-4, 2.7, 5.6)]:      # platform lamps, only at night
@@ -118,6 +118,8 @@ func _place_mech() -> void:
 	if not folk.has("mech"): return
 	var c := cab_point(); var x := clampf(c.x + 5.0, -60.0, 60.0); folk.mech.position = Vector3(x, 0, 3.3); folk.mech.rotation.y = PI
 func who(id: String) -> Folk: return folk.get(id)
+func _say(f: Folk) -> void:       # the words, so the lips can follow them
+	var id: String = game.saying; f.words = game.speech.L.get(id.substr(1), "") if id.begins_with("~") else String(game.lines.get(id, "")); f.at_word = game.voice.get_playback_position() / maxf(.1, game.voice.stream.get_length()) if game.voice.stream else 0.0
 func label(id: String) -> String: return PEOPLE[id].name
 func free_at(p: Vector2) -> bool:
 	var ok := false
@@ -158,11 +160,12 @@ func update(dt: float) -> void:
 	var eye := Vector3(wp().x, gy + 1.62, wp().z); var saying: String = game.saying; var sp: String = WHO.get(saying.get_slice("_", 0), "amos") if saying != "" and not saying.begins_with("~") else ""
 	for k in folk:
 		var f: Folk = folk[k]; var d := Vector2(f.position.x, f.position.z).distance_to(pos); f.visible = d < 45.0 and (inside or not PEOPLE[k].get("inside", false) or d < 16.0)
-		f.look_at_pt = cam_t.origin if with == k else (eye if d < 5.5 else null); var tk: bool = sp == k and (with == k or k == "amos") and game.voice.playing; f.talking = tk
+		f.look_at_pt = cam_t.origin if with == k else (eye if d < 5.5 else null); var tk: bool = sp == k and (with == k or k == "amos") and game.voice.playing; f.talking = tk; if tk: _say(f)
 		if f.walk_to.is_empty(): f.play(("talk" if k in ["master", "mech", "amos"] else "talk2") if tk else ("idle2" if with == k else {"clerk": "idle2", "lady": "idle2"}.get(k, "idle")), .6)
 		if with == k and not PEOPLE[k].get("inside", false) and k != "": var to := pos - Vector2(f.position.x, f.position.z); f.rotation.y = lerp_angle(f.rotation.y, atan2(to.x, to.y), minf(1.0, dt * 3.0))
 	for id in tf.nodes:
-		var f: Folk = tf.nodes[id]; var d: float = f.position.distance_to(eye - Vector3(0, 1.6, 0)); f.look_at_pt = cam_t.origin if with == id else (eye if d < 5.0 else null); f.talking = with == id and game.speaker == id and game.voice.playing; f.visible = not f.get_meta("in") or d < 26.0
+		var f: Folk = tf.nodes[id]; var d: float = f.position.distance_to(eye - Vector3(0, 1.6, 0)); f.look_at_pt = cam_t.origin if with == id else (eye if d < 5.0 else null); f.talking = with == id and game.speaker == id and game.voice.playing; if f.talking: _say(f)
+		f.visible = not f.get_meta("in") or d < 26.0
 		if with == id: f.walk_to.clear(); var to: Vector3 = eye - f.position; f.rotation.y = lerp_angle(f.rotation.y, atan2(to.x, to.z), minf(1.0, dt * 3.0)) if not f.sit else f.rotation.y; f.play("talk2" if f.talking else "idle2", .6)
 	if under.size() and under[3] != null and under[2]: RenderingServer.global_shader_parameter_set("g_roomd", under[3].t.basis.z.normalized())
 	elif room_of(pos) > 0: RenderingServer.global_shader_parameter_set("g_roomd", -base.basis.z.normalized())

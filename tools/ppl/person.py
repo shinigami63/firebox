@@ -106,6 +106,13 @@ class Person:
         j=lambda k:mh.joint(A,k)
         for sd,sg in(('.L',1),('.R',-1)):
             f=j('finger3-1'+sd+'____head')-j('wrist'+sd+'____head'); f/=np.linalg.norm(f); a=j('finger5-1'+sd+'____head')-j('finger2-1'+sd+'____head'); n=np.cross(f,a); n/=np.linalg.norm(n); n*=np.sign(n@np.array([-sg,-.6,0])) or 1; ax=np.cross(f,n); ax/=np.linalg.norm(ax)
+            rot=lambda c,ax_,t,w: (lambda K:(A[:]).__setitem__(slice(None),A*(1-w)+((A-c)@(np.eye(3)+math.sin(t)*K+(1-math.cos(t))*K@K).T+c)*w))(np.array([[0,-ax_[2],ax_[1]],[ax_[2],0,-ax_[0]],[-ax_[1],ax_[0],0]]))
+            m=j('finger3-2'+sd+'____head')-j('finger3-1'+sd+'____head'); m-=n*(m@n); m/=np.linalg.norm(m)       # fingers lie side by side, not fanned out
+            for d in(1,2,4,5):
+                c=j('finger%d-1%s____head'%(d,sd)).copy(); q=j('finger%d-2%s____head'%(d,sd))-c; q-=n*(q@n); q/=np.linalg.norm(q); an_=math.atan2(np.cross(q,m)@n,q@m); w=np.zeros(len(A))
+                for k in range(1,4):
+                    for i,v in mh.WT.get('finger%d-%d%s'%(d,k,sd),[]): w[int(i)]+=v
+                rot(c,n,an_*(.45 if d==1 else .80),np.clip(w,0,1)[:,None])
             for d in(1,2,3,4,5):
                 an=[(8,10,8),(16,24,14),(20,28,16),(23,30,18),(25,32,20)][d-1]
                 for k in(3,2,1):
