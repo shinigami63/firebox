@@ -258,7 +258,7 @@ func update(dt: float, at: Vector3) -> void:
 			if far > 45.0 and s[0].distance_to(at) > 25.0: _put(f, s)
 			else:
 				if f.get_meta("in") or f.sit: var o := _door([f.position]); f.pose = "side" if f.pose in ["lap", "piano", "table", "counter"] else f.pose; f.sit = false; f.set_meta("in", false); if o.size(): f.position = o[-1]; _ground(f); o.reverse(); pre = o.slice(1)
-				if pre.size() and D.size() > 2 and pre[-1].distance_to(D[0]) < .1: D = [pre[-3]] + D.slice(3) if D.size() > 3 else [pre[-3]]; pre = pre.slice(0, -3)      # from one chair to another in the same house
+				if pre.size() > 2 and D.size() > 2 and pre[-1].distance_to(D[0]) < .1: D = [pre[-3]] + D.slice(3) if D.size() > 3 else [pre[-3]]; pre = pre.slice(0, -3)      # from one chair to another in the same house
 				f.set_amb(1.0); var P2: Array = pre + _route(pre[-1] if pre.size() else f.position, D[0] if D.size() else s[0]); if D.size(): P2 += D.slice(1); if not hid: P2.append(s[0])
 				f.go(P2, _arrive.bind(f, s, hid))
 	for id in nodes.keys(): if not keep.has(id) and game.foot.with != id: nodes[id].queue_free(); nodes.erase(id)
