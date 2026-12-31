@@ -56,6 +56,8 @@ const KINDS := {"millbrook": "farm", "pinegate": "wood", "highcrag": "coal"}
 
 func height(x: float, z: float) -> float:
 	if land and (absf(x) > 2047.95 or absf(z) > 2047.95): return land.height(x, z)
+	return home(x, z)
+func home(x: float, z: float) -> float:      # the home valley only; the threads that make the ground outside use it at the seam
 	var u := clampf((x + HALF) / 4.0, 0.0, N - 1.001); var v := clampf((z + HALF) / 4.0, 0.0, N - 1.001); var i := int(u); var j := int(v); var f := u - i; var g := v - j
 	var a := hts[j * N + i]; var b := hts[j * N + i + 1]; var c := hts[(j + 1) * N + i]; var d := hts[(j + 1) * N + i + 1]
 	return a + (b - a) * f + (c - a) * g if f + g < 1.0 else d + (c - d) * (1.0 - f) + (b - d) * (1.0 - g)      # the same two triangles that are drawn

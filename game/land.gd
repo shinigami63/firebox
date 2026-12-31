@@ -47,12 +47,24 @@ func setup(w) -> void:
 func _bucket(d: Dictionary, q, x0: float, z0: float, x1: float, z1: float) -> void:
 	var a := ck(x0, z0); var b := ck(x1, z1)
 	for j in range(a.y, b.y + 1): for i in range(a.x, b.x + 1):
-		var k := Vector2i(i, j); if not d.has(k): d[k] = []
-		d[k].append(q)
+		var k := Vector2i(i, j)
+		if not d.has(k): d[k] = [q]
+		elif shared: d[k] = d[k] + [q]      # a thread may be reading the old list
+		else: d[k].append(q)
+	old = true
+# The worker threads never look at the lists themselves, only at a frozen copy taken on the main thread. A new copy is made after a change.
+var shared := false
+var old := true
+var snap := {}
+func shot() -> Dictionary:
+	if old:
+		var L := {}; for id in lines: L[id] = lines[id].duplicate()
+		snap = {rails = rail_cells.duplicate(), pads = pads.duplicate(), flats = flats.duplicate(), lines = L}; shared = true; old = false
+	return snap
 
 # ---------- a railway line laid through the country
 func add_line(id: String, P: PackedFloat32Array, opt := {}) -> Dictionary:
-	var n := P.size() / 3; var L := {P = P, n = n, tunnels = opt.get("tunnels", []), bridges = opt.get("bridges", []), stops = opt.get("stops", []), w = PackedFloat32Array(), id = id}; L.w.resize(n); L.w.fill(1.0); lines[id] = L
+	var n := P.size() / 3; var L := {P = P, n = n, tunnels = opt.get("tunnels", []), bridges = opt.get("bridges", []), stops = opt.get("stops", []), w = PackedFloat32Array(), id = id}; L.w.resize(n); L.w.fill(1.0); lines[id] = L; old = true
 	for s in L.stops: var c := int(s.s / 2.0); for i in range(maxi(0, c - 130), mini(n, c + 131)): L.w[i] = maxf(L.w[i], 1.0 + 3.6 * exp(-pow((i - c) / 88.0, 4.0)))
 	if not opt.has("tunnels"): _find_works(L)
 	for i in range(0, n - 8, 8): var x := P[i * 3]; var z := P[i * 3 + 2]; _bucket(rail_cells, [id, i], x - 110, z - 110, x + 110, z + 110)
@@ -105,7 +117,7 @@ func height(x: float, z: float) -> float:      # the ground you stand on
 		var u := (x - c.x * 256.0) / 4.0; var v := (z - c.y * 256.0) / 4.0; var i := mini(int(u), 63); var j := mini(int(v), 63); var f := u - i; var g := v - j; var q: PackedFloat32Array = r.h; var o := (j + 1) * 67 + i + 1
 		if (i + j) % 2 == 0: return q[o] + (q[o + 1] - q[o]) * f + (q[o + 67] - q[o]) * g if f + g < 1.0 else q[o + 68] + (q[o + 67] - q[o + 68]) * (1.0 - f) + (q[o + 1] - q[o + 68]) * (1.0 - g)      # the very triangles that are drawn
 		return q[o] + (q[o + 1] - q[o]) * f + (q[o + 68] - q[o + 1]) * g if f > g else q[o] + (q[o + 68] - q[o + 67]) * f + (q[o + 67] - q[o]) * g
-	var a := PackedFloat32Array([ground(x, z)]); var g := PackedByteArray([0]); _carve(a, g, x, z, 1.0, 1); return a[0]
+	var a := PackedFloat32Array([ground(x, z)]); var g := PackedByteArray([0]); _carve(a, g, x, z, 1.0, 1, shot()); return a[0]
 
 func firm(t: Dictionary) -> bool:      # is the fine ground under this whole town there, and not about to change? before that nothing can be laid on it
 	var a := {}; for x in range(int(t.x0) - 24, int(t.x1) + 64, 40): for z in ([0.0, 40.0, 84.0] if t.rail else [-24.0, 0.0, 24.0]): var w: Vector3 = t.base * Vector3(minf(x, t.x1 + 24.0), 0, z); if absf(w.x) >= 2047.9 or absf(w.z) >= 2047.9: a[Vector3i(int(floorf(w.x / 256.0)), int(floorf(w.z / 256.0)), 256)] = 1
@@ -117,7 +129,7 @@ static func graded(f: Dictionary, x: float, z: float, h: float) -> float:      #
 	var k := clampf((u - f.s0) / 8.0, 0.0, f.p.size() - 1.001); var i := int(k); var st: float = lerpf(f.p[i], f.p[i + 1], k - i); var y := lerpf(f.y0, st, smoothstep(yard_w(u), f.zs - 8.0, v)); var sl := .35 + d * .5
 	return lerpf(clampf(h, y - sl, y + sl), h, smoothstep(45.0, 70.0, d))
 # rivers and railway beds, cut into a grid of heights (n x n points, first at x0,z0)
-func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, c: float, n: int) -> void:
+func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, c: float, n: int, S: Dictionary) -> void:
 	var x1 := x0 + c * (n - 1); var z1 := z0 + c * (n - 1); var ka := ck(x0, z0); var kb := ck(x1, z1); var seen := {}; var wide := c > 40.0
 	for kj in range(ka.y, kb.y + 1): for ki in range(ka.x, kb.x + 1):
 		for q in rivers.get(Vector2i(ki, kj), []):
@@ -130,9 +142,9 @@ func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, 
 	if wide and c > 100.0: return
 	var bd := PackedFloat32Array(); var by := PackedFloat32Array(); var bw := PackedFloat32Array(); var any := false
 	for kj in range(ka.y, kb.y + 1): for ki in range(ka.x, kb.x + 1):
-		for q in rail_cells.get(Vector2i(ki, kj), []):
+		for q in S.rails.get(Vector2i(ki, kj), []):
 			if seen.has(q): continue
-			seen[q] = 1; var L: Dictionary = lines[q[0]]; var P: PackedFloat32Array = L.P; var a: int = q[1]; var b := mini(a + 8, L.n - 1); var ax := P[a * 3]; var az := P[a * 3 + 2]; var ay := P[a * 3 + 1]; var bx := P[b * 3]; var bz := P[b * 3 + 2]; var yb := P[b * 3 + 1]; var s := a * 2.0; var skip := false
+			seen[q] = 1; var L: Dictionary = S.lines[q[0]]; var P: PackedFloat32Array = L.P; var a: int = q[1]; var b := mini(a + 8, L.n - 1); var ax := P[a * 3]; var az := P[a * 3 + 2]; var ay := P[a * 3 + 1]; var bx := P[b * 3]; var bz := P[b * 3 + 2]; var yb := P[b * 3 + 1]; var s := a * 2.0; var skip := false
 			for t in L.tunnels: if s > t[0] - 2.0 and s + 16.0 < t[1] + 2.0: skip = true
 			for t in L.bridges: if s > t[0] - 2.0 and s + 16.0 < t[1] + 2.0: skip = true
 			if skip: continue
@@ -154,7 +166,7 @@ func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, 
 				h[o] = y2
 	var got := {}
 	for kj in range(ka.y, kb.y + 1): for ki in range(ka.x, kb.x + 1):
-		for f in flats.get(Vector2i(ki, kj), []):
+		for f in S.flats.get(Vector2i(ki, kj), []):
 			if got.has(f.id): continue
 			got[f.id] = 1
 			for j in n: for i in n:
@@ -162,7 +174,7 @@ func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, 
 				h[o] = graded(f, x0 + i * c, z0 + j * c, h[o])
 	var pw := PackedFloat32Array(); var py := PackedFloat32Array(); var pd := PackedFloat32Array(); var done_ := {}
 	for kj in range(ka.y, kb.y + 1): for ki in range(ka.x, kb.x + 1):
-		for q in pads.get(Vector2i(ki, kj), []):
+		for q in S.pads.get(Vector2i(ki, kj), []):
 			var id := Vector2i(int(q[0] * 8.0), int(q[1] * 8.0)); if done_.has(id): continue
 			done_[id] = 1; var R: float = q[2] + 11.0; var ia := maxi(0, int(ceilf((q[0] - R - x0) / c))); var ib := mini(n - 1, int(floorf((q[0] + R - x0) / c))); var ja := maxi(0, int(ceilf((q[1] - R - z0) / c))); var jb := mini(n - 1, int(floorf((q[1] + R - z0) / c)))
 			if ia > ib or ja > jb: continue
@@ -190,7 +202,7 @@ func _index(n: int) -> PackedInt32Array:
 			_: a = (n - k) * m; b = (n - k - 1) * m
 		ix.append_array([a, o + e * 2, b, b, o + e * 2, o + e * 2 + 1])
 	idx[n] = ix; return ix
-func _make(key: Vector3i) -> void:
+func _make(key: Vector3i, S: Dictionary, ver: int) -> void:
 	var size := float(key.z); var n := 64 if key.z <= 512 else 32; var c := size / n; var x0 := key.x * size; var z0 := key.y * size; var m := n + 3; var h := PackedFloat32Array(); h.resize(m * m); var yard := PackedByteArray(); yard.resize(m * m)
 	# country height, four rows at a time
 	var sx := x0 - c; var sz := z0 - c; var K := []      # kinds at 5 x 5 points, blended between
@@ -206,10 +218,10 @@ func _make(key: Vector3i) -> void:
 		var z := sz + j * c; var v := z / M + CY; var jj := int(floorf(v)); var g := v - jj; var o0 := (jj - 1 - j0) * m; var kv := clampf((j - 1.0) / n * 4.0, 0.0, 3.999); var kj := int(kv); var kg2 := kv - kj
 		for i in m:
 			var x := sx + i * c; var o := j * m + i; var hv := _cub(rows[o0 + i], rows[o0 + m + i], rows[o0 + 2 * m + i], rows[o0 + 3 * m + i], g); var ku := clampf((i - 1.0) / n * 4.0, 0.0, 3.999); var ki := int(ku); var kc: Color = K[kj * 5 + ki].lerp(K[kj * 5 + ki + 1], ku - ki).lerp(K[kj * 5 + ki + 5].lerp(K[kj * 5 + ki + 6], ku - ki), kg2)
-			if absf(x) < 2048.01 and absf(z) < 2048.01: hv = world.height(x, z)
+			if absf(x) < 2048.01 and absf(z) < 2048.01: hv = world.home(x, z)
 			else: hv += detail(x, z, hv, kc.a, kc.g, kc.b)
 			h[o] = hv; ka[o] = kc.a; kg[o] = kc.g; kb[o] = kc.b; kf[o] = kc.r
-	_carve(h, yard, sx, sz, c, m)
+	_carve(h, yard, sx, sz, c, m, S)
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var U := PackedVector2Array(); var w := n + 1; V.resize(w * w + 8 * n); N.resize(V.size()); C.resize(V.size()); U.resize(V.size()); var lo := 1e9; var hi := -1e9
 	for j in w: for i in w:
 		var o := (j + 1) * m + i + 1; var y := h[o]; var p := j * w + i; lo = minf(lo, y); hi = maxf(hi, y); V[p] = Vector3(i * c, y, j * c); var nn := Vector3(h[o - 1] - h[o + 1], 2.0 * c, h[o - m] - h[o + m]).normalized(); N[p] = nn; var x := x0 + i * c; var z := z0 + j * c; var steep := 1.0 - nn.y; var fo := forest(x, z, y, steep, kf[o], kg[o], kb[o], ka[o]); var yd := yard[o] / 255.0
@@ -230,7 +242,7 @@ func _make(key: Vector3i) -> void:
 		for p in w * w: sb[p * 3] = C[p].r8; sb[p * 3 + 1] = maxi(C[p].g8, int(smoothstep(.45, .7, C[p].a + .1) * 255.0) if C[p].a > .3 else 0); sb[p * 3 + 2] = C[p].b8
 		sp = Image.create_from_data(w, w, false, Image.FORMAT_RGB8, sb)
 	var wa = _water(x0, z0, size, (c - 4.0) * .05) if key.z <= 1024 else null
-	lock.lock(); done.append({key = key, mesh = me, h = h if key.z == 256 else null, lo = lo, hi = hi, water = wa, img = im, spl = sp, ver = busy.get(key, 0)}); lock.unlock()
+	lock.lock(); done.append({key = key, mesh = me, h = h if key.z == 256 else null, lo = lo, hi = hi, water = wa, img = im, spl = sp, ver = ver}); lock.unlock()
 func forest(x: float, z: float, y: float, steep: float, f: float, ds: float, pl: float, mt: float) -> float:
 	var k := nf.get_noise_2d(x, z) * 1.5 + .10 + (f - .42) * 2.1 - ds * 2.2 - pl * .55; return clampf(k * 2.4 + .25, 0.0, 1.0) * (1.0 - smoothstep(.20, .34, steep)) * (1.0 - smoothstep(560.0, 700.0, y)) * clampf((y - 1.5) * .5, 0, 1)
 func _water(x0: float, z0: float, size: float, up: float):
@@ -285,7 +297,7 @@ func update(dt: float, c: Vector3, fast := false) -> void:
 	want.sort_custom(func(a, b): return a[0] < b[0]); var room: int = (6 if fast else maxi(1, OS.get_processor_count() / 2 - 1)) - busy.size()
 	for q in want:
 		if room <= 0: break
-		room -= 1; busy[q[1]] = stamp; _index(64); _index(32); _task(_make.bind(q[1]))
+		room -= 1; busy[q[1]] = stamp; _index(64); _index(32); _task(_make.bind(q[1], shot(), stamp))
 	if nodes.size() > 230:
 		for k in nodes.keys(): if stamp - int(nodes[k].t) > 15000: _drop(k)
 	_rails(); _trees(fast); _turf()
@@ -329,7 +341,7 @@ func _mat_for(key: Vector3i) -> Material:      # pieces with a tunnel mouth get 
 func refresh(x0: float, z0: float, x1: float, z1: float) -> void:      # the ground here has changed: make it again
 	for k in nodes.keys():
 		var s := float(k.z)
-		if k.x * s < x1 and k.y * s < z1 and (k.x + 1) * s > x0 and (k.y + 1) * s > z0 and k.z <= 2048: busy[k] = Time.get_ticks_msec(); _task(_make.bind(k))
+		if k.x * s < x1 and k.y * s < z1 and (k.x + 1) * s > x0 and (k.y + 1) * s > z0 and k.z <= 2048: busy[k] = Time.get_ticks_msec(); _task(_make.bind(k, shot(), busy[k]))
 	for k in tcells.keys():
 		var tx: float = k.x * 128.0; var tz: float = k.y * 128.0
 		if tx < x1 and tz < z1 and tx + 128 > x0 and tz + 128 > z0: _fell(k)
@@ -374,7 +386,7 @@ func _trees(fast: bool) -> void:
 	L.sort_custom(func(a, b): return a[0] < b[0])
 	for q in L:
 		if room <= 0: break
-		room -= 1; tbusy[q[1]] = 1; _task(_grow.bind(q[1]))
+		room -= 1; tbusy[q[1]] = 1; _task(_grow.bind(q[1], shot()))
 	for k in tcells.keys(): if Vector2(k.x * 128.0 + 64 - cam.x, k.y * 128.0 + 64 - cam.z).length() > R + 420.0: _fell(k)
 func _tune(t: Dictionary, d: float, R: float) -> void:
 	var frac := clampf((1.02 - (d - 20.0) / R) / .72, .04, 1.0); frac = ceilf(frac * 8.0) / 8.0; var fl := d > 48.0; var sh: bool = d < 70.0 and world.quality > 0
@@ -384,23 +396,23 @@ func _tune(t: Dictionary, d: float, R: float) -> void:
 	if t.fr == frac and t.sh == sh: return
 	t.fr = frac; t.sh = sh
 	for q in t.n: var fm: MultiMesh = q.get_meta("far"); fm.visible_instance_count = -1 if frac >= 1.0 else maxi(1, int(ceilf(fm.instance_count * frac))); q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-func clear_of(x: float, z: float) -> bool:      # no trees on rails, in rivers, or in yards
+func clear_of(x: float, z: float, S: Dictionary) -> bool:      # no trees on rails, in rivers, or in yards
 	if in_river(x, z) > -5.0: return false
-	for q in rail_cells.get(ck(x, z), []):
-		var L: Dictionary = lines[q[0]]; var a: int = q[1]; var b := mini(a + 8, L.n - 1); var P: PackedFloat32Array = L.P; var d := _seg(x, z, P[a * 3], P[a * 3 + 2], P[b * 3], P[b * 3 + 2]); var tn := false
+	for q in S.rails.get(ck(x, z), []):
+		var L: Dictionary = S.lines[q[0]]; var a: int = q[1]; var b := mini(a + 8, L.n - 1); var P: PackedFloat32Array = L.P; var d := _seg(x, z, P[a * 3], P[a * 3 + 2], P[b * 3], P[b * 3 + 2]); var tn := false
 		if d.x < 7.0 * L.w[a] + 6.0:
 			for t in L.tunnels: if a * 2.0 > t[0] + 25 and a * 2.0 < t[1] - 25: tn = true
 			if not tn: return false
-	for q in pads.get(ck(x, z), []): if Towns.pad_d(q, x, z) < 3.0: return false
+	for q in S.pads.get(ck(x, z), []): if Towns.pad_d(q, x, z) < 3.0: return false
 	return true
-func _grow(k: Vector2i) -> void:
+func _grow(k: Vector2i, S: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = hash(k); var g := 7.6; var n := int(128.0 / g); var out := {firs = PackedFloat32Array(), leaf = PackedFloat32Array()}; var lo := 1e9; var hi := -1e9
 	for j in n: for i in n:
 		var x := k.x * 128.0 + (i + .5 + rng.randf_range(-.46, .46)) * g; var z := k.y * 128.0 + (j + .5 + rng.randf_range(-.46, .46)) * g; var r := rng.randf(); var r2 := rng.randf(); var r3 := rng.randf(); var r4 := rng.randf(); var kc := kind(x, z); var c := coarse(x, z); if c < 1.5: continue
 		var f := forest(x, z, c, 0.0, kc.r, kc.g, kc.b, kc.a); var dry: bool = kc.g > .42; var lone: bool = r > (.985 if dry else .9925) and f < .3
 		if not lone and r > pow(f, 1.3) * .93: continue
-		var y := c + detail(x, z, c, kc.a, kc.g, kc.b); var y2 := coarse(x + 5, z) + detail(x + 5, z, c, kc.a, kc.g, kc.b); var y3 := coarse(x, z + 5) + detail(x, z + 5, c, kc.a, kc.g, kc.b); if absf(y2 - y) + absf(y3 - y) > 5.6 or not clear_of(x, z): continue
-		var cut := false; for fl in flats.get(ck(x, z), []): if absf(graded(fl, x, z, y) - y) > .4: cut = true
+		var y := c + detail(x, z, c, kc.a, kc.g, kc.b); var y2 := coarse(x + 5, z) + detail(x + 5, z, c, kc.a, kc.g, kc.b); var y3 := coarse(x, z + 5) + detail(x, z + 5, c, kc.a, kc.g, kc.b); if absf(y2 - y) + absf(y3 - y) > 5.6 or not clear_of(x, z, S): continue
+		var cut := false; for fl in S.flats.get(ck(x, z), []): if absf(graded(fl, x, z, y) - y) > .4: cut = true
 		if cut: continue
 		var fir := r2 < clampf(.30 + (y - 90.0) / 260.0 + kc.a * .5 + (kc.r - .5) * .5 + clampf(-z / 26000.0, -.3, .5), .06, .97) and not lone and not dry; var a := r3 * TAU; var B: PackedFloat32Array = out.firs if fir else out.leaf; var w: float; var hh: float; var c0: float; var c1: float; var kd := 0
 		if dry: kd = 1; var sc := rng.randf_range(.14, .42); hh = 11.5 * sc; w = hh * 1.2; c0 = .5; c1 = .75; fir = false
