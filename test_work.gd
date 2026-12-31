@@ -47,4 +47,19 @@ func _ready():
 		say("%s %s buttons %s" % [e[0], e[1], acts.keys()], acts.keys().any(func(z): return z.begins_with("Ask")))
 		g.world.set_time(18.6, true); for i in 900: F.tf.tick = minf(F.tf.tick, .1); await f(1)
 		say("%s %s after hours %d still at it, saw %.2f" % [e[0], e[1], F.tf.nodes.values().filter(func(o): return o.pose == "work").size(), F.tf.lab.S[q.node].run if F.tf.lab.S.has(q.node) else 0.0], F.tf.nodes.values().all(func(o): return o.pose != "work"))
+	# the warehouse: up the steps, in at the open door, round the goods, out. And through the wagon shed of the elevator
+	for e in [["port", "warehouse", [[0, 10.5], [0, 7.0], [0, 3.0], [-5.6, 1.6], [-5.6, -2.6], [0, 1.4], [6.4, 1.3], [6.4, 2.4], [0, 3.0], [0, 7.0]]], ["whe", "elevator", [[7.6, 5.5], [7.6, 0.0], [7.6, -5.5]]]]:
+		var T: Dictionary = g.world.towns.town(e[0]); var q: Dictionary = T.b.filter(func(z): return z.m == e[1])[0]; g.world.set_time(9.2, true); var W := func(p): return q.t * Vector3(p[0], 0, p[1])
+		F.pos = F._loc(W.call(e[2][0])); g.world.update(1.0, W.call(e[2][0]), 9999); for i in 400: F.tf.tick = minf(F.tf.tick, .1); await f(1)
+		await put(W.call(e[2][0])); var stuck := ""; for i in range(1, e[2].size()): if not await walk(W.call(e[2][i]), 14.0): stuck += " to %s got %s" % [e[2][i], q.t.affine_inverse() * F.wp()]; await put(W.call(e[2][i]) + Vector3(0, q.t.origin.y * 0.0 + .9, 0))
+		say("%s %s walked through%s" % [e[0], e[1], stuck], stuck == ""); var who := []; for id in F.tf.nodes: var o = F.tf.nodes[id]; if o.get_meta("in") and o.position.distance_to(q.t.origin) < 12.0: who.append("%s blocked %s" % [g.st.life.D.p[id].j, g.world.towns.feel(o.position)[1]])
+		print("     inside: ", who)
+	# a whole shift with you looking on: they come, start, rest at noon, start again and go home on their own feet
+	for e in [["pinegate", "sawmill"], ["saw", "sawmill"], ["highcrag", "mine"], ["millbrook", "smithy"]]:
+		var q: Dictionary = g.world.towns.town(e[0]).b.filter(func(z): return z.m == e[1])[0]; await put(q.t * Vector3(2.6, 0, 7.0)); g.world.set_time(6.4, true); F.tf.clear(); for i in 400: F.tf.tick = minf(F.tf.tick, .1); await f(1)
+		for hh in [[6.9, 0], [7.4, 1], [12.02, 0], [13.02, 1], [17.55, 0]]:
+			g.world.set_time(hh[0], true); var hop := 0.0; var was := {}; for i in 2100:
+				await f(1); for id in F.tf.nodes: var o = F.tf.nodes[id]; if was.has(id) and o.visible and not o.sit: var d: float = Vector2(was[id].x - o.position.x, was[id].z - o.position.z).length(); if d > .3 and F.wp().distance_to(Vector3(o.position.x, F.wp().y, o.position.z)) < 16.0 and d < 60.0: hop = maxf(hop, d)
+				was.clear(); for id in F.tf.nodes: was[id] = F.tf.nodes[id].position
+			var n: int = F.tf.nodes.values().filter(func(o): return o.pose == "work").size(); say("%s %s %.1f o'clock: %d at work, biggest jump near you %.2f" % [e[0], e[1], hh[0], n, hop], (n > 0) == (hh[1] == 1) and hop < .6)
 	print("bad ", bad); print("DONE"); get_tree().quit()

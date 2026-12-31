@@ -135,7 +135,7 @@ def boards():       # sawn boards stacked to dry, with sticks between the layers
     return finish([p],O+'boards.glb',samples=20,dist=1.2)
 def smithy():
     reset(); random.seed(4); p=Part('body'); w,d,h,z=8.5,8.0,3.4,.1; y0=-d/2; p.box((0,0,z-.06),(w+.2,d+.2,.12),'stone')
-    wall(p,'x',d/2,-w/2,w/2,z,z+h+.24,[(.7,1.9,z+1.3,z+2.3)],'plank'); [wall(p,'y',s*w/2,y0+1.5,d/2,z,z+h,[(1,2.2,z+1.2,z+2.3)] if s>0 else [],'plank') for s in(-1,1)]
+    wall(p,'x',d/2,-w/2,w/2,z,z+h+.24,[(.7,1.9,z+1.3,z+2.3)],'plank'); [wall(p,'y',s*w/2,y0+1.5,d/2,z,z+h+.16,[(1,2.2,z+1.2,z+2.3)] if s>0 else [],'plank') for s in(-1,1)]
     for s in(-1,1): p.box((s*w/2,y0+1.5,z+h/2),(.22,.22,h),'wood'); [p.box((s*(w/2+.10),y0+1.8+k*.5,z+h/2),(.04,.05,h),'plank') for k in range(12) if not(s>0 and .8<y0+1.8+k*.5<2.4)]
     [p.box((-w/2+.3+k*.5,d/2+.10,z+h/2),(.05,.04,h),'plank') for k in range(17) if not .5<-w/2+.3+k*.5<2.1]
     [p.box((x,y0+.2,z+h/2),(.24,.24,h),'wood',.02) for x in(-w/2+.1,w/2-.1)]; p.box((0,y0+.2,z+h+.1),(w+.2,.26,.30),'wood',.01); [beam(p,(s*(w/2-.15),y0+.2,z+h-1.0),(s*(w/2-1.1),y0+.2,z+h),.12,.14,'wood') for s in(-1,1)]

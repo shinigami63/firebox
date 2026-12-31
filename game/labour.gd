@@ -55,6 +55,7 @@ static func _coals(m: Node3D) -> void:       # the glowing heart of the forge
 func works_of(T: Dictionary) -> Array: return T.b.filter(func(q): return FLOOR.has(q.m))
 func hire(t: String) -> void:       # a mill needs hands. If the town has too few, somebody new has come for the work
 	var L = game.st.life; var T: Dictionary = game.world.towns.town(t); if T.is_empty() or L == null: return
+	if T.b.any(func(q): return q.m == "warehouse"): for k in 2 - L.here(t).filter(func(P): return P.j in ["docker", "fisher"]).size(): if L.D.p.size() < 190: var id: String = L._person(t, L.r.randf_range(21.0, 47.0), "m"); L.D.p[id].j = "docker"; L.D.p[id].m = WEAR[k]
 	for q in works_of(T):
 		var j: String = TRADE[q.m][0]; var n: int = L.here(t).filter(func(P): return P.j == j).size()
 		while n < (1 if q.m == "smithy" else 3) and L.D.p.size() < 190: var id: String = L._person(t, L.r.randf_range(21.0, 47.0), "m"); L.D.p[id].j = j; L._look(L.D.p[id]); n += 1
