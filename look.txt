@@ -1,0 +1,7 @@
+# 1798746096
+morning | test_hotel | front door 7.6 room folk | 
+noon | test_hotel | 12.6 room desk page talk | 
+evening | test_hotel | 19.0 in room folk front | 
+late | test_hotel | 21.3 room fire up | 
+night | test_hotel | 1.0 front room door | 
+small | test_hotel | 8.0 board coat fire desk up | 
