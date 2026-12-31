@@ -22,7 +22,7 @@ func update(dt: float, cam: Vector3, fast := false) -> void:
 func drop(id: String) -> void:
 	for k in live.keys(): if k[0] == id: for n in live[k]: n.queue_free()
 	for k in live.keys(): if k[0] == id: live.erase(k)
-func _show(st: SurfaceTool, far: float) -> MeshInstance3D: var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = Kit.uber; m.visibility_range_end = far; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; add_child(m); return m
+func _show(st: SurfaceTool, far: float) -> MeshInstance3D: var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = Kit.outer; m.visibility_range_end = far; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; add_child(m); return m
 func _tube(id: String, a: float, b: float, w: Array) -> Array:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var k := maxi(2, int((b - a) / 5.0)); var seg := 14; var prof := [Vector2(2.72, -.75)]; for i in seg + 1: prof.append(Vector2(cos(PI * i / seg) * 2.72, 3.1 + sin(PI * i / seg) * 2.86))
 	prof.append(Vector2(-2.72, -.75)); st.set_color(Color(.55, 14.5 / 32.0, 0)); var a1: float = a + (1.0 if a == w[0] else 0.0); var b1: float = b - (1.0 if b == w[1] else 0.0)

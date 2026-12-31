@@ -144,7 +144,11 @@ func place(k: String) -> void:
 		"saloon": say_as("barkeep", one("bar_")); saloon(nm)
 		"store": say_as("keeper", one("store_")); store(nm)
 		"stable": say_as("stable", one("stab_")); stable()
-		"shed": shed() if t == "millbrook" else works()
+		"shed":
+			if t == "millbrook": shed()
+			else:
+				var O = st().d.get("order"); if st().d.said.has("f_works"): say_as("smith", one("works_") if O == null or O.at != t else ("works_wait1" if int(O.ready) > int(st().d.day) else "works_done1"))
+				works()
 		"hotel": say_as("nurse", one("hotel_")); hotel(nm)
 		"house0", "house1", "house2", "house3", "farm": house(t, q)
 		"church": church(t)

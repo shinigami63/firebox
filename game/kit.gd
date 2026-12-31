@@ -7,6 +7,7 @@ const DEF := {
 	"wood":[.62,.60,.58,.75,.0,4,.8], "glass":[.05,.075,.085,.06,.0,-1,0], "glow":[.02,.01,.0,1.,.0,-1,0], "coal":[.017,.017,.019,.42,.0,-1,0], "dark":[.03,.03,.032,.7,.0,-1,0], "dial":[1,1,1,.5,0,-1,0],
 	"white":[.72,.72,.68,.6,.0,-1,0], "brick":[.62,.6,.6,.92,.0,0,.42], "roof":[.6,.6,.62,.85,.0,1,.36], "stone":[.62,.62,.62,.92,.0,2,.30], "plank":[.62,.62,.62,.9,.0,3,.45], "iron":[.075,.066,.062,.68,.35,-1,0], "leaf":[.1,.2,.05,1,0,-1,0], "cream":[.66,.58,.42,.6,.0,-1,0], "lamp":[.9,.75,.5,.4,.0,-1,0], "canvas":[.20,.12,.07,.8,.0,-1,0]}
 static var uber: ShaderMaterial
+static var outer: ShaderMaterial      # the cheap version for everything seen only from outside
 static var pane: StandardMaterial3D
 static var dial: ShaderMaterial
 static var cache := {}
@@ -19,16 +20,17 @@ static func setup() -> void:
 		else: pal.append(Vector4(.5, .5, .5, .8)); prm.append(Vector4(0, -1, 1, 0))
 	uber.set_shader_parameter("pal", pal); uber.set_shader_parameter("prm", prm)
 	uber.set_shader_parameter("tex", load("res://tex/mat_arr.jpg")); uber.set_shader_parameter("grime", load("res://tex/grime.png"))
+	outer = uber.duplicate(); outer.shader = load("res://shaders/uber_out.gdshader")
 	pane = StandardMaterial3D.new(); pane.albedo_color = Color(.6, .7, .72, .13); pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; pane.roughness = .05; pane.cull_mode = BaseMaterial3D.CULL_DISABLED; pane.metallic_specular = .6
 	dial = ShaderMaterial.new(); dial.shader = load("res://shaders/dial.gdshader"); dial.set_shader_parameter("t", load("res://tex/dials.png"))
 static func model(name: String) -> Node3D:
 	if not cache.has(name): cache[name] = load("res://models/%s.glb" % name)
-	var r: Node3D = cache[name].instantiate(); fix(r); return r
-static func fix(r: Node) -> void:
+	var r: Node3D = cache[name].instantiate(); fix(r, name in ["loco", "ten", "deca"]); return r
+static func fix(r: Node, full := true) -> void:
 	for m in r.find_children("*", "MeshInstance3D", true, false):
 		for i in m.mesh.get_surface_count():
 			var k: Material = m.mesh.surface_get_material(i); var nm := String(k.resource_name) if k else "uber"
-			var o: Material = uber
+			var o: Material = uber if full or m.name == "inside" else outer
 			if nm == "pane": o = pane
 			elif nm == "dial": o = dial
 			elif nm == "sign": o = null

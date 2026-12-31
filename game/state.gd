@@ -98,7 +98,7 @@ func tickets(km: float, share := 1.0) -> Dictionary:      # who buys, and what t
 	for c in CLASS: var s: int = int(d.cars[c]) * int(CLASS[c].seats); var k := int(s * clampf(fill(c) * randf_range(.88, 1.10), 0.0, 1.0) * share); o[c] = k; o.n += k; o.seats += s; o.pay += k * CLASS[c].fare * km * float(d.fares[c])
 	return o
 func pull_limit() -> int: # honest estimate of tonnes she can lift to Highcrag
-	var p: float = (195.0 if has("high") else (170.0 if has("tubes") else 150.0)) * (1.14 if has("super") else 1.0) * lerpf(.74, 1.0, d.parts.valves) * lerpf(.86, 1.0, d.parts.pipes) * lerpf(.9, 1.0, d.parts.wheels) * 1.09 * (1.10 if has("grate") else 1.0); return int(p * 1.12 - 6.0)
+	var p: float = (195.0 if has("high") else (170.0 if has("tubes") else 150.0)) * (1.14 if has("super") else 1.0) * lerpf(.74, 1.0, d.parts.valves) * lerpf(.86, 1.0, d.parts.pipes) * lerpf(.9, 1.0, d.parts.wheels) * 1.09 * (1.10 if has("grate") else 1.0); return int((p * 1.12 - 6.0) * {"ten": .82, "deca": 1.42}.get(d.get("eng", "loco"), 1.0))
 func season() -> int: return int((int(d.day) - 1) / 6) % 4
 const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
 func price(g: String, to: String) -> float: return mk(g, to) * (float(GOODS[g].season[season()]) if life == null or g in ["mail", "people"] else 1.0)

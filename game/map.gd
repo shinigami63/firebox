@@ -74,10 +74,12 @@ func show_plan() -> void:
 	lab("Takes about %d days." % plan.days)
 func _law() -> void: plan.total += 150.0; plan.cost.land += 150.0; plan.ok = plan.why.is_empty()
 func build() -> void:
+	var said_ := false
 	for o in plan.owners:
 		var P: Dictionary = game.st.life.D.p.get(o.who, {}); if P.is_empty(): continue
 		if law.has(o.who): P.u = -80.0; game.st.life.remember(P, "wronged", "me", 5.0); game.st.life.D.t[P.t].u = float(game.st.life.D.t[P.t].u) - 15.0; for q in game.st.life.here(P.t): q.u -= 6.0
 		else: P.c += o.price; P.u = minf(100, P.u + 5.0)
+		if not said_ and P.met: said_ = true; game.greet_person(o.who, game.speech.pick(P, "law_" if law.has(o.who) else "land_yes"))
 	var d: Dictionary = game.st.d; game.st.charge(plan.total, "Railway to %s" % game.st.life.nm(plan.end)); var sl: float = plan.L - 130.0
 	d.building = {id = "p%d" % (d.lines.size() + 1), P = Array(plan.P), route = plan.route, js = plan.js, dir = plan.dir, end = plan.end, stops = [{id = plan.end, name = game.st.life.nm(plan.end), s = sl}], ready = int(d.day) + plan.days, cost = plan.total}; game.st.note("Work has started on your line to %s." % game.st.life.nm(plan.end)); d.book.append([int(d.day), "line", "You started a railway to %s." % game.st.life.nm(plan.end), ""]); plan = {}; d.stakes = []; game.sound.ui("coin", -4.0); game._keep(); side()
 class Profile extends Control:

@@ -28,6 +28,7 @@ func _ready():
 	g = load("res://game/main.tscn").instantiate(); add_child(g)
 	while g.mode != "title": await get_tree().process_frame
 	g.st.path = "user://test_save.json"; g.set_physics_process(false); g.set_process(false); g.start(true, OS.get_environment("HIRED") == "1"); for i in 60: await get_tree().process_frame
+	if OS.get_environment("ENG") != "": g.st.d.eng = OS.get_environment("ENG"); g.st.d.own = true; g.st.apply(g.tr.steam); g._stand(); g.st.make_jobs(g.world.reach(g.st.d.at))
 	for n in int(OS.get_environment("TRIPS") if OS.get_environment("TRIPS") != "" else "5"):
 		var jobs = g.st.d.jobs; var j = jobs[mini(n % 3, jobs.size() - 1)]; var tn = j.cars * (j.t + g.tare(g.st.GOODS[j.g].car)); if OS.get_environment("TO") != "": j = g.st._job("goods", g.station(g.st.d.at), g.station(OS.get_environment("TO").split(",")[n]), RandomNumberGenerator.new()); j.cars = mini(j.cars, 2)
 		elif j.up and tn > g.st.pull_limit(): j = jobs[0]; tn = j.cars * (j.t + g.tare(g.st.GOODS[j.g].car))
