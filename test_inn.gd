@@ -6,7 +6,7 @@ func say(n: String, ok: bool): print("OK   " if ok else "BAD  ", n); bad += 0 if
 func walk(q: Dictionary, to: Vector2, secs := 7.0) -> bool:       # hold the stick towards a point in the hotel's own metres
 	var t := 0.0; var goal: Vector2 = F._loc(q.t * Vector3(to.x, 0, to.y))
 	while t < secs:
-		var d: Vector2 = goal - F.pos; if d.length() < .25: F.stick = Vector2.ZERO; return true
+		var d: Vector2 = goal - F.pos; if d.length() < .12: F.stick = Vector2.ZERO; return true
 		F.yaw = atan2(-d.x, -d.y); F.stick = Vector2(0, -.6); await f(1); t += get_process_delta_time()
 	F.stick = Vector2.ZERO; return false
 func at(q: Dictionary) -> Vector3: return q.t.affine_inverse() * Vector3(F.wp().x, F.gy, F.wp().z)
@@ -24,7 +24,7 @@ func _ready():
 			await walk(q, Vector2(.4, 1.6)); await f(80); say(nm + "it fell shut behind", H[3] < .01)
 			F._near(); say(nm + "no desk button in the middle of the room", F.act_id != "in_hotel"); await walk(q, Vector2(1.2, -.3)); F.yaw = F.yaw; await f(3); F._near(); say(nm + "at the desk the button says '%s'" % F.act, F.act_id == "in_hotel" and near(at(q), 1.2, -.3, .45))
 			await walk(q, Vector2(1.2, -2.2), 2.0); say(nm + "not through the desk", at(q).z > -.45)
-			ok = true; for p in [[-.75, -.4], [-.75, -1.9], [-.75, -.4], [-1.7, -.7], [-5.5, -.75], [-5.44, 1.2], [-5.9, 3.6], [-5.9, 1.4], [-5.44, 1.2], [-5.5, -.75], [-1.7, -.7], [-1.7, 2.29], [-3.85, 2.29], [-3.85, 4.3], [-3.85, 2.29], [-1.75, 2.29], [-1.75, 4.6], [.3, 3.6], [2.6, 3.4], [4.6, 3.5], [5.5, 2.3], [5.3, .72], [5.5, 2.3], [2.7, 1.6], [3.3, .71], [2.7, 1.6], [1.6, .5], [.1, 3.6]]:
+			ok = true; for p in [[-.75, -.4], [-.75, -1.9], [-.75, -.4], [-1.7, -.7], [-5.5, -.75], [-5.44, 1.2], [-5.5, 2.4], [-5.52, 3.3], [-5.9, 4.0], [-5.52, 3.3], [-5.5, 2.4], [-5.44, 1.2], [-5.5, -.75], [-1.7, -.7], [-1.7, 2.29], [-3.85, 2.29], [-3.85, 4.3], [-3.85, 2.29], [-1.75, 2.29], [-1.75, 4.6], [.3, 3.6], [2.6, 3.4], [4.6, 3.5], [4.6, 2.4], [5.5, 2.35], [5.3, .72], [5.5, 2.35], [2.7, 2.4], [2.7, 1.6], [3.3, .71], [2.7, 1.6], [1.6, .5], [.1, 3.6]]:
 				var r: bool = await walk(q, Vector2(p[0], p[1])); if not r: ok = false; print("   could not reach ", p, " stands at ", at(q).snapped(Vector3.ONE * .01))
 			say(nm + "all round the room", ok)
 			var inside := 0; for k in 40:        # push into things from everywhere
