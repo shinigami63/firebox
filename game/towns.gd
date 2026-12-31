@@ -152,14 +152,17 @@ static func pad_d(q: Array, x: float, z: float) -> float:      # how far outside
 	var dx: float = x - q[0]; var dz: float = z - q[1]; if q.size() < 6: return maxf(0.0, sqrt(dx * dx + dz * dz) - q[2])
 	var u: float = dx * q[6] + dz * q[7]; var v: float = -dx * q[7] + dz * q[6]; return Vector2(maxf(0.0, absf(u) - q[4]), maxf(0.0, absf(v - q[8]) - q[5])).length()
 static var ext := {}
+static var real := {}      # the true size, point by point: the ready-made box of the wagon was 20 cm too deep and it hung in the air
 static func prop(n: String) -> Node3D:        # models made by others, brought to life size
 	if not ext.has(n): ext[n] = load("res://props/%s.glb" % n)
 	var g: Node3D = ext[n].instantiate(); var h := Node3D.new(); h.add_child(g); var bb := AABB(); var first := true
 	for m in g.find_children("*", "MeshInstance3D", true, false):
 		var x: Transform3D = m.transform; var p := m.get_parent()
 		while p != h and p is Node3D: x = p.transform * x; p = p.get_parent()
-		var b: AABB = x * m.get_aabb(); bb = b if first else bb.merge(b); first = false
-	var want: float = {"cow": 1.45, "wagon": 2.7, "carriage": 2.3}[n]; var s := want / bb.size.y; h.set_meta("k", n); h.set_meta("box", AABB(Vector3.ZERO, bb.size * s)); g.scale *= s; g.position = Vector3(-bb.get_center().x, -bb.position.y, -bb.get_center().z) * s; return h
+		if not real.has(n):
+			for s in m.mesh.get_surface_count(): for q in m.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]: var w: Vector3 = x * q; bb = AABB(w, Vector3.ZERO) if first else bb.expand(w); first = false
+	if real.has(n): bb = real[n]
+	real[n] = bb; var want: float = {"cow": 1.45, "wagon": 2.7, "carriage": 2.3}[n]; var s := want / bb.size.y; h.set_meta("k", n); h.set_meta("box", AABB(Vector3.ZERO, bb.size * s)); g.scale *= s; g.position = Vector3(-bb.get_center().x, -bb.position.y, -bb.get_center().z) * s; return h
 func land_frame(id: String, o: float) -> Transform3D:
 	if T[id].has("sline"): return world.land.frame(T[id].sline[0], T[id].sline[1] + o)
 	for l in world.land.info.lines: for q in world.land.info.lines[l]: if q.id == id: return world.land.frame(l, float(q.s) + o)
@@ -192,11 +195,11 @@ func _yards(id: String, v: Dictionary) -> bool:      # five houses a frame, so t
 	for n in v.nodes: for q in n.find_children("*", "GeometryInstance3D", true, false): if q.visibility_range_end == 0.0: q.visibility_range_end = 420.0
 	return true
 func _extras(id: String, v: Dictionary) -> void:
-	var t: Dictionary = T[id]; var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + 3; var g := func(x: float, z: float, r: float) -> Transform3D: var w: Vector3 = t.base * Vector3(x, 0, z); return Transform3D(t.base.basis * Basis(Vector3.UP, r), Vector3(w.x, world.height(w.x, w.z), w.z))
+	var t: Dictionary = T[id]; var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + 3; var g := func(x: float, z: float, r: float) -> Transform3D: var w: Vector3 = t.base * Vector3(x, 0, z); return Transform3D(t.base.basis * Basis(Vector3.UP, r), Vector3(w.x, maxf(world.height(w.x, w.z), Street.on_road(t, w)), w.z))
 	var used := []
 	for q in t.b: if q.m in ["saloon", "store"]: var o: Transform3D = q.t * Transform3D(Basis(), Vector3(3.2 if q.m == "saloon" else 2.4, 0, B[q.m][1] + B[q.m][3] + 2.15)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO); o.origin.y = world.height(o.origin.x, o.origin.z); _thing(v, "hitch", o); Solid.add(id, o, -1.8, -.09, 1.8, .07, 0, 1.2); Solid.add(id, o, -1.32, -1.3, 1.32, -.7, 0, .55); used.append([(t.base.affine_inverse() * o.origin).x, (t.base.affine_inverse() * o.origin).z, 1.9])
 	var lie := func(x: float, z: float, r: float, hl: float, hw: float) -> Transform3D:      # on the slope it stands on, not over it
-		var q: Transform3D = g.call(x, z, r); var ux := q.basis.x; var uz := q.basis.z; var hh := func(a: float, b: float) -> float: var w := q.origin + ux * a + uz * b; return world.height(w.x, w.z)
+		var q: Transform3D = g.call(x, z, r); var ux := q.basis.x; var uz := q.basis.z; var hh := func(a: float, b: float) -> float: var w := q.origin + ux * a + uz * b; return maxf(world.height(w.x, w.z), Street.on_road(t, w) - .035)
 		var a0: float = hh.call(-hl, 0); var a1: float = hh.call(hl, 0); var b0: float = hh.call(0, -hw); var b1: float = hh.call(0, hw); var nx := Vector3(ux.x * 2 * hl, a1 - a0, ux.z * 2 * hl).normalized(); var nz := Vector3(uz.x * 2 * hw, b1 - b0, uz.z * 2 * hw).normalized(); var ny := nz.cross(nx).normalized(); return Transform3D(Basis(nx, ny, nx.cross(ny)), Vector3(q.origin.x, (a0 + a1 + b0 + b1) * .25 + .035, q.origin.z))
 	var room := func(x: float, z: float, r: float) -> bool:      # not on top of one another, and not where people come out of a door
 		if used.any(func(u): return Vector2(u[0] - x, u[1] - z).length() < u[2] + r) or (t.rail and absf(x) < 4.5): return false
@@ -246,7 +249,7 @@ func feel(p: Vector3) -> Array:
 	var gy: float = world.height(p.x, p.z)
 	for id in live:
 		var o: Vector3 = T[id].mid; if absf(o.x - p.x) > 260 or absf(o.z - p.z) > 260: continue
-		gy = maxf(gy, Street.on_walk(T[id], p))
+		gy = maxf(gy, maxf(Street.on_walk(T[id], p), Street.on_road(T[id], p)))
 		if T[id].rail or T[id].has("sbase"):       # its station
 			var sb: Transform3D = T[id].get("sbase", T[id].base); var l: Vector3 = sb.affine_inverse() * p; if l.x > -15.3 and l.x < 9.4 and l.z > 8.0 and l.z < 15.7: return [sb.origin.y, true, false, null]
 			var h := Solid.plat(l); if h > -9.0: return [maxf(gy, sb.origin.y + h), l.z < 8.95 and absf(l.x) < 65.0 and Solid.clutter(Vector2(l.x, l.z)), false, null]

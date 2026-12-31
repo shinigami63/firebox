@@ -58,6 +58,13 @@ func _ready():
 				var l: Vector3 = q.t.affine_inverse() * o; var B: Array = TT.B[q.m]; if q.m in ["shed", "windpump", "mine"]: continue
 				if absf(l.x) < B[0] - .1 and l.z > -B[1] and l.z < B[1] + B[3] - .3: say.append("thing inside %s (%.1f %.1f)" % [q.m, l.x, l.z])
 				elif absf(l.x) < .7 and l.z > 0 and l.z < B[1] + B[3] + 1.5 and l.z > B[1]: say.append("thing before the door of %s (%.1f %.1f)" % [q.m, l.x, l.z])
+		var pk := 0; var pm := 0.0; var hv := 0.0; var cnt := 0; var where := Vector3.ZERO      # does the ground come through the road, or does the road hang over it
+		for nd in TT.live[id].nodes:
+			if not (is_instance_valid(nd) and nd is MeshInstance3D and nd.material_override == load("res://game/street.gd").mat): continue
+			var fc: PackedVector3Array = nd.mesh.get_faces()
+			for i in range(0, fc.size(), 3): for q in [(fc[i] + fc[i + 1] + fc[i + 2]) / 3.0, (fc[i] + fc[i + 1]) * .5, (fc[i + 2] + fc[i + 1]) * .5]:
+				var d: float = W.height(q.x, q.z) - q.y; cnt += 1; pk += 1 if d > .01 else 0; hv = maxf(hv, -d); if d > pm: pm = d; where = inv * q
+		if pm > .03 or hv > .25: say.append("ground through the road at %d of %d points, most %.2f at %.0f %.0f; road over the ground at most %.2f" % [pk, cnt, pm, where.x, where.z - zs, hv])
 		x = t.x0 - 6.0; var tr := 0
 		while x < t.x1 + 6.0:
 			for z in [-5.0, -2.5, 0.0, 2.5, 5.0]: var w := b * Vector3(x, 0, zs + z); if Solid.trunk(w.x, w.z, .2): tr += 1
