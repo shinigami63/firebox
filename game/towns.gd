@@ -25,7 +25,9 @@ var home_pads: Array = []
 var flats: Array = []
 var tick := 0.0
 func town(id: String) -> Dictionary: return T.get(id, {})
-func on_line(q: Dictionary, out: Array) -> bool: return out.any(func(o): return o.x < 0 and Vector2(o.t.origin.x - q.t.origin.x, o.t.origin.z - q.t.origin.z).length() < o.r + q.r - 3.0)
+func on_line(q: Dictionary, out: Array) -> bool: return out.any(func(o):
+	if PAD.has(o.m) and o.x < 0: var l: Vector3 = o.t.affine_inverse() * q.t.origin; return absf(l.x) < PAD[o.m][0] + q.r - 2.0 and absf(l.z) < PAD[o.m][1] + q.r - 2.0      # nor in the yard of the mine or the mill
+	return o.x < 0 and Vector2(o.t.origin.x - q.t.origin.x, o.t.origin.z - q.t.origin.z).length() < o.r + q.r - 3.0)
 func stands(id: String, q: Dictionary) -> bool:       # is this house built yet
 	if q.x < 0: return true
 	var g = world.get_parent().get("st"); return g != null and g.life != null and q.x < g.life.houses(id) and not on_line(q, T[id].b)
