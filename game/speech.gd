@@ -12,7 +12,7 @@ func _init() -> void:
 		var id: String = l.get_slice("|", 0); L[id] = l.substr(id.length() + 1); var t := id.rstrip("0123456789"); if not G.has(t): G[t] = []
 		G[t].append(id)
 func voice(P: Dictionary, a: float) -> Array:       # which recorded voice, and how high
-	var h: int = absi(hash(P.id + "v")); if a < 14.0: return ["kid_boy" if P.s == "m" else "kid_girl", lerpf(1.10, .94, a / 14.0)]
+	var h: int = absi(hash(P.id + "v")); if a < 14.0 or P.get("j", "") == "child": return ["kid_boy" if P.s == "m" else "kid_girl", lerpf(1.10, .94, minf(1.0, a / 14.0))]
 	if P.s == "m": return ["bm_george" if a > 60 and h % 3 == 0 else M[h % M.size()], (.93 if a > 58 else 1.0) + (h / 11 % 7 - 3) * .012]
 	return [F[h % F.size()], (.94 if a > 58 else 1.0) + (h / 11 % 7 - 3) * .012]
 func stream(v: String, id: String) -> AudioStream:

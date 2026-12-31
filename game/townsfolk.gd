@@ -52,7 +52,7 @@ func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] 
 		if sal.size(): return [sal.t * Vector3(0, .45, 0), 0.0, true, true, "sal", sal]
 	return out.call(home, off) if home.size() else []
 func pianist(t: String) -> String:          # somebody in every town with a saloon can play
-	var key := t + str(int(game.st.d.day) / 6); if key == pi_key: return pi_id
+	var key := t + str(int(game.st.d.day) / 6); if key == pi_key and (pi_id == "" or game.st.life.D.p.get(pi_id, {}).get("t", "") == t): return pi_id
 	pi_key = key; pi_id = ""; var bv := 1 << 40
 	for P in game.st.life.here(t): if P.j not in ["child", "barkeep", "keeper", "old"]: var v := absi(hash(P.id + "piano")); if v < bv: bv = v; pi_id = P.id
 	return pi_id

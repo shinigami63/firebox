@@ -43,7 +43,7 @@ func begin_life() -> void:
 	if places.is_empty(): return
 	life = load("res://game/life.gd").new(); life.setup(places, railed + d.lines.map(func(l): return l.stops.map(func(q): return q.id)).reduce(func(a, b): return a + b, []))
 	if d.life.is_empty(): d.life = life.fresh(); d.life.day = d.day
-	else: life.D = d.life
+	else: life.D = d.life; life.mend()
 func fresh() -> void:
 	d = {v = 1, cash = 600.0, loan = 2400.0, credit = 3900.0, day = 1, hour = 7.6, at = "millbrook", rep = 10.0, parts = {"boiler": .80, "pipes": .64, "valves": .68, "bearings": .72, "wheels": .82, "brakes": .80}, oil = .7, own = true, insured = false, tom_back = 0, loadkm = 0.0, coal = 2400.0, water = 8500.0, sand = 1.0, ups = [], coaches = 0, cars = {"third": 0, "second": 0, "first": 0}, fares = {"third": 1.0, "second": 1.0, "first": 1.0}, trust = 50.0, fireman = false, livery = 0, market = {}, trips = 0, km = 0.0, earned = 0.0, tut = 0, said = {}, log = [], job = null, jobs = [], contract = null, offer = null, met = {}, last_done = "", fleet = [], crew = [], looking = [], looked = 0, couple = -1, news = [], hist = [], quality = 1, stats = {best = 0.0}}
 	d.merge({life = {}, me = {f = "Jack", l = "Harlan", s = "m", b = 1.0 - 21.0 * 4.8, model = "hero", rest = .9, hp = 1.0, mood = .7, sp = "", kids = [], home = "", ate = 1, away = 0, son = true}, bag = {}, houses = {}, staff = [], book = [], horse = null, father = null, lines = [], stakes = [], biz = {}, stock = {}}, true)
@@ -52,7 +52,11 @@ func has_save() -> bool: return FileAccess.file_exists(path)
 func load_() -> bool:
 	if not has_save(): return false
 	var raw := FileAccess.get_file_as_bytes(path); var j = JSON.parse_string(raw.get_string_from_utf8()) if raw.size() > 0 and raw[0] == 123 else bytes_to_var(raw); if typeof(j) != TYPE_DICTIONARY or not j.has("cash"): return false
-	fresh(); for k in j: d[k] = j[k]
+	fresh(); var F := d.duplicate(true); for k in j: d[k] = j[k]
+	for k in ["parts", "cars", "fares", "me", "stats"]:       # what older games did not write down yet
+		if d[k] is Dictionary: d[k].merge(F[k])
+		else: d[k] = F[k]
+	if d.father is Dictionary: d.father.merge({told = [], parts = [], seen = false, done = false})
 	if j.has("cond") and not j.has("parts"): for k in d.parts: d.parts[k] = clampf(float(j.cond) + randf_range(-.08, .08), .1, 1.0)
 	d.erase("cond")
 	if int(d.coaches) > 0 and coaches() == 0: d.cars.third = int(d.coaches)

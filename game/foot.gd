@@ -63,15 +63,16 @@ func end() -> void:
 func wp(p := pos) -> Vector3: return base * Vector3(p.x, 0, p.y)
 func here() -> String: return game.world.towns.nearest(wp(), 330.0)      # the town you stand in
 func _horse() -> void:            # your horse is where you left it
-	var H = game.st.d.get("horse"); if H == null: return
-	if horse: horse.queue_free()
+	var H = game.st.d.get("horse"); if horse: horse.queue_free(); horse = null
+	if H == null: return
 	horse = Horse.make(H.coat, true); game.add_child(horse); horse.position = Vector3(H.x, 0, H.z); horse.position.y = game.world.height(H.x, H.z); horse.rotation.y = H.yaw; horse.step_cb = func(_k = 0): if riding: game.sound.foot("grass" if under.is_empty() or under[3] == null else "stone")
 var pegs: Array = []
 func stakes() -> void:             # the ones you planted stand in the ground
 	for q in pegs: if is_instance_valid(q): q.queue_free()
 	pegs.clear(); for q in game.st.d.stakes: var m: Node3D = preload("res://game/kit.gd").model("stake"); game.add_child(m); m.position = Vector3(q[0], game.world.height(q[0], q[1]), q[1]); pegs.append(m)
 func plant() -> void:
-	if game.pages.bag("stakes") < 1 or game.st.d.get("building") != null: return
+	if game.st.d.get("building") != null: game.hud_say("Your men are still laying the last line. One at a time"); return
+	if game.pages.bag("stakes") < 1: return
 	var w := wp(); game.pages.put("stakes", -1); game.st.d.stakes.append([w.x, w.z]); game.sound.ui("clack0", -6.0); stakes(); var n: int = game.st.d.stakes.size(); game.hud_say("Stake %d planted. %d left" % [n, game.pages.bag("stakes")]); if n == 1: game.say("f_surv1", true)
 func _tie_up() -> void:
 	var H = game.st.d.get("horse"); if H == null or horse == null: return
@@ -81,7 +82,7 @@ func mount() -> void:
 func dismount() -> void:
 	riding = false; horse.speed = 0.0; _tie_up(); var side := Vector2(cos(hy), -sin(hy)); for d in [-1.3, 1.3, -1.8, 1.8]:
 		var q: Vector2 = pos + side * d; if not floor_at(q)[1]: pos = q; break
-	yaw = hy + PI / 2; gy = floor_at(pos)[0]
+	yaw = hy + PI / 2; gy = floor_at(pos)[0]; if game.st.d.get("horse") == null: horse.queue_free(); horse = null; game.hud_say("A boy takes the hired horse back to the stable")
 func _loc(w: Vector3) -> Vector2: var l := base.affine_inverse() * w; return Vector2(l.x, l.z)
 func floor_at(p: Vector2) -> Array:      # [height, blocked, indoors, building]
 	for i in range(1, FLOOR.size()): var f: Array = FLOOR[i]; if p.x > f[0] and p.x < f[2] and p.y > f[1] and p.y < f[3]: return [base.origin.y + .55, not free_at(p), p.y > 8.5, null]

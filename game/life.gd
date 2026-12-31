@@ -32,9 +32,7 @@ func fresh(seed_ := -1) -> Dictionary:
 	for q in places:
 		var pop: float = START[q.kind] * r.randf_range(.75, 1.25) * (1.0 if rail.has(q.id) or q.id in ["millbrook", "pinegate", "highcrag"] else .62)
 		if q.id == "millbrook": pop = 330.0
-		D.t[q.id] = {pop = pop, pop0 = pop, stock = {}, wage = 1.0, good = .55, u = 0.0, made = 0.0, sold = 0.0, hist = [], short = "", hous = 0}
-		for g in EATS: D.t[q.id].stock[g] = _need(q.id, g) * r.randf_range(5.0, 9.0)
-		for g in MAKES[q.kind]: D.t[q.id].stock[g] = MAKES[q.kind][g] * r.randf_range(4.0, 8.0)
+		_found(q, pop)
 	# the people you can get to know
 	for q in [["millbrook", 11], ["pinegate", 7], ["highcrag", 7], ["orc", 4], ["ship", 5], ["port", 6], ["pass", 3], ["sil", 3]]: for i in q[1]: _person(q[0], r.randf_range(56, 70) if i % 6 == 5 else (r.randf_range(18.5, 32.0) if i % 2 else r.randf_range(24.0, 50.0)))
 	for q in places:          # and in every other place at least the ones who keep it going
@@ -49,6 +47,19 @@ func fresh(seed_ := -1) -> Dictionary:
 			for b in ids: var P: Dictionary = D.p[b]; if P.t == A.t and P.sp == "" and P.s != A.s and absf(age(P) - age(A)) < 9 and age(P) > 21: _wed(a, b, false); break
 	for a in ids: var A: Dictionary = D.p[a]; if A.sp != "" and A.s == "f" and age(A) > 24 and age(A) < 46: for i in r.randi_range(0, 2): var c := _person(A.t, r.randf_range(1, minf(age(A) - 20, 16))); _child_of(c, a, A.sp)
 	return D
+func _found(q: Dictionary, pop: float) -> void:
+	D.t[q.id] = {pop = pop, pop0 = pop, stock = {}, wage = 1.0, good = .55, u = 0.0, made = 0.0, sold = 0.0, hist = [], short = "", hous = 0}
+	for g in EATS: D.t[q.id].stock[g] = _need(q.id, g) * r.randf_range(5.0, 9.0)
+	for g in MAKES[q.kind]: D.t[q.id].stock[g] = MAKES[q.kind][g] * r.randf_range(4.0, 8.0)
+func mend() -> void:                      # a game saved by an older version: places and things about people it did not know yet
+	D.merge({day = 1, t = {}, p = {}, news = [], book = [], world = {}, n = 100000, dead = 0, seed = 1}); D.world.merge({"mood": 0.0, "ship": int(D.day) + 3})
+	for q in places:
+		if not D.t.has(q.id): _found(q, START[q.kind] * (1.0 if rail.has(q.id) else .62))
+		D.t[q.id].merge({pop = START[q.kind], pop0 = START[q.kind], stock = {}, wage = 1.0, good = .55, u = 0.0, made = 0.0, sold = 0.0, hist = [], short = "", hous = 0})
+	for id in D.p:
+		var P: Dictionary = D.p[id]; P.merge({id = id, f = "Joe", l = "Moss", s = "m", b = float(D.day) - 30.0 * YEAR, t = "millbrook", j = "idle", m = "stan", c = 10.0, n = [.5, .5, .5, .5, .5], sk = {}, w = "rest", ws = 1, mem = [], tie = {}, sp = "", kid = [], par = [], hp = .9, md = .5, u = 0.0, met = false, from = 0, book = 0})
+		if not D.t.has(P.t): P.t = "millbrook"
+		if not JOBS.has(P.j): P.j = "idle"
 func kind(t: String) -> String: 
 	for q in places: if q.id == t: return q.kind
 	return "farm"

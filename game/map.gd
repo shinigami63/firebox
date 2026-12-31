@@ -37,7 +37,7 @@ func side() -> void:
 	if S().is_empty(): lab("Buy stakes at a shop, ride out, and plant them where the line should pass. Or tap the map and a man will plant one for you, for a dollar. The last stake must stand beside the village you want to reach.")
 	else: lab("%d stakes in the ground, %d in your bag." % [S().size(), game.pages.bag("stakes")])
 	if S().size() > 0:
-		var h2: HBoxContainer = game.ui.hb(8); info.add_child(h2); for q in [["Undo", func(): S().pop_back(); plan = {}; side()], ["Pull all", func(): game.pages.put("stakes", S().size()); S().clear(); plan = {}; side()]]: var b: Button = game.ui.btn(q[0], q[1]); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h2.add_child(b)
+		var h2: HBoxContainer = game.ui.hb(8); info.add_child(h2); for q in [["Undo", func(): S().pop_back(); game.pages.put("stakes", 1); game.foot.stakes(); plan = {}; side()], ["Pull all", func(): game.pages.put("stakes", S().size()); S().clear(); game.foot.stakes(); plan = {}; side()]]: var b: Button = game.ui.btn(q[0], q[1]); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h2.add_child(b)
 	if S().size() >= 2:
 		lab("Steepest slope you allow"); var h3: HBoxContainer = game.ui.hb(6); info.add_child(h3)
 		for q in [[.014, "1.4%"], [.022, "2.2%"], [.032, "3.2%"]]: var b: Button = game.ui.btn(q[1], func(): grade = q[0]; plan = {}; side(), grade == q[0]); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h3.add_child(b)
@@ -81,7 +81,7 @@ func build() -> void:
 		else: P.c += o.price; P.u = minf(100, P.u + 5.0)
 		if not said_ and P.met: said_ = true; game.greet_person(o.who, game.speech.pick(P, "law_" if law.has(o.who) else "land_yes"))
 	var d: Dictionary = game.st.d; game.st.charge(plan.total, "Railway to %s" % game.st.life.nm(plan.end)); var sl: float = plan.L - 130.0
-	d.building = {id = "p%d" % (d.lines.size() + 1), P = Array(plan.P), route = plan.route, js = plan.js, dir = plan.dir, end = plan.end, stops = [{id = plan.end, name = game.st.life.nm(plan.end), s = sl}], ready = int(d.day) + plan.days, cost = plan.total}; game.st.note("Work has started on your line to %s." % game.st.life.nm(plan.end)); d.book.append([int(d.day), "line", "You started a railway to %s." % game.st.life.nm(plan.end), ""]); plan = {}; d.stakes = []; game.sound.ui("coin", -4.0); game._keep(); side()
+	d.building = {id = "p%d" % (d.lines.size() + 1), P = Array(plan.P), route = plan.route, js = plan.js, dir = plan.dir, end = plan.end, stops = [{id = plan.end, name = game.st.life.nm(plan.end), s = sl}], ready = int(d.day) + plan.days, cost = plan.total}; game.st.note("Work has started on your line to %s." % game.st.life.nm(plan.end)); d.book.append([int(d.day), "line", "You started a railway to %s." % game.st.life.nm(plan.end), ""]); plan = {}; d.stakes = []; game.foot.stakes(); game.sound.ui("coin", -4.0); game._keep(); side()
 class Profile extends Control:
 	var p := {}
 	func _draw() -> void:
