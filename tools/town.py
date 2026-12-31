@@ -200,13 +200,13 @@ def stable():
     for s in(-1,1):       # big doors, slid open
         p.box((s*3.15,y0-.2,z+1.8),(2.1,.09,3.5),'red',.01); [p.box((s*3.15+a*.98,y0-.26,z+1.8),(.14,.05,3.5),'white') for a in(-1,1)]; [p.box((s*3.15,y0-.26,z+1.8+a*1.68),(2.1,.05,.14),'white') for a in(-1,0,1)]; R=M.Rotation(s*.72,4,'Y'); p.box((s*3.15,y0-.255,z+.92),(.12,.04,2.4),'white',0,R)
     p.box((0,y0-.24,z+3.72),(8.6,.06,.08),'iron')
-    I.box((0,0,z-.08),(w-.2,d-.2,.12),'canvas')
+    I.box((0,0,z-.08),(w-.04,d-.04,.12),'canvas')
     for s in(-1,1):
         for k in range(5): I.box((s*(w/2-1.7),y0+.7+k*3.65,z+.75),(3.2,.08,1.5),'plank'); I.box((s*2.75,y0+.7+k*3.65,z+1.9),(.2,.2,3.9),'wood',.01)
         for k in range(4):
             yy=y0+.7+(k+.5)*3.65; I.box((s*2.75,yy+.6,z+.65),(.07,2.3,1.2),'plank'); I.box((s*2.70,yy+.6,z+1.27),(.12,2.4,.09),'wood',.01); I.box((s*(w/2-.4),yy,z+.75),(.5,1.6,.45),'wood',.02); I.box((s*(w/2-.4),yy,z+1.0),(.4,1.5,.12),'canvas',.05)
     for k in range(6): I.box((random.uniform(-5,5),random.uniform(-6,6),z+3.9),(1.1,.6,.5),'canvas',.05,M.Rotation(random.random()*3,4,'Z'))
-    I.box((0,0,z+3.6),(w-.3,d-.3,.1),'plank'); barrel(I,2.2,y0+1,z); [I.box((-2.35,y0+1.2+k*.5,z+1.9),(.25,.35,.3),'canvas',.08) for k in range(3)]
+    I.box((0,0,z+3.6),(w-.3,d-.3,.1),'plank'); barrel(I,2.2,y0+1,z); I.box((-3.9,y0+.17,z+1.95),(2.2,.05,.14),'wood',.01); [(I.cyl((x,y0+.17,z+1.95),(x,y0+.36,z+1.99),.02,'wood',6),I.lathe([(-.05,.17),(-.02,.225),(.03,.225),(.06,.17),(.03,.12),(-.02,.12),(-.05,.17)],(x,y0+.27,z+1.80),(0,1,.12),'black',14)) for x in(-4.6,-3.9,-3.2)]      # horse collars on their pegs
     return finish([p,I],O+'stable.glb',samples=16,dist=2.5)
 def church():
     reset(); p=Part('body'); w,d,h,z=8.0,14.0,4.6,.4; y0=-d/2; W=[(yy-.45,yy+.45,z+1.2,z+3.2) for yy in(-4,-1,2,5)]

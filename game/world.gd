@@ -97,10 +97,15 @@ func wet(x: float, z: float) -> bool:      # too deep to wade
 	return land.in_river(x, z) > 2.5 or land.height(x, z) < -1.1
 func water_at(x: float, z: float) -> float:
 	if riv.is_empty(): riv = FileAccess.get_file_as_bytes("res://world/river.bin").to_float32_array()
-	var b := 1e9; var y := -999.0
-	for i in range(0, riv.size(), 12): var d := absf(riv[i] - x) + absf(riv[i + 2] - z); if d < b: b = d; y = riv[i + 1]
-	return y if b < 60.0 else -999.0
+	if riv_c.is_empty():
+		for i in range(0, riv.size(), 12):
+			var k := Vector2i(int(floorf(riv[i] / 60.0)), int(floorf(riv[i + 2] / 60.0))); if not riv_c.has(k): riv_c[k] = []
+			riv_c[k].append(i)
+	var b := 60.0; var y := -999.0; var cx := int(floorf(x / 60.0)); var cz := int(floorf(z / 60.0))      # only the river points in the squares around you, asked many times a frame
+	for u in range(cx - 1, cx + 2): for v in range(cz - 1, cz + 2): for i in riv_c.get(Vector2i(u, v), []): var d: float = absf(riv[i] - x) + absf(riv[i + 2] - z); if d < b: b = d; y = riv[i + 1]
+	return y
 var riv: PackedFloat32Array
+var riv_c := {}
 var routes := {}
 var route := "main"
 func use(id: String) -> void:             # trains run on one route at a time; the world is the same

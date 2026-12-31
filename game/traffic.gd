@@ -32,7 +32,7 @@ func sync() -> void:             # match the trains to the company books
 		if there: continue
 		var a := _agent(str(i), idx(e.at)); a.trk = maxi(0, free_track(a.at, a)); a.own = true; a.name = e.name; a.t = 45.0; ag.append(a)
 func _agent(id: String, k: int) -> Dictionary: return {id = id, own = false, name = "Northern Valley Railway", at = k, to = -1, dest = -1, s = S(k).s, v = 0.0, dir = 1, mode = "load", t = randf_range(20.0, 90.0), nodes = [], kinds = [], job = null, len = 60.0, beat = 0, trk = 0, trk2 = 0, hold = 0.0, L = {}, base = {}, whist = false}
-func fleet(a: Dictionary) -> Dictionary: return game.st.d.fleet[int(a.id)]
+func fleet(a: Dictionary) -> Dictionary: var i := int(a.id); return game.st.d.fleet[i] if i < game.st.d.fleet.size() else {name = a.name, cond = .6, crew = "", on = false, at = "millbrook", a = "millbrook", b = "pinegate", livery = 0, trips = 0, earned = 0.0}      # an engine you no longer own runs until the next sync
 func crew(a: Dictionary) -> Dictionary: return game.st.crew(fleet(a).crew) if a.own else {"skill": .6, "care": .7, "name": "their driver"}
 
 # ---------- who may go where
@@ -108,7 +108,7 @@ func _load_up(a: Dictionary) -> void:
 	_hide(a); a.mode = "wait"; a.hold = 0.0
 func _arrived(a: Dictionary) -> void:
 	if a.own: game.fleet_arrived(a)
-	else: var m: Dictionary = game.st.d.market[a.job.g]; m[a.job.to] = maxf(.6, m[a.job.to] - .03 * a.job.cars)
+	else: var m: Dictionary = game.st.d.market[a.job.g]; m[a.job.to] = maxf(.6, float(m.get(a.job.to, 1.0)) - .03 * a.job.cars)
 	a.mode = "load"; a.t = 170.0 if a.own else 260.0
 
 # ---------- showing

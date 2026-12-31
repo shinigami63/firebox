@@ -62,17 +62,21 @@ func end() -> void:
 	for q in pegs: if is_instance_valid(q): q.queue_free()
 	pegs.clear(); riding = false
 func wp(p := pos) -> Vector3: return base * Vector3(p.x, 0, p.y)
-func here() -> String: return game.world.towns.nearest(wp(), 330.0)      # the town you stand in
+func here() -> String:                   # the town you stand in. Asked several times a frame, looked up once
+	var w := wp(); if w != here_w: here_w = w; here_t = game.world.towns.nearest(w, 330.0)
+	return here_t
+var here_w := Vector3.INF; var here_t := ""
 func _horse() -> void:            # your horse is where you left it
-	var H = game.st.d.get("horse"); if H == null: return
-	if horse: horse.queue_free()
+	var H = game.st.d.get("horse"); if horse: horse.queue_free(); horse = null
+	if H == null: return
 	horse = Horse.make(H.coat, true); game.add_child(horse); horse.position = Vector3(H.x, 0, H.z); horse.position.y = game.world.height(H.x, H.z); horse.rotation.y = H.yaw; horse.step_cb = func(_k = 0): if riding: game.sound.foot("grass" if under.is_empty() or under[3] == null else "stone")
 var pegs: Array = []
 func stakes() -> void:             # the ones you planted stand in the ground
 	for q in pegs: if is_instance_valid(q): q.queue_free()
 	pegs.clear(); for q in game.st.d.stakes: var m: Node3D = preload("res://game/kit.gd").model("stake"); game.add_child(m); m.position = Vector3(q[0], game.world.height(q[0], q[1]), q[1]); pegs.append(m)
 func plant() -> void:
-	if game.pages.bag("stakes") < 1 or game.st.d.get("building") != null: return
+	if game.st.d.get("building") != null: game.hud_say("Your men are still laying the last line. One at a time"); return
+	if game.pages.bag("stakes") < 1: return
 	var w := wp(); game.pages.put("stakes", -1); game.st.d.stakes.append([w.x, w.z]); game.sound.ui("clack0", -6.0); stakes(); var n: int = game.st.d.stakes.size(); game.hud_say("Stake %d planted. %d left" % [n, game.pages.bag("stakes")]); if n == 1: game.say("f_surv1", true)
 func _tie_up() -> void:
 	var H = game.st.d.get("horse"); if H == null or horse == null: return
@@ -82,7 +86,7 @@ func mount() -> void:
 func dismount() -> void:
 	riding = false; horse.speed = 0.0; _tie_up(); var side := Vector2(cos(hy), -sin(hy)); for d in [-1.3, 1.3, -1.8, 1.8]:
 		var q: Vector2 = pos + side * d; if not floor_at(q)[1]: pos = q; break
-	yaw = hy + PI / 2; gy = floor_at(pos)[0]
+	yaw = hy + PI / 2; gy = floor_at(pos)[0]; if game.st.d.get("horse") == null: horse.queue_free(); horse = null; game.hud_say("A boy takes the hired horse back to the stable")
 func _loc(w: Vector3) -> Vector2: var l := base.affine_inverse() * w; return Vector2(l.x, l.z)
 func floor_at(p: Vector2) -> Array:      # [height, blocked, indoors, building]
 	for i in range(1, FLOOR.size()): var f: Array = FLOOR[i]; if p.x > f[0] and p.x < f[2] and p.y > f[1] and p.y < f[3]: return [base.origin.y + .55, not free_at(p), p.y > 8.5, null]
@@ -94,6 +98,8 @@ func floor_at(p: Vector2) -> Array:      # [height, blocked, indoors, building]
 	if not r[1] and p.y > 1.7 and p.y < 9.0 and absf(p.x) < 65.0: r[1] = _met(p)
 	if not r[1] and not riding: for f in tf.nodes.values() + tf.walkers: if absf(f.position.x - w.x) < .5 and absf(f.position.z - w.z) < .5: r[1] = true
 	if r[1]: return r
+	if horse != null and not riding:       # your own horse is no ghost either: long, narrow, and not to be walked through
+		var hl: Vector3 = horse.global_transform.affine_inverse() * Vector3(w.x, horse.position.y, w.z); if absf(hl.x) < .62 and hl.z > -2.35 and hl.z < 1.25: r[1] = true; return r
 	var t := Solid.hit(w.x, w.z, .26, maxf(gy, r[0])); if t == INF: r[1] = true
 	elif t > r[0]: r = [t, false, r[2], r[3]]
 	return r
@@ -245,7 +251,7 @@ func _near() -> void:
 		elif q == null or not under[2]:
 			var id := here()
 			if id != "": for k in game.world.towns.town(id).b:
-				if not DOOR.has(k.m): continue
+				if absf(k.t.origin.x - w.x) > k.r + 6.0 or absf(k.t.origin.z - w.z) > k.r + 6.0 or not DOOR.has(k.m): continue
 				var B: Array = game.world.towns.B[k.m]; var l: Vector3 = k.t.affine_inverse() * w; if absf(l.x) < 1.7 and l.z > B[1] and l.z < B[1] + B[3] + 1.9: act = DOOR[k.m]; act_id = "at_" + k.m; door = k; break
 	if act == "" and not riding and vel < .3 and shore(wp()): act = "Fish here"; act_id = "fish"
 var shore_at := Vector3.INF

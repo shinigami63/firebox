@@ -36,7 +36,7 @@ func _fetch(n: String) -> void:
 	while packs.size() > 5: packs.erase(packs.keys()[0])
 	packs[n] = b; busy.erase(n); mx.unlock()
 func voice(P: Dictionary, a: float) -> Array:       # which recorded voice, and how high
-	var h: int = absi(hash(P.id + "v")); if a < 14.0: return ["kid_boy" if P.s == "m" else "kid_girl", lerpf(1.10, .94, a / 14.0)]
+	var h: int = absi(hash(P.id + "v")); if a < 14.0 or P.get("j", "") == "child": return ["kid_boy" if P.s == "m" else "kid_girl", lerpf(1.10, .94, minf(1.0, a / 14.0))]
 	if P.s == "m": return ["bm_george" if a > 60 and h % 3 == 0 else M[h % M.size()], (.93 if a > 58 else 1.0) + (h / 11 % 7 - 3) * .012]
 	return [F[h % F.size()], (.94 if a > 58 else 1.0) + (h / 11 % 7 - 3) * .012]
 func stream(v: String, id: String) -> AudioStream:

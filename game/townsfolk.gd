@@ -18,10 +18,15 @@ func clear() -> void:
 	for f in nodes.values() + walkers: if is_instance_valid(f): f.queue_free()
 	nodes.clear(); walkers.clear(); town = ""; for p in au.values(): p.stop()
 func _b(T: Dictionary, ms: Array, k: int) -> Dictionary:
-	var L: Array = T.b.filter(func(q): return q.m in ms); return L[k % L.size()] if L.size() else {}
+	var key: String = T.id + "".join(ms); if not known.has(key): known[key] = T.b.filter(func(q): return q.m in ms)
+	var L: Array = known[key]; return L[k % L.size()] if L.size() else {}
+var known := {}              # town + kinds of building -> which ones. Towns never move
+func _homes(T: Dictionary) -> Array:
+	if not known.has(T.id): known[T.id] = T.b.filter(func(q): return (q.m.begins_with("house") or q.m == "farm") and q.x < 0)
+	return known[T.id]
 func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] or [] when at home behind a closed door
 	var T: Dictionary = game.world.towns.town(P.t); if T.is_empty(): return []
-	var k := absi(hash(P.id)); var ho = T.b.filter(func(q): return (q.m.begins_with("house") or q.m == "farm") and q.x < 0); var home: Dictionary = ho[k % ho.size()] if ho.size() else {}
+	var k := absi(hash(P.id)); var ho := _homes(T); var home: Dictionary = ho[k % ho.size()] if ho.size() else {}
 	var out := func(q: Dictionary, dx: float, dz := .8) -> Array:
 		if q.is_empty(): return []
 		var B: Array = Towns.B[q.m]; return [q.t * Vector3(clampf(dx, -B[0] + .6, B[0] - .6), 0, B[1] + maxf(B[3], .0) * .5 + dz * (0.0 if B[3] > 0 else 1.0)), q.t.basis.get_euler().y + (k % 7 - 3) * .16, false]
@@ -52,7 +57,7 @@ func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] 
 		if sal.size(): return [sal.t * Vector3(0, .45, 0), 0.0, true, true, "sal", sal]
 	return out.call(home, off) if home.size() else []
 func pianist(t: String) -> String:          # somebody in every town with a saloon can play
-	var key := t + str(int(game.st.d.day) / 6); if key == pi_key: return pi_id
+	var key := t + str(int(game.st.d.day) / 6); if key == pi_key and (pi_id == "" or game.st.life.D.p.get(pi_id, {}).get("t", "") == t): return pi_id
 	pi_key = key; pi_id = ""; var bv := 1 << 40
 	for P in game.st.life.here(t): if P.j not in ["child", "barkeep", "keeper", "old"]: var v := absi(hash(P.id + "piano")); if v < bv: bv = v; pi_id = P.id
 	return pi_id

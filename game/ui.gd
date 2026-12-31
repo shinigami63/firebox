@@ -208,9 +208,11 @@ func _contracts() -> void:
 	var h := hb(8); body.add_child(h)
 	for q in [["price", "Better price"], ["time", "More time"], ["adv", "Money up front"]]: var b := btn(q[1], func(): game.ask(q[0]), false, int(o.asked.get(q[0], 0)) < 2 and not (q[0] == "adv" and o.adv > 0)); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size", 21); h.add_child(b)
 	body.add_child(btn("Sign the contract", func(): game.sign_contract(), true))
+var tst_tw: Tween
 func toast(t: String) -> void:
 	if tst == null: tst = Label.new(); tst.theme = th; tst.add_theme_font_override("font", F7); tst.add_theme_font_size_override("font_size", 25); tst.add_theme_stylebox_override("normal", box(Color(.09, .08, .07, .94), 14, 1, D.LINE, 14)); add_child(tst)
-	tst.text = t; tst.modulate.a = 1.0; tst.reset_size(); tst.position = Vector2((root.size.x - tst.size.x) * .5, 150); var tw := create_tween(); tw.tween_interval(2.6); tw.tween_property(tst, "modulate:a", 0.0, .5)
+	tst.text = t; tst.modulate.a = 1.0; tst.reset_size(); tst.position = Vector2((root.size.x - tst.size.x) * .5, 150); if tst_tw: tst_tw.kill()      # the last message must not take this one away with it
+	tst_tw = create_tween(); tst_tw.tween_interval(2.6); tst_tw.tween_property(tst, "modulate:a", 0.0, .5)
 func _garage() -> void:
 	var d: Dictionary = game.st.d; var s = game.tr.steam
 	if not d.own:
@@ -271,7 +273,7 @@ func phone() -> void:
 		var r := row(); v.add_child(r); var h := hb(14); r.add_child(h); var a := vb(2); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); a.add_child(lab(q.name, 26, D.CREAM, F7)); a.add_child(wrapl(lab(q.what, 20, D.DIM))); h.add_child(btn(money(q.cost), func(): game.rescue(q), true, q.on))
 	v.add_child(btn("Hang up", func(): close()))
 func pause() -> void:
-	var v := sheet("pause", "Paused", 620); v.add_child(btn("Back to the cab", func(): close(), true)); var h := hb(8); v.add_child(h); var l := lab("Graphics", 23); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); for i in 3: h.add_child(btn(["Low", "Medium", "High"][i], func(): game.quality(i); pause(), int(game.st.d.quality) == i))
+	var v := sheet("pause", "Paused", 620); v.add_child(btn("Back to the cab" if game.mode == "drive" else "Carry on", func(): close(), true)); var h := hb(8); v.add_child(h); var l := lab("Graphics", 23); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); for i in 3: h.add_child(btn(["Low", "Medium", "High"][i], func(): game.quality(i); pause(), int(game.st.d.quality) == i))
 	var h2 := hb(8); v.add_child(h2); var l2 := lab("Voice advice while driving", 23); l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h2.add_child(l2); var on: bool = game.st.d.get("tips", true); h2.add_child(btn("On" if on else "Off", func(): game.st.d.tips = not on; pause(), on))
 	if game.st.d.job != null: v.add_child(btn("Give up this job (reputation drops)", func(): confirm("Give up this job?", "You are towed back and lose reputation.", "Give up", func(): game.give_up())))
 	v.add_child(btn("Save and go to the title", func(): game.to_title())); v.add_child(btn("Credits", credits)); v.add_child(lab(game.version_text(), 18, D.DIM))

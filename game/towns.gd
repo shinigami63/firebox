@@ -104,7 +104,7 @@ func update(dt: float, cam: Vector3, fast := false) -> void:
 		if not fast and n <= 0: break
 func redo(id: String) -> void:
 	if live.has(id): for n in live[id].nodes: n.queue_free()
-	Solid.drop(id); live.erase(id)
+	Solid.drop(id); live.erase(id); if not world.KINDS.has(id): world.spouts.erase(id)
 func _build(id: String, v: Dictionary, q: Dictionary) -> void:
 	var m := Kit.model(q.m); m.transform = q.t; add_child(m); v.nodes.append(m); var h := hash(id + str(q.i)); var reds := [Color(.40, .10, .07), Color(.34, .23, .13), Color(.20, .30, .33), Color(.44, .33, .15), Color(.32, .17, .19)]; var greens := [Color(.30, .42, .34), Color(.33, .43, .52), Color(.52, .36, .22), Color(.50, .50, .30)]
 	Kit.paint(m, greens[h % 4], reds[(h / 7) % 5], .3); Kit.param(m, "lit", 1.0)
@@ -186,7 +186,7 @@ func _extras(id: String, v: Dictionary) -> void:
 	var fs := Street.footing(t, B, func(q): return stands(id, q)); add_child(fs); v.nodes.append(fs)
 	for q in Street.furnish(world, id, t, B, rng, func(q): return stands(id, q)): add_child(q); v.nodes.append(q)
 	for q in t.b: if q.m == "stable": for k in 2:      # somebody's horses in the stalls
-		var ho := Horse.make(["bay", "grey", "chestnut", "black"][(hash(id) + k * 3) % 4] if Horse.COATS.has("bay") else Horse.COATS.keys()[k], false); add_child(ho); v.nodes.append(ho); var sd := 1.0 if k else -1.0; ho.transform = q.t * Transform3D(Basis(Vector3.UP, -sd * PI / 2), Vector3(sd * 4.35, .1, [1.82, -1.82][k])); ho.idle = k * 11.0; ho.mesh.visibility_range_end = 40.0
+		var ho := Horse.make(["bay", "grey", "chestnut", "black"][(hash(id) + k * 3) % 4] if Horse.COATS.has("bay") else Horse.COATS.keys()[k], false); add_child(ho); v.nodes.append(ho); var sd := 1.0 if k else -1.0; ho.transform = q.t * Transform3D(Basis(Vector3.UP, -sd * PI / 2), Vector3(sd * 3.62, .1, [.72, -2.93][k])); ho.idle = k * 11.0; ho.mesh.visibility_range_end = 40.0
 	if t.rail or t.has("sbase"): var sp := Street.steps(t.get("sbase", t.base)); add_child(sp); v.nodes.append(sp)
 	if (t.rail or t.has("sbase")) and not world.KINDS.has(id):       # the station itself
 		var b: Transform3D = t.get("sbase", t.base); var st := _thing(v, "station", b, 1600.0); Kit.param(st, "lit", 1.0); Kit.sign_text(st, String(t.name).to_upper()); var ins: MeshInstance3D = st.find_child("inside", true, false); ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 38.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -198,7 +198,7 @@ func _extras(id: String, v: Dictionary) -> void:
 var swings: Array = []       # [building, left leaf, right leaf, angle, speed, side it was pushed from, town]
 func doors(dt: float, who: Array) -> void:        # who = where people stand near here
 	for s in swings:
-		if not is_instance_valid(s[1]): continue
+		if not is_instance_valid(s[1]) or (s[3] == 0.0 and s[4] == 0.0 and s[5] == 0.0 and (who.is_empty() or absf(s[0].t.origin.x - who[0].x) > 200.0 or absf(s[0].t.origin.z - who[0].z) > 200.0)): continue
 		var inv: Transform3D = s[0].t.affine_inverse(); var want := 0.0; var push := false
 		for p in who:
 			var l: Vector3 = inv * p; if absf(l.x) > 1.0 or absf(l.z - 5.9) > 1.1 or absf(l.y - .45) > 1.6: continue

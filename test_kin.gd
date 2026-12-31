@@ -8,7 +8,7 @@ func _ready():
 	for P in L.D.p.values(): if P.s == "f" and P.sp == "" and L.age(P) > 19 and L.age(P) < 28 and P.t == "millbrook": w = P.id; break
 	if w == "": w = L._person("millbrook", 22.0, "f")
 	print("she is ", L.full(L.D.p[w]), " chem ", g.pages.chem(L.D.p[w])); g.pages.pid = w; g.pages.meet(w); g.pages.talk("mind"); g.pages.talk("father"); print("father told ", g.st.d.father.told)
-	L.D.p[w].love = "me"; L.D.p[w].u = 80.0; g.pages.person(); g.pages.marry(); print("married: ", g.st.d.me.sp, " ", L.D.p[w].l); g.foot.leave()
+	print("ambition ", L.D.p[w].n[0]); L.D.p[w].n[0] = .5; L.D.p[w].love = "me"; L.D.p[w].u = 80.0; g.pages.person(); g.pages.marry(); print("married: ", g.st.d.me.sp, " ", L.D.p[w].l); g.foot.leave()
 	g.st.d.cash = 9000.0; g.foot.pos = Vector2(0, 62); g.world.update(1.0, g.foot.wp(), 9999); var T: Dictionary = g.world.towns.town("millbrook")
 	for q in T.b: if q.m == "saloon": g.foot.under = [0, false, true, q]; g.pages.saloon("x"); g.st.d.biz["millbrook/%d" % int(q.i)] = {m = "saloon", t = "millbrook", earned = 0.0}; break
 	g.st.d.biz["w"] = {m = "warehouse", t = "millbrook", earned = 0.0}; print("saloon a day ", g.pages.biz_income("millbrook", "saloon"), " mine highcrag ", g.pages.biz_income("highcrag", "mine"), " sawmill ", g.pages.biz_income("pinegate", "sawmill"))

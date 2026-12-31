@@ -330,6 +330,7 @@ func _hours(h: float) -> void:        # you get tired like anybody else
 		blink_t -= h * 360.0; if blink_t < 0.0: blink_t = randf_range(22, 45); fade.visible = true; var tw := create_tween(); tw.tween_property(fade, "color:a", .96, .5); tw.tween_interval(.35 + (.12 - m.rest) * 6.0); tw.tween_property(fade, "color:a", 0.0, .3); tw.tween_callback(func(): fade.visible = false); hud.say("You can hardly keep your eyes open", 3.0); if not said.has("f_tired"): say("f_tired", true)
 func _day() -> void:
 	world.day += 1; st.d.day = world.day - 1; var i := st.new_day(); st.d.day = world.day; if i > 0 and mode == "drive": hud.say("Bank interest paid: $%d" % int(i))
+	if st.d.get("horse") == null and foot.horse and not foot.riding: foot.horse.queue_free(); foot.horse = null      # the hired horse went back
 	var B = st.d.get("building")
 	if B != null and int(st.d.day) >= int(B.ready):
 		st.d.erase("building"); B.erase("ready"); st.d.lines.append(B); world.built(B); st.life.rail[B.end] = 1; st.life.near_rail = {}; st.life.D.t[B.end].u = 30.0; for p in st.life.here(B.end): p.u += 15.0
@@ -368,7 +369,8 @@ func rescues() -> Array:
 	var s := tr.steam; var hill: bool = world.track.grade_at(tr.s_front()) * tr.dir() > .004
 	return [{id = "supply", name = "Supply crew", what = "Brings 500 kg of coal and 3,000 litres of water, and relights the fire if it is out.", cost = 90.0, on = absf(tr.con.speed()) < 1.0}, {id = "helper", name = "Helper engine", what = "Couples on behind and pushes you over the top of the climb." , cost = 160.0, on = hill and helper_t <= 0}, {id = "mechanic", name = "Mechanic", what = "Gets a broken engine moving again, right where you stand. Not a proper repair.", cost = 140.0, on = (s.broken or s.plug_blown or s.hot > .5 or s.condition < .45) and absf(tr.con.speed()) < 1.0}]
 func rescue(q: Dictionary) -> void:
-	ui.close(); st.charge(q.cost, "Emergency: " + q.name.to_lower()); say("rescue", true); var s := tr.steam
+	ui.close(); if st.d.job == null: return
+	st.charge(q.cost, "Emergency: " + q.name.to_lower()); say("rescue", true); var s := tr.steam
 	_fade(func():
 		match q.id:
 			"helper": helper_t = 1.0; helper_f = 0.0; _late(6)
@@ -381,7 +383,7 @@ func rescue(q: Dictionary) -> void:
 		if q.id != "helper": _late(10)
 		sound.one("whistle_full", tr.nodes[-1].global_position - tr.loco_tf().basis.x * 30.0, -4, 1.12))
 func _relight() -> void: var s := tr.steam; s.fire = 150.0; s.heat = .45; s.psi = maxf(minf(s.psi, 110.0), 85.0)
-func _late(m: float) -> void: st.d.job.left = maxf(0, st.d.job.left - m); world.set_time(world.hour + m / 60.0)
+func _late(m: float) -> void: if st.d.job != null: st.d.job.left = maxf(0, st.d.job.left - m); world.set_time(world.hour + m / 60.0)
 
 # ---------- input
 func _press(id: String) -> void:
@@ -400,7 +402,7 @@ func _press(id: String) -> void:
 			elif action_id in ["water", "coal"]: serving = action_id; sound.ui("clack2", -8.0)
 func s_rake() -> void: tr.steam.rake(); tr.shovel_t = 0.0; sound.one("shovel0", tr.loco_tf() * Vector3(-3.6, 2, 0), 0.0, .7); sound.one("hiss_short", tr.loco_tf() * Vector3(-3.0, 1, 0), -4.0); hud.say("Fire raked out. Blower on, and build it up slowly", 3.0)
 func _notification(w: int) -> void:
-	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_CLOSE_REQUEST: if tr and mode != "load": _keep()
+	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_CLOSE_REQUEST: if tr and not mode in ["load", "warm", "title"]: _keep()      # nothing to save there, and the clock on the title is only for the light
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST and ui and mode in ["drive", "foot"]:
 		if mode == "foot" and foot.with != "": foot.leave()
 		elif modal: ui.close()
