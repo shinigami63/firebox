@@ -29,6 +29,7 @@ func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] 
 	var k := absi(hash(P.id)); var ho = T.b.filter(func(q): return (q.m.begins_with("house") or q.m == "farm") and q.x < 0); var home: Dictionary = ho[k % ho.size()] if ho.size() else {}
 	var out := func(q: Dictionary, dx: float, dz := .8) -> Array:
 		if q.is_empty(): return []
+		if Towns.ROOM.has(q.m) and absf(dx) < 1.4: dx = 1.7 if dx >= 0.0 else -1.7      # not in the doorway
 		var B: Array = Towns.B[q.m]; return [q.t * Vector3(clampf(dx, -B[0] + .6, B[0] - .6), 0, B[1] + maxf(B[3], .0) * .5 + dz * (0.0 if B[3] > 0 else 1.0)), q.t.basis.get_euler().y + (k % 7 - 3) * .16, false]
 	var hi := hosts(P.t).find(P.id); if hi >= 0 and h > 5.7 and h < 23.6: var q: Dictionary = T.b.filter(func(z): return z.m == "hotel" and z.x < 0)[hi]; return [q.t * Vector3(DESK[0], .45, DESK[1]), q.t.basis.get_euler().y, true, true, "desk"]
 	if hi >= 0: return []

@@ -310,13 +310,13 @@ def hotel():
     reset(); random.seed(17); p=Part('body'); w,d,h,z=13.0,11.0,9.4,.45; y0=-d/2; pn='glass' if FAR else 'pane'; FW=[(x-.7,x+.7,z+.9,z+2.6) for x in(-5,-3,3,5)]; SW=[(yy-.475,yy+.475,z+.95,z+2.55) for yy in(-3.6,-1.2)]
     shell(p,w,d,h,[(-.8,.8,z,z+2.6)]+([] if FAR else FW),[] if FAR else SW,[],ext='paint',z=z)
     for f in range(3):
-        for k,x in enumerate((-5,-3,3,5) if f==0 else (-5.1,-3.06,-1.02,1.02,3.06,5.1)): sash(p,'x',x,y0,z+1.75+f*3.1,1.05 if f else 1.4,1.7,-1,sh='red' if f else None,pane='glass' if f else pn)
+        for k,x in enumerate((-5,-3,3,5) if f==0 else (-5.1,-3.06,-1.02,1.02,3.06,5.1)): sash(p,'x',x,y0-(.06 if f or FAR else 0),z+1.75+f*3.1,1.05 if f else 1.4,1.7,-1,sh='red' if f else None,pane='glass' if f else pn)      # glass that has no hole behind it stands proud of the boards
         for s in(-1,1):
-            for yy in(-3.6,-1.2,1.2,3.6): sash(p,'y',yy,s*w/2,z+1.75+f*3.1,.95,1.6,s,pane=pn if f==0 and yy<0 else 'glass')
+            for yy in(-3.6,-1.2,1.2,3.6): sash(p,'y',yy,s*(w/2+(0 if f==0 and yy<0 and not FAR else .06)),z+1.75+f*3.1,.95,1.6,s,pane=pn if f==0 and yy<0 else 'glass')
     rdoor(p,'x',0,y0,z,1.6,2.6,-1,'wood',glass=True,open_=not FAR); porch(p,-w/2,w/2,y0,2.8,z,2.9,posts=8,gap=0.0,brk=True); zz=z+3.95
     for f in range(3):      # the back: windows, a kitchen door and outside stairs
         for x in (-5.1,-3.06,-1.02,1.02,3.06,5.1):
-            if f>0 or abs(x)>2: sash(p,'x',x,d/2,z+1.75+f*3.1,.95,1.6,1)
+            if f>0 or abs(x)>2: sash(p,'x',x,d/2+.06,z+1.75+f*3.1,.95,1.6,1)
     rdoor(p,'x',0,d/2,z,1.1,2.2,1,'wood'); p.box((0,d/2+.5,z/2),(1.8,1.0,z),'stone',.02); p.box((0,d/2+.55,z+2.55),(2.2,1.1,.08),'roof',.01); [p.box((s_*1.0,d/2+.5,z+2.3),(.08,.9,.08),'wood') for s_ in(-1,1)]
     for s_ in(-1,1): p.cyl((s_*(w/2-.12),d/2+.12,z),(s_*(w/2-.12),d/2+.12,z+h),.06,'iron',8)
     p.box((0,y0-1.4,zz),(w,2.6,.1),'plank'); [p.box((x,y0-2.6,zz+.5),(.1,.1,1.0),'white') for x in(-6.4,-4.3,-2.1,0,2.1,4.3,6.4)]; p.box((0,y0-2.6,zz+1.0),(w,.08,.07),'white'); [p.cyl((-6.4+k*.2,y0-2.6,zz+.1),(-6.4+k*.2,y0-2.6,zz+1.0),.016,'white',5) for k in range(65)]
@@ -400,7 +400,7 @@ def hotel():
         laid(I,x,y,z,rad,rs)
         for r in rs: e=M.Rotation(r,4,'Z')@V((0,-(rad+.30),0)); dchair(I,x+e.x,y+e.y,z,r+math.pi)
     sy=-2.40; I.box((-6.07,sy,z+.46),(.46,1.22,.86),'wood',.012); I.box((-6.065,sy,z+.91),(.52,1.30,.045),'wood',.015); [panel(I,'y',-5.84,1,sy+s*.30,z+zz,.50,hh_,'wood',.016) for s in(-1,1) for zz,hh_ in((.36,.56),(.77,.15))]; [I.lathe([(0,.008),(.02,.016),(.03,0)],(-5.825,sy+s*q,z+zz),(1,0,0),'brass',8) for s in(-1,1) for q,zz in((.30,.77),(.10,.40))]
-    T=z+.933; I.lathe([(0,.075),(.03,.03),(.06,.03),(.10,.105),(.26,.115),(.35,.08),(.38,.03),(.42,.02),(.43,0)],(-6.08,sy+.36,T),(0,0,1),'steel',10); [I.tube([(-6.08,sy+.36+s*.10,T+.24),(-6.08,sy+.36+s*.155,T+.22),(-6.08,sy+.36+s*.10,T+.14)],.010,'dark',4) for s in(-1,1)]; I.tube([(-5.98,sy+.36,T+.13),(-5.90,sy+.36,T+.13)],.010,'brass',5); I.box((-5.90,sy+.36,T+.15),(.012,.012,.05),'brass'); [I.lathe([(0,.06),(.013,.115),(.010,.0)] if k==4 else [(0,.06),(.013,.115),(.013,.10)],(-6.08,sy-.02,T+k*.013),(0,0,1),'cream',10) for k in range(5)]; [I.lathe([(0,.022),(.03,.036),(.07,.04),(.05,.0)],(-6.12+.11*(k%2),sy-.24-.10*(k//2),T),(0,0,1),'cream',8) for k in range(4)]; I.box((-6.05,sy-.50,T+.045),(.14,.17,.09),'canvas',.035)
+    T=z+.933; I.lathe([(0,.075),(.03,.03),(.06,.03),(.10,.105),(.26,.115),(.35,.08),(.38,.03),(.42,.02),(.43,0)],(-6.08,sy+.36,T),(0,0,1),'iron',10); [I.tube([(-6.08,sy+.36+s*.10,T+.24),(-6.08,sy+.36+s*.155,T+.22),(-6.08,sy+.36+s*.10,T+.14)],.010,'dark',4) for s in(-1,1)]; I.tube([(-5.98,sy+.36,T+.13),(-5.90,sy+.36,T+.13)],.010,'brass',5); I.box((-5.90,sy+.36,T+.15),(.012,.012,.05),'brass'); [I.lathe([(0,.06),(.013,.115),(.010,.0)] if k==4 else [(0,.06),(.013,.115),(.013,.10)],(-6.08,sy-.02,T+k*.013),(0,0,1),'cream',10) for k in range(5)]; [I.lathe([(0,.022),(.03,.036),(.07,.04),(.05,.0)],(-6.12+.11*(k%2),sy-.24-.10*(k//2),T),(0,0,1),'cream',8) for k in range(4)]; I.box((-6.05,sy-.50,T+.045),(.14,.17,.09),'canvas',.035)
     # writing table at the window, plants, coats, luggage
     I.box((5.98,-3.60,z+.745),(.62,1.10,.035),'wood'); I.box((5.99,-3.60,z+.67),(.54,1.0,.11),'wood'); [I.box((5.98+a*.26,-3.60+b*.50,z+.36),(.045,.045,.73),'wood') for a in(-1,1) for b in(-1,1)]; I.box((5.90,-3.62,z+.765),(.21,.30,.004),'white',0,M.Rotation(.12,4,'Z')); [pq(I,[(5.838+k*.02,-3.72,z+.768),(5.842+k*.02,-3.72,z+.768),(5.842+k*.02,-3.52-.02*(k%3),z+.768),(5.838+k*.02,-3.52-.02*(k%3),z+.768)],(0,0,1),'dark') for k in range(6)]; I.lathe([(0,.035),(.03,.035),(.045,.015),(.05,0)],(6.10,-3.40,z+.763),(0,0,1),'glass',8); I.lathe([(0,.06),(.02,.055),(.03,.014),(.12,.014),(.13,.045)],(6.12,-4.00,z+.763),(0,0,1),'brass',8); I.lathe([(.13,.03),(.17,.045),(.25,.035),(.34,.022),(.34,0)],(6.12,-4.00,z+.763),(0,0,1),'lamp',9); dchair(I,5.42,-3.60,z,math.pi/2)
     fern(I,6.02,-4.98,z,.95,3); fern(I,-6.02,-5.0,z,.95,5)

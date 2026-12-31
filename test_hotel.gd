@@ -1,5 +1,5 @@
 extends Node
-# Photographs of the hotel, inside and out. WHAT = steps, TOWN = which place. Draws only the frames it saves.
+# Photographs of the hotel, inside and out. WHAT = steps, LOOK = which place. Draws only the frames it saves.
 var g; var F; var n := 0; var q; var T
 func f(k := 1): Engine.max_fps = 30; for i in k: await get_tree().process_frame
 func shot(nm):
@@ -13,7 +13,7 @@ func hour(h: float):
 func _ready():
 	Engine.max_fps = 30; RenderingServer.render_loop_enabled = false; seed(4); g = load("res://game/main.tscn").instantiate(); add_child(g)
 	while g.mode != "title": await f(1)
-	g.st.path = "user://hotel.json"; g.start(true, true); await f(60); F = g.foot; g.world.set_time(8.2, true); var W: String = OS.get_environment("WHAT"); var tn: String = OS.get_environment("TOWN"); T = g.world.towns.town("millbrook" if tn == "" else tn)
+	g.st.path = "user://hotel.json"; g.start(true, true); await f(60); F = g.foot; g.world.set_time(8.2, true); var W: String = OS.get_environment("WHAT"); var tn: String = OS.get_environment("LOOK"); T = g.world.towns.town("millbrook" if tn == "" else tn)
 	q = T.b.filter(func(z): return z.m == "hotel" and z.x < 0)[0]; await go(Vector3(0, .45, 9.5), Vector3(0, 2, 5)); await f(60)
 	for k in W.split(" "):
 		if k.is_valid_float(): await hour(float(k)); continue

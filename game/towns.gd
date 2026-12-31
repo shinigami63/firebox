@@ -137,7 +137,7 @@ static var fmat: ShaderMaterial
 func _lobby(m: Node3D, q: Dictionary, id: String, ins: MeshInstance3D, h: int) -> void:       # the hotel downstairs: its door, pictures, a clock that keeps time and a fire
 	ins.set_instance_shader_parameter("livery", PAPER[h % 4]); ins.set_instance_shader_parameter("body", CLOTH[h % 4]); ins.set_instance_shader_parameter("wear", .0)
 	hinged = hinged.filter(func(s): return is_instance_valid(s[1])); hinged.append([q, m.find_child("swing1", true, false), m.find_child("swing3", true, false), 0.0, 0.0, 0.0, id]); clocks = clocks.filter(func(s): return is_instance_valid(s[0])); clocks.append([m.find_child("swing_h", true, false), m.find_child("swing_m", true, false)])
-	for k in ["swing1", "swing3"]: var d: MeshInstance3D = m.find_child(k, true, false); d.set_instance_shader_parameter("room", 1.0); d.set_instance_shader_parameter("amb", .45); for i in d.mesh.get_surface_count(): if d.get_surface_override_material(i) == Kit.outer: d.set_surface_override_material(i, Kit.uber)
+	for k in ["swing1", "swing3"]: var d: MeshInstance3D = m.find_child(k, true, false); d.set_instance_shader_parameter("amb", .7); for i in d.mesh.get_surface_count(): if d.get_surface_override_material(i) == Kit.outer: d.set_surface_override_material(i, Kit.uber)
 	_pic(m, Vector3(4.15, 2.47, -2.058), Vector2(.92, .68), [0, 2, 4][h % 3], 0.0); _pic(m, Vector3(6.284, 2.35, -.55), Vector2(.60, .80), 1); _pic(m, Vector3(-6.284, 2.35, -.35), Vector2(.82, .56), [2, 0, 3][h % 3], PI / 2)
 	if fmat == null: fmat = ShaderMaterial.new(); fmat.shader = load("res://shaders/flame.gdshader")
 	var f: MeshInstance3D = m.find_child("swing_f", true, false); f.material_override = fmat; f.visibility_range_end = 24.0; for k in f.mesh.get_surface_count(): f.set_surface_override_material(k, null)
@@ -216,6 +216,7 @@ var clocks: Array = []       # [hour hand, minute hand]
 func _hung(dt: float, who: Array) -> void:
 	for s in hinged:
 		if not is_instance_valid(s[1]): continue
+		var me: Vector3 = s[0].t.affine_inverse() * who[0] if who.size() else Vector3(99, 0, 99); var lit: float = 1.0 if absf(me.x) < 6.5 and absf(me.z) < 5.42 else 0.0; if s[1].get_meta("lit", -1.0) != lit: s[1].set_meta("lit", lit); for d in [s[1], s[2]]: if d: d.set_instance_shader_parameter("room", lit)      # the light of the room is on the side you see
 		var H: Array = HUNG[s[0].m]; var inv: Transform3D = s[0].t.affine_inverse(); var at: Vector3 = s[0].t * Vector3(0, 1.5, H[0])
 		for p in who: var l: Vector3 = inv * p; if absf(l.x) < 1.05 and l.z - H[0] < H[1] and H[0] - l.z < H[2] and absf(l.y - .45) < 1.6: s[5] = .7; break
 		var want: float = H[3] if s[5] > 0.0 else 0.0; s[5] -= dt; if s[3] == 0.0 and want == 0.0: continue
