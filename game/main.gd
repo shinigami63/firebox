@@ -741,6 +741,6 @@ func _camera(dt: float) -> void:
 func goal() -> String:
 	if st.d.job != null: return "Your train is ready. Climb aboard"
 	if foot.riding: return "Thumb up to go, sideways to turn"
-	var F = st.d.get("father"); if F != null and not F.done and foot.pos.length() < 260.0 and not F.seen and int(st.d.trips) > 0: return "Your father's shed is past the end of the platform"
+	var F = st.d.get("father"); if F != null and not F.done and not F.seen and int(st.d.trips) > 0 and st.d.at == "millbrook" and foot.pos.length() < 260.0: return "Your father's shed is past the end of the platform"
 	if st.d.me.rest < .2: return "You're tired. Find a bed"
 	return "Ask Ada Finch inside for a load" if foot.pos.length() < 140.0 else "Your train stands at %s, %.1f km" % [station(st.d.at).name, foot.pos.length() / 1000.0]

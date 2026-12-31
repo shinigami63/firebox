@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, alpha_to_coverage, unshaded;
+render_mode cull_disabled, alpha_to_coverage, ambient_light_disabled, specular_disabled;
 uniform sampler2D card : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D hmap : filter_nearest, repeat_disable;
 uniform sampler2D splat : filter_linear, repeat_disable;
@@ -23,5 +23,6 @@ void vertex(){
 }
 void fragment(){
 	vec4 t = texture(card, UV); vec3 c = tint * mix(0.62, 1.75, t.g) * mix(1.12, 0.80, UV.y); c = mix(c, c * vec3(1.6, 1.0, 0.5), g_autumn * 0.7); c = mix(c, vec3(0.8, 0.85, 0.9), g_snow * 0.8);
-	float lod = textureQueryLod(card, UV).x; ALBEDO = c * (g_amb.rgb + g_sun.rgb * clamp(g_sund.y, 0.0, 1.0)); ALPHA = t.a * (1.0 + max(0.0, lod) * 0.35); ALPHA_SCISSOR_THRESHOLD = 0.4; ALPHA_ANTIALIASING_EDGE = 0.3; ALPHA_TEXTURE_COORDINATE = UV * vec2(1024.0, 384.0);
+	float lod = textureQueryLod(card, UV).x; ALBEDO = c; EMISSION = c * g_amb.rgb; ALPHA = t.a * (1.0 + max(0.0, lod) * 0.35); ALPHA_SCISSOR_THRESHOLD = 0.4; ALPHA_ANTIALIASING_EDGE = 0.3; ALPHA_TEXTURE_COORDINATE = UV * vec2(1024.0, 384.0);
 }
+void light(){ if(LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += g_sun.rgb * clamp(g_sund.y, 0.0, 1.0) * ATTENUATION; }      // the same shade as the ground it grows on

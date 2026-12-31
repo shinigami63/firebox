@@ -195,7 +195,7 @@ func _sky() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 5.0; env.glow_enabled = false; env.glow_intensity = .35; env.glow_strength = .9; env.glow_bloom = .02; env.glow_hdr_threshold = 1.05; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_density = .00042; env.fog_sky_affect = 0.0; env.fog_aerial_perspective = .55; env.fog_sun_scatter = .22; env.fog_height = 48.0; env.fog_height_density = .012
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_max_distance = 120.0; sun.directional_shadow_split_1 = .14; sun.shadow_bias = .06; sun.shadow_normal_bias = 1.6; sun.directional_shadow_fade_start = .8; sun.light_angular_distance = 0.0; add_child(sun)
+	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_max_distance = 120.0; sun.directional_shadow_split_1 = .14; sun.shadow_bias = .06; sun.shadow_opacity = .84; sun.shadow_normal_bias = 1.6; sun.directional_shadow_fade_start = .8; sun.light_angular_distance = 0.0; add_child(sun)
 
 func _grid(cells: int, cell: float) -> ArrayMesh:
 	var v := PackedVector3Array(); var ix := PackedInt32Array(); var n := cells + 1; var o := cells * cell * .5

@@ -96,11 +96,16 @@ func _tread(dt: float) -> void:            # everybody's feet follow the ground,
 	var all: Array = nodes.values() + walkers; var i := Engine.get_process_frames() % 4
 	for k in all.size():
 		var f: Folk = all[k]; if f.sit or not f.visible: continue
-		if f.gy < -9e8 or (k % 4 == i and not f.walk_to.is_empty()): f.gy = game.world.towns.feel(f.position)[0]
+		if f.gy < -9e8 or (k % 4 == i and not f.walk_to.is_empty()):
+			var r: Array = game.world.towns.feel(f.position); f.gy = r[0]; if r[2] != f.get_meta("lit_in", not r[2]): f.set_meta("lit_in", r[2]); f.set_amb(.24 if r[2] else 1.0)
 		f.position.y = lerpf(f.position.y, f.gy, minf(1.0, dt * 12.0)) if absf(f.position.y - f.gy) < 2.0 else f.gy
 func _arrive(f: Folk, s: Array, hid: bool) -> void:
 	if hid: _put(f, s)
 	else: f.rotation.y = s[1]
+func carry_on(f: Folk) -> void:            # the talk is over: walk on along the same way, or turn back to the work
+	var w: Array = f.get_meta("way", []); f.set_meta("way", [])
+	if w.size() > 0: f.go(w, f.walk_done)
+	elif not f.sit and f.has_meta("yaw"): var tw := f.create_tween(); tw.tween_interval(1.6); tw.tween_property(f, "rotation:y", f.rotation.y + wrapf(float(f.get_meta("yaw")) - f.rotation.y, -PI, PI), .9)
 func _route(a: Vector3, b: Vector3) -> Array:       # out to the edge of the street, along it, and in again
 	var T: Dictionary = game.world.towns.town(town); if T.is_empty(): return [b]
 	var inv: Transform3D = T.base.affine_inverse(); var p := inv * a; var q := inv * b; if absf(p.x - q.x) < 5.0 or absf(p.z - T.zs) > 18.0 or absf(q.z - T.zs) > 18.0: return [b]
@@ -190,8 +195,12 @@ func update(dt: float, at: Vector3) -> void:
 			f.set_meta("s", e[2][0]); var far: float = f.position.distance_to(at); var s: Array = e[2]; var D := _door(s); var hid: bool = s[2] or s.size() > 3
 			if far > 45.0 and s[0].distance_to(at) > 25.0: _put(f, s)
 			else:
-				if f.get_meta("in") or f.sit: var o := _door([f.position]); f.pose = "side" if f.pose in ["lap", "piano"] else f.pose; f.sit = false; f.set_meta("in", false); if o.size(): f.position = o[-1]; _ground(f)
-				f.set_amb(1.0); var P2: Array = _route(f.position, D[0] if D.size() else s[0]); if D.size(): P2 += D.slice(1); if not hid: P2.append(s[0])
+				var P0 := []; if f.get_meta("in") or f.sit:       # out through the door on his own feet, when somebody can see it
+					var o := _door([f.position]); o.reverse(); f.pose = "side" if f.pose in ["lap", "piano"] else f.pose; f.sit = false; f.set_meta("in", false)
+					if o.size() and far < 26.0: P0 = o
+					elif o.size(): f.position = o[-1]; f.set_amb(1.0); _ground(f)
+				else: f.set_amb(1.0)
+				var P2: Array = P0 + _route(P0[-1] if P0.size() else f.position, D[0] if D.size() else s[0]); if D.size(): P2 += D.slice(1); if not hid or s[0].distance_to(at) < 30.0: P2.append(s[0])
 				f.go(P2, _arrive.bind(f, s, hid))
 	for id in nodes.keys(): if not keep.has(id) and game.foot.with != id: nodes[id].queue_free(); nodes.erase(id)
 	# strangers

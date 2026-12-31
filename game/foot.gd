@@ -43,6 +43,7 @@ var horse: Horse                 # yours, wherever it stands
 var riding := false
 var hy := 0.0                    # which way the horse faces
 var hs := 0.0                    # and how fast it goes
+var slope := 0.0                 # the ground ahead of him: down is positive
 func setup(g) -> void:
 	game = g; layer = CanvasLayer.new(); layer.layer = 2; add_child(layer); pad = load("res://game/pad.gd").new(); pad.foot = self; layer.add_child(pad); layer.visible = false; tf = load("res://game/townsfolk.gd").new(); tf.game = g; add_child(tf)
 func at() -> Dictionary: return game.station(game.st.d.at)
@@ -103,10 +104,10 @@ func _met(p: Vector2) -> bool:           # somebody of the station in the way
 var air := false; var vy := 0.0; var push := 0.0; var ledge := []; var climb := {}
 func _try(p: Vector2, big := false) -> bool:
 	var r := floor_at(p); var up: float = r[0] - gy; if r[1]: return false
-	if up > (.40 if air else (.85 if r[3] != null else maxf(.52, p.distance_to(pos) * 1.3))):
+	var run := p.distance_to(pos); if up > (.40 if air else (.85 if r[3] != null else maxf(.52, run * 1.3))):
 		if up < 1.5 and not riding: ledge = [r[0], false]
 		return false
-	if up < -.62 and not air:
+	if up < -(maxf(.62, run * 1.5 + .25) if riding else .62) and not air:
 		if not riding and up > -4.0: ledge = [r[0], true]
 		return false
 	if big: for a in [Vector2(.5, 0), Vector2(-.5, 0), Vector2(0, .5), Vector2(0, -.5)]: if floor_at(p + a)[1]: return false
@@ -141,10 +142,17 @@ func _fall(dt: float) -> void:           # gravity
 	else: gy = lerpf(gy, h, minf(1.0, dt * 11.0))
 func _ride(dt: float) -> void:
 	var run := clampf(-stick.y, -.35, 1.0); var want: float = (run * 2.0 if run < .45 else lerpf(2.0, 10.5, (run - .45) / .55)) if absf(run) > .08 else 0.0; hs = move_toward(hs, want, dt * (3.2 if want > hs else 6.0)); var tw := -stick.x * (1.5 if absf(hs) < 2.6 else 1.0) * (1.0 if absf(hs) > .15 or absf(stick.x) > .35 else 0.0)
-	hy += tw * dt; yaw += tw * dt; var d := Vector2(-sin(hy), -cos(hy)) * hs * dt; horse.turn = tw
+	hy += tw * dt; yaw += tw * dt; horse.turn = tw; var fw := Vector2(-sin(hy), -cos(hy)); var drop: float = gy - floor_at(pos + fw * 2.4)[0] if absf(hs) > .3 else 0.0       # downhill he shortens his step, uphill he works harder
+	slope = lerpf(slope, clampf(drop / 2.4, -1.0, 1.0), minf(1.0, dt * 5.0)); var most: float = lerpf(10.5, 1.5, smoothstep(.16, .70, slope)) if slope > 0.0 else lerpf(10.5, 2.4, smoothstep(.18, .75, -slope)); if hs > most: hs = move_toward(hs, most, dt * 9.0)
+	var d := fw * hs * dt
 	if absf(hs) > .02:
 		if _try(pos + d + d.normalized() * 1.1, true) and _try(pos + d): pos += d
-		else: hs = 0.0
+		else:      # something in the way: he goes round it by himself if there is room, like any horse
+			var way := 0.0
+			for a in [.4, -.4, .8, -.8, 1.25, -1.25]:
+				var e := fw.rotated(a) * signf(hs); if _try(pos + e * 1.3, true) and _try(pos + e * .3): way = a; break
+			if way != 0.0: hy -= way * minf(1.0, dt * 5.0); yaw -= way * minf(1.0, dt * 5.0); hs = move_toward(hs, signf(hs) * 2.2, dt * 14.0); var e2 := fw.rotated(way) * hs * dt; if _try(pos + e2): pos += e2
+			else: hs = 0.0
 	gy = lerpf(gy, floor_at(pos)[0], minf(1.0, dt * 9.0)); horse.speed = hs; horse.position = wp(); horse.position.y = gy; horse.rotation.y = base.basis.get_euler().y + hy + PI
 func cab_point() -> Vector2:     # where the cab steps are, along the platform
 	var p: Vector3 = base.affine_inverse() * (game.tr.loco_tf() * Vector3(-4.4, 0, 0)); return Vector2(clampf(p.x, -62.0, 62.0), 2.3)
@@ -260,13 +268,13 @@ func do_act() -> void:
 		else: mount()
 		return
 	if act_id.begins_with("in_") or act_id.begins_with("at_"): stick = Vector2.ZERO; pad.stick_id = -1; game.pages.place(act_id.substr(3)); return
-	if tf.nodes.has(act_id): with = act_id; ease = 0.0; pad.stick_id = -1; stick = Vector2.ZERO; game.pages.meet(act_id); return
+	if tf.nodes.has(act_id): var w_: Folk = tf.nodes[act_id]; w_.set_meta("way", w_.walk_to.duplicate()); w_.set_meta("yaw", w_.rotation.y); with = act_id; ease = 0.0; pad.stick_id = -1; stick = Vector2.ZERO; game.pages.meet(act_id); return
 	talk(act_id)
 func board() -> void: game.sound.ui("clack2", -8.0); game.board()
 func talk(id: String) -> void:
 	with = id; ease = 0.0; pad.stick_id = -1; stick = Vector2.ZERO; game.greet(id); game.ui.solo = id; game.ui.office(PEOPLE[id].tab)
 func leave() -> void:
-	if tf.nodes.has(with): game.pages.bye(with); tf.nodes[with].set_meta("s", Vector3(1e6, 0, 0))      # and on with the day
+	if tf.nodes.has(with): game.pages.bye(with); tf.carry_on(tf.nodes[with])
 	with = ""; ease = 0.0; game.ui.solo = ""; game.ui.close(); if game.saying != "" and WHO.has(game.saying.get_slice("_", 0)): game.hush()
 func camera(cam: Camera3D, dt: float) -> void:
 	var tm := Time.get_ticks_msec() * .001; var w := wp(); var by := base.basis.get_euler().y; var fov := 64.0
