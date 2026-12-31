@@ -132,7 +132,7 @@ func built(L: Dictionary) -> void:        # a line you paid for: rails, ground, 
 		var t: Dictionary = towns.T[q.id]; var b := _level(land.frame(L.id, float(q.s))); if (t.mid - b.origin).dot(b.basis.z) < 0.0: b = Transform3D(Basis(-b.basis.x, Vector3.UP, -b.basis.z), b.origin)
 		t.sbase = b; t.sline = [L.id, float(q.s)]; t.erase("nope")
 		for k in range(-7, 8): for m in 2: var w := b * Vector3(k * 9.0, 0, 6.0 + m * 9.0); land._bucket(land.pads, [w.x, w.z, 9.0, b.origin.y], w.x - 20, w.z - 20, w.x + 20, w.z + 20)
-		if towns.live.has(q.id): towns.live[q.id].extra = true; towns.live[q.id].st_only = true
+		towns.redo(q.id)
 	_carve_home(P, land.lines[L.id].tunnels + land.lines[L.id].bridges); for q in land.lines[L.id].tunnels: _mouth(land.frame(L.id, q[0]), 1.0); _mouth(land.frame(L.id, q[1]), -1.0)
 	land.refresh(x0 - 90, z0 - 90, x1 + 90, z1 + 90); compose(L.id, L.route, L.js, int(L.dir), L.id, L.stops)
 var mouths: Array = []

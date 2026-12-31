@@ -59,7 +59,7 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 	if id in ["port", "cen", "iron"]: L.append(["shed", maxf(128.0, ends[1] + 26.0), 40.0, -PI / 2, B.shed])
 	var y0 := base.origin.y - .75; var prof := func(x: float) -> float:       # the height of the street at this point, evened out
 		var a := 0.0; for kk in 9: var w := base * Vector3(x + (kk - 4) * 9.0, 0, zs); a += ground.call(w.x, w.z) / 9.0
-		return clampf(a, y0 - 2.4 - absf(x) * .10, y0 + 2.4 + absf(x) * .10) if rail else a      # a town with a station keeps to the level of its platform
+		return clampf(a, y0 - 1.8 - absf(x) * .06, y0 + 1.8 + absf(x) * .06) if rail else a      # a town with a station keeps to the level of its platform
 	var flat := {}
 	if rail and not world.KINDS.has(id):
 		var xa: float = minf(ends[0], -60.0); var xb: float = maxf(ends[1], 60.0); for q in L: xa = minf(xa, q[1] - q[4][0]); xb = maxf(xb, q[1] + q[4][0])
@@ -79,8 +79,8 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 	var n_main := S.size()
 	if rail:       # the way from the station up to the street
 		var z := 20.0
-		while z < zs - 5.0: var w := base * Vector3(0, 0, z); S.append(Vector3(w.x, lerpf(y0, prof.call(0.0), smoothstep(16.0, zs - 6.0, z)), w.z)); z += 8.0
-	for j in 2: for a in range(1, S.size() - 1): if absf(S[a].x - S[a - 1].x) + absf(S[a].z - S[a - 1].z) < 20: S[a].y = (S[a - 1].y + S[a].y * 2.0 + S[a + 1].y) * .25
+		while z < zs - 5.0: var w := base * Vector3(0, 0, z); S.append(Vector3(w.x, lerpf(y0, prof.call(0.0), smoothstep(32.0, zs - 8.0, z)), w.z)); z += 8.0
+	for j in 2: for a in range(1, S.size() - 1): if absf(S[a].x - S[a - 1].x) + absf(S[a].z - S[a - 1].z) < 20 and absf(S[a].x - S[a + 1].x) + absf(S[a].z - S[a + 1].z) < 20: S[a].y = (S[a - 1].y + S[a].y * 2.0 + S[a + 1].y) * .25
 	T[id] = {id = id, name = nm, kind = kind, size = size, base = base, b = out, rail = rail, street = S, mid = base * Vector3(0, 0, zs * .6), x0 = ends[0], x1 = ends[1], zs = zs}
 	for j in S.size(): home_pads.append([S[j].x, S[j].z, 5.5 if j < n_main else 2.9, S[j].y])      # the lane from the station is narrow, houses stand close beside it
 	for q in out: if q.x < 0 or not on_line(q, out): var B_: Array = B[q.m]; home_pads.append([q.t.origin.x, q.t.origin.z, q.r, q.t.origin.y - .06, B_[0] + .8, B_[1] + .8 + B_[3] * .5, q.t.basis.x.x, q.t.basis.x.z, B_[3] * .5])
@@ -99,7 +99,10 @@ func update(dt: float, cam: Vector3, fast := false) -> void:
 		var v: Dictionary = live[id]; var n := 99 if fast else 1
 		while n > 0 and (not v.left.is_empty() or v.extra):
 			n -= 1
-			if v.left.is_empty(): v.extra = false; _extras(id, v); break
+			if v.left.is_empty():
+				if not v.get("st", false): v.st = true; _station(id, v)
+				v.wait = v.get("wait", 0) + 1; if world.land != null and not world.KINDS.has(id) and ((v.wait % 12 != 0 and not fast) or not world.land.firm(T[id])): n += 1; break      # the street is laid when the ground is there
+				v.extra = false; _extras(id, v); break
 			_build(id, v, v.left.pop_front())
 		if not fast and n <= 0: break
 func redo(id: String) -> void:
@@ -157,6 +160,13 @@ func _harbour(id: String, v: Dictionary) -> void:      # the pier and a ship, wh
 		if world.land.coarse(p.x, p.y) < -1.0: break
 	if bd > 1400.0: return
 	var c := Vector2(o.x, o.z) + best * (bd - 14.0); var x := Vector3(best.x, 0, best.y); var b := Basis(x, Vector3.UP, x.cross(Vector3.UP)); _thing(v, "pier", Transform3D(b, Vector3(c.x, 1.2, c.y)), 1500.0); var s := Vector2(o.x, o.z) + best * (bd + 46.0) + Vector2(-best.y, best.x) * 16.0; _thing(v, "ship", Transform3D(b, Vector3(s.x, -.9, s.y)), 2600.0)
+func _station(id: String, v: Dictionary) -> void:      # seen from far off, so it does not wait for the street
+	var t: Dictionary = T[id]
+	if (t.rail or t.has("sbase")) and not world.KINDS.has(id):       # the station itself
+		var b: Transform3D = t.get("sbase", t.base); var st := _thing(v, "station", b, 1600.0); Kit.param(st, "lit", 1.0); Kit.sign_text(st, String(t.name).to_upper()); var ins: MeshInstance3D = st.find_child("inside", true, false); ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 38.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var tf := func(o: float) -> Transform3D: return world._level(land_frame(id, o)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+		var wt := _thing(v, "watertower", tf.call(92.0), 1100.0); world.spouts[id] = wt.find_child("spout", true, false); _thing(v, "coalstage", tf.call(-82.0), 1100.0); Solid.add(id, tf.call(92.0), -2.4, -6.9, 2.4, -1.9, -1, 9); Solid.add(id, tf.call(-82.0), -3.7, -7.6, 8.2, -2.1, -1, 9)
+		if t.kind == "port": _harbour(id, v)
 func _extras(id: String, v: Dictionary) -> void:
 	var t: Dictionary = T[id]; var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + 3; var g := func(x: float, z: float, r: float) -> Transform3D: var w: Vector3 = t.base * Vector3(x, 0, z); return Transform3D(t.base.basis * Basis(Vector3.UP, r), Vector3(w.x, world.height(w.x, w.z), w.z))
 	var used := []
@@ -188,11 +198,6 @@ func _extras(id: String, v: Dictionary) -> void:
 	for q in t.b: if q.m == "stable": for k in 2:      # somebody's horses in the stalls
 		var ho := Horse.make(["bay", "grey", "chestnut", "black"][(hash(id) + k * 3) % 4] if Horse.COATS.has("bay") else Horse.COATS.keys()[k], false); add_child(ho); v.nodes.append(ho); var sd := 1.0 if k else -1.0; ho.transform = q.t * Transform3D(Basis(Vector3.UP, -sd * PI / 2), Vector3(sd * 4.35, .1, [1.82, -1.82][k])); ho.idle = k * 11.0; ho.mesh.visibility_range_end = 40.0
 	if t.rail or t.has("sbase"): var sp := Street.steps(t.get("sbase", t.base)); add_child(sp); v.nodes.append(sp)
-	if (t.rail or t.has("sbase")) and not world.KINDS.has(id):       # the station itself
-		var b: Transform3D = t.get("sbase", t.base); var st := _thing(v, "station", b, 1600.0); Kit.param(st, "lit", 1.0); Kit.sign_text(st, String(t.name).to_upper()); var ins: MeshInstance3D = st.find_child("inside", true, false); ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 38.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var tf := func(o: float) -> Transform3D: return world._level(land_frame(id, o)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
-		var wt := _thing(v, "watertower", tf.call(92.0), 1100.0); world.spouts[id] = wt.find_child("spout", true, false); _thing(v, "coalstage", tf.call(-82.0), 1100.0); Solid.add(id, tf.call(92.0), -2.4, -6.9, 2.4, -1.9, -1, 9); Solid.add(id, tf.call(-82.0), -3.7, -7.6, 8.2, -2.1, -1, 9)
-		if t.kind == "port": _harbour(id, v)
 	for n in v.nodes: for q in n.find_children("*", "GeometryInstance3D", true, false): if q.visibility_range_end == 0.0: q.visibility_range_end = 420.0
 # ---------- the saloon's swing doors: pushed open by whoever walks through, then they swing to and fro until they hang still
 var swings: Array = []       # [building, left leaf, right leaf, angle, speed, side it was pushed from, town]

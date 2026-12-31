@@ -103,13 +103,18 @@ func height(x: float, z: float) -> float:      # the ground you stand on
 	var c := Vector2i(int(floorf(x / 256.0)), int(floorf(z / 256.0))); var r = nodes.get(Vector3i(c.x, c.y, 256)); 
 	if r != null and r.has("h"):
 		var u := (x - c.x * 256.0) / 4.0; var v := (z - c.y * 256.0) / 4.0; var i := mini(int(u), 63); var j := mini(int(v), 63); var f := u - i; var g := v - j; var q: PackedFloat32Array = r.h; var o := (j + 1) * 67 + i + 1
-		return lerpf(lerpf(q[o], q[o + 1], f), lerpf(q[o + 67], q[o + 68], f), g)
+		if (i + j) % 2 == 0: return q[o] + (q[o + 1] - q[o]) * f + (q[o + 67] - q[o]) * g if f + g < 1.0 else q[o + 68] + (q[o + 67] - q[o + 68]) * (1.0 - f) + (q[o + 1] - q[o + 68]) * (1.0 - g)      # the very triangles that are drawn
+		return q[o] + (q[o + 1] - q[o]) * f + (q[o + 68] - q[o + 1]) * g if f > g else q[o] + (q[o + 68] - q[o + 67]) * f + (q[o + 67] - q[o]) * g
 	var a := PackedFloat32Array([ground(x, z)]); var g := PackedByteArray([0]); _carve(a, g, x, z, 1.0, 1); return a[0]
 
+func firm(t: Dictionary) -> bool:      # is the fine ground under this whole town there, and not about to change? before that nothing can be laid on it
+	var a := {}; for x in range(int(t.x0) - 24, int(t.x1) + 64, 40): for z in ([0.0, 40.0, 84.0] if t.rail else [-24.0, 0.0, 24.0]): var w: Vector3 = t.base * Vector3(minf(x, t.x1 + 24.0), 0, z); if absf(w.x) >= 2047.9 or absf(w.z) >= 2047.9: a[Vector3i(int(floorf(w.x / 256.0)), int(floorf(w.z / 256.0)), 256)] = 1
+	return a.keys().all(func(k): return nodes.has(k) and nodes[k].has("h") and not busy.has(k))
+static func yard_w(u: float) -> float: return 7.0 + 25.2 * exp(-pow(u / 176.0, 4.0))      # how far from the rails a station yard is level (add_line makes it so)
 static func graded(f: Dictionary, x: float, z: float, h: float) -> float:      # the ground of a town: gently uneven inside, sloping up or down to the country outside
 	var dx: float = x - f.o.x; var dz: float = z - f.o.z; var u: float = dx * f.ux.x + dz * f.ux.y; var v: float = -dx * f.ux.y + dz * f.ux.x
 	var d := Vector2(maxf(0.0, maxf(f.x0 - u, u - f.x1)), maxf(0.0, maxf(f.z0 - v, v - f.z1))).length(); if d > 70.0: return h
-	var k := clampf((u - f.s0) / 8.0, 0.0, f.p.size() - 1.001); var i := int(k); var st: float = lerpf(f.p[i], f.p[i + 1], k - i); var y := lerpf(f.y0, st, smoothstep(18.0, f.zs - 8.0, v)); var sl := .35 + d * .5
+	var k := clampf((u - f.s0) / 8.0, 0.0, f.p.size() - 1.001); var i := int(k); var st: float = lerpf(f.p[i], f.p[i + 1], k - i); var y := lerpf(f.y0, st, smoothstep(yard_w(u), f.zs - 8.0, v)); var sl := .35 + d * .5
 	return lerpf(clampf(h, y - sl, y + sl), h, smoothstep(45.0, 70.0, d))
 # rivers and railway beds, cut into a grid of heights (n x n points, first at x0,z0)
 func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, c: float, n: int) -> void:
