@@ -87,3 +87,6 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - Proposed, not agreed yet: heir shaped by how he was raised; heir can be a daughter or an apprentice; heir inherits debts and reputation too; diesel arrives in the second generation and steam ends with it.
 - Steam never gets forced out: it is his company, he drives what he wants. Diesel can be developed later in the game, maybe electric too.
 - No rush between ages. Open: how years pass (steady clock, or slow days plus skips the player chooses; the second was proposed).
+- He wants to play through all of it: no skipping months or years. Time flows by itself; sleeping the night is the only jump.
+- Open again because of that: length of a life. 100 h means a winter under 40 min; today's pace (4-day seasons) means about 200 h and a winter of over an hour.
+- Build order idea: steam age first and deep; later ages can arrive as updates before he reaches them.
