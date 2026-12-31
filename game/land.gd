@@ -144,7 +144,7 @@ func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, 
 			if pw.is_empty(): pw.resize(n * n); py.resize(n * n); pd.resize(n * n); pd.fill(99.0)
 			for j in range(ja, jb + 1): for i in range(ia, ib + 1):
 				var d: float = Towns.pad_d(q, x0 + i * c, z0 + j * c); if d > 10.0: continue
-				var o := j * n + i; var w := pow(d + .3, -4.0); pw[o] += w; py[o] += w * q[3]; pd[o] = minf(pd[o], d); if d < 1.2: yard[o] = maxi(yard[o], 105 if q.size() > 5 else 245)
+				var o := j * n + i; var w := pow(d + .3, -4.0); pw[o] += w; py[o] += w * q[3]; pd[o] = minf(pd[o], d); if d < 1.2: yard[o] = maxi(yard[o], 150 if q.size() > 5 else 155)
 	for o in pw.size(): if pd[o] < 10.0: h[o] = lerpf(py[o] / pw[o], h[o], smoothstep(1.0, 10.0, pd[o]))
 
 # ---------- pieces of ground (made in a thread)

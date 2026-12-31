@@ -92,7 +92,7 @@ func _process(dt: float) -> void:
 	shape("blink", clampf(b, 0, 1)); var m := 0.0
 	if talking: m = clampf((AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index("Voice"), 0) + 34.0) / 26.0, 0.0, 1.0)
 	mouth = lerpf(mouth, m, minf(1.0, dt * 18.0)); var tm := Time.get_ticks_msec() * .001; var vow := sin(tm * 9.0 + h * 7.0) * .5 + sin(tm * 14.3) * .5
-	shape("open", mouth * lerpf(.55, .95, vow * .5 + .5)); shape("round", clampf(vow, 0, .7) * mouth); shape("wide", clampf(-vow, 0, .7) * mouth * .8); var talk_brow: float = clampf(sin(tm * 2.1 + h) - .55, 0, 1) * (.9 if talking else .25)
+	shape("open", mouth * lerpf(.25, .6, vow * .5 + .5)); shape("round", clampf(vow, 0, .7) * mouth); shape("wide", clampf(-vow, 0, .7) * mouth * .8); var talk_brow: float = clampf(sin(tm * 2.1 + h) - .55, 0, 1) * (.9 if talking else .25)
 	var t: Dictionary = MOODS[mood]
 	for k in ["smile", "sad", "angry", "squint", "press"]:
 		var to: float = t.get(k, 0.0); if k == "smile" and look_at_pt != null and mood == "calm": to = .22

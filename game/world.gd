@@ -81,7 +81,7 @@ func _home_towns() -> void:     # level the ground under the three home towns be
 			for i in range(maxi(0, int((q[0] - R + HALF) / 4.0)), mini(N - 1, int((q[0] + R + HALF) / 4.0) + 1) + 1):
 				var d: float = towns.pad_d(q, i * 4.0 - HALF, j * 4.0 - HALF); if d > 10.0: continue
 				var o := j * N + i; var e: Array = sw.get(o, [0.0, 0.0, 99.0]); var w := pow(d + .3, -4.0); e[0] += w; e[1] += w * q[3]; e[2] = minf(e[2], d); sw[o] = e
-				if d < 1.5 and i < 1025 and j < 1025: var c := im.get_pixel(i, j); im.set_pixel(i, j, Color(0, 1.0 if d < .01 else maxf(c.g, .35), c.b * .3) if q.size() > 5 else Color(0, .92, .0))
+				if d < 1.5 and i < 1025 and j < 1025: var c := im.get_pixel(i, j); im.set_pixel(i, j, Color(0, .55 if d < .01 else maxf(c.g, .35), c.b * .3) if q.size() > 5 else Color(0, .55, .0))
 	for o in sw: var e: Array = sw[o]; hts[o] = lerpf(e[1] / e[0], hts[o], smoothstep(1.0, 10.0, e[2]))
 	im.generate_mipmaps(); splat = ImageTexture.create_from_image(im); home_pads = towns.home_pads.duplicate()
 var home_pads: Array = []

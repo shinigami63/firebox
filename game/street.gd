@@ -1,0 +1,61 @@
+extends RefCounted
+# Streets of a place: packed earth with ruts, plank walks along the fronts, troughs, benches, posts and shop boards.
+const Kit = preload("res://game/kit.gd")
+static var mat: ShaderMaterial
+static func ribbon(world, pts: Array, hw: float) -> MeshInstance3D:      # pts = world points along the middle
+	if mat == null: mat = ShaderMaterial.new(); mat.shader = load("res://shaders/road.gdshader"); mat.set_shader_parameter("tex", load("res://tex/terrain_arr.jpg")); mat.set_shader_parameter("grime", load("res://tex/grime.png"))
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 9; var s := 0.0; var P := []
+	for i in pts.size() - 1:
+		var L: float = Vector2(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z).length(); var k := maxi(1, int(L / 2.0)); for j in k: P.append(pts[i].lerp(pts[i + 1], float(j) / k))
+	P.append(pts[-1])
+	for i in P.size():
+		var d: Vector3 = P[mini(i + 1, P.size() - 1)] - P[maxi(i - 1, 0)]; d.y = 0; d = d.normalized(); var sd := Vector3(-d.z, 0, d.x); if i > 0: s += Vector2(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z).length()
+		for j in n:
+			var o := lerpf(-hw, hw, j / float(n - 1)); var p: Vector3 = P[i] + sd * o; p.y = world.height(p.x, p.z) + .035
+			st.set_color(Color(hw / 16.0, 0, 0)); st.set_uv(Vector2(s, o)); st.set_normal(Vector3.UP); st.set_tangent(Plane(d.x, d.y, d.z, 1.0)); st.add_vertex(p)
+	for i in P.size() - 1: for j in n - 1: var a := i * n + j; for q in [a, a + n, a + 1, a + 1, a + n, a + n + 1]: st.add_index(q)
+	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = 700.0; return m
+static func box(st: SurfaceTool, t: Transform3D, c: Vector3, s: Vector3, id: float, ao := .9) -> void:
+	st.set_color(Color(ao, (id + .5) / 32.0, 0))
+	for f in [[Vector3.RIGHT, Vector3.UP, Vector3.BACK], [Vector3.LEFT, Vector3.BACK, Vector3.UP], [Vector3.UP, Vector3.BACK, Vector3.RIGHT], [Vector3.DOWN, Vector3.RIGHT, Vector3.BACK], [Vector3.BACK, Vector3.RIGHT, Vector3.UP], [Vector3.FORWARD, Vector3.UP, Vector3.RIGHT]]:
+		var o: Vector3 = c + f[0] * s * .5; var u: Vector3 = f[1] * s * .5; var v: Vector3 = f[2] * s * .5; st.set_normal(t.basis * f[0]); for q in [o - u - v, o + u + v, o + u - v, o - u - v, o - u + v, o + u + v]: st.add_vertex(t * q)
+static func post(st: SurfaceTool, t: Transform3D, a: Vector3, h: float, r: float, id: float) -> void:
+	st.set_color(Color(.9, (id + .5) / 32.0, 0))
+	for k in 6:
+		var p := Vector3(cos(k * TAU / 6) * r, 0, sin(k * TAU / 6) * r); var q := Vector3(cos((k + 1) * TAU / 6) * r, 0, sin((k + 1) * TAU / 6) * r); st.set_normal(t.basis * (p + q).normalized())
+		for w in [a + p, a + q, a + p + Vector3(0, h, 0), a + q, a + q + Vector3(0, h, 0), a + p + Vector3(0, h, 0)]: st.add_vertex(t * w)
+# everything along the street of town t; returns nodes, and leaves the plank walks in t.walks
+static func furnish(world, t: Dictionary, B: Dictionary, rng: RandomNumberGenerator, stands: Callable) -> Array:
+	var out := []; var zs: float = t.zs; var line := []; var x: float = t.x0 - 4.0
+	while x < t.x1 + 6.0: line.append(t.base * Vector3(x, 0, zs)); x += 6.0
+	out.append(ribbon(world, line, 5.6))
+	if t.rail: out.append(ribbon(world, [t.base * Vector3(0, 0, 16.5), t.base * Vector3(0, 0, zs * .5 + 8.0), t.base * Vector3(0, 0, zs - 2.0)], 3.1))
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var sm := SurfaceTool.new(); sm.begin(Mesh.PRIMITIVE_TRIANGLES); t.walks = []
+	var inv: Transform3D = t.base.affine_inverse(); var lamps := []
+	for q in t.b:
+		var l: Vector3 = inv * q.t.origin; var d: Array = B[q.m]; if absf(l.z - zs) > 26.0 or l.z - zs == 0 or not stands.call(q): continue
+		var side := signf(l.z - zs); var front: float = absf(l.z - zs) - d[1] - d[3]; if front < 4.0 or front > 9.5 or q.m in ["barn", "windpump", "farm", "mine", "elevator", "warehouse", "sawmill", "shed"]: continue
+		var shop: bool = q.m in ["saloon", "store", "hotel", "smithy", "stable"]; var gy: float = q.t.origin.y; var hx: float = d[0] + .5
+		var top: float = gy + .13; var z0 := front + .05; var z1 := front - 1.55; var f := Transform3D(t.base.basis, t.base * Vector3(l.x, 0, zs)); f.origin.y = 0.0
+		if q.m != "stable":
+			box(st, f, Vector3(0, top - .06, side * (z0 + z1) * .5), Vector3(hx * 2, .12, z0 - z1), 15.0); box(st, f, Vector3(0, top - .28, side * z1), Vector3(hx * 2, .42, .08), 15.0, .55); t.walks.append([l.x, zs + side * (z0 + z1) * .5, hx, (z0 - z1) * .5, top])
+			for k in 2: box(st, f, Vector3((k * 2 - 1) * (hx - .04), top - .28, side * (z0 + z1) * .5), Vector3(.08, .42, z0 - z1), 15.0, .55)
+		var hy := func(xx: float, zz: float) -> float: var w := f * Vector3(xx, 0, zz); return world.height(w.x, w.z)
+		if shop:       # a lamp post at the corner, a trough for the horses
+			var lx: float = hx - .5; var lz: float = side * (z1 - .25); var g0: float = hy.call(lx, lz); post(st, f, Vector3(lx, g0 - .2, lz), 3.3, .055, 16.0); post(st, f, Vector3(lx, g0 - .2, lz), .9, .10, 16.0); box(st, f, Vector3(lx, g0 + 3.12, lz), Vector3(.5, .04, .04), 16.0); box(st, f, Vector3(lx, g0 + 3.34, lz), Vector3(.24, .36, .24), 19.0); box(st, f, Vector3(lx, g0 + 3.55, lz), Vector3(.34, .06, .34), 16.0); box(st, f, Vector3(lx, g0 + 3.62, lz), Vector3(.12, .1, .12), 16.0); lamps.append(f * Vector3(lx, g0 + 3.3, lz))
+			if q.m != "smithy":
+				var tx: float = -hx + 1.6; var tz: float = side * (z1 - .75); var g1: float = hy.call(tx, tz); for k in 2: box(sm, f, Vector3(tx, g1 + .3, tz + (k * 2 - 1) * .3), Vector3(1.9, .5, .07), 15.0, .8); box(sm, f, Vector3(tx + (k * 2 - 1) * .92, g1 + .3, tz), Vector3(.07, .5, .6), 15.0, .8); box(sm, f, Vector3(tx + (k * 2 - 1) * .65, g1 + .04, tz), Vector3(.14, .16, .74), 5.0, .8)
+				box(sm, f, Vector3(tx, g1 + .44, tz), Vector3(1.8, .02, .54), 6.0)
+			var by: float = side * (z0 - .32); if q.m in ["store", "smithy"]:      # a bench by the door
+				box(sm, f, Vector3(-hx + 1.7, top + .45, by), Vector3(1.5, .05, .36), 15.0); for k in 2: box(sm, f, Vector3(-hx + 1.7 + (k * 2 - 1) * .62, top + .22, by), Vector3(.07, .44, .32), 5.0)
+		elif rng.randf() < .6:     # a private house: fence, gate posts and flowers in front
+			for k in 3: var fx: float = (rng.randf() - .5) * hx * 1.6; box(sm, f, Vector3(fx, top + .14, side * (z0 - .22)), Vector3(.7, .26, .26), 5.0); for j in 7: var c := Vector3(fx + (rng.randf() - .5) * .6, top + .33 + rng.randf() * .1, side * (z0 - .22) + (rng.randf() - .5) * .18); box(sm, f, c, Vector3(.11, .11, .11), [4.0, 18.0, 17.0, 17.0, 4.0][rng.randi() % 5])
+	for q in [[st, 420.0], [sm, 90.0]]:
+		var me: ArrayMesh = q[0].commit(); if me == null or me.get_surface_count() == 0: continue
+		var m := MeshInstance3D.new(); m.mesh = me; m.material_override = Kit.uber; m.visibility_range_end = q[1]; m.set_instance_shader_parameter("lit", 1.0); m.set_instance_shader_parameter("body", Color(.5, .08, .07)); out.append(m)
+	return out
+static func on_walk(t: Dictionary, p: Vector3) -> float:       # height of the planks under you, or -1e9
+	if not t.has("walks"): return -1e9
+	var l: Vector3 = t.base.affine_inverse() * p
+	for w in t.walks: if absf(l.x - w[0]) < w[2] and absf(l.z - w[1]) < w[3]: return w[4]
+	return -1e9

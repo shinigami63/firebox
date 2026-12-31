@@ -1,6 +1,7 @@
 extends Node3D
 # Every town and village: where each building stands, and putting them up around you as you come near.
 const Kit = preload("res://game/kit.gd")
+const Street = preload("res://game/street.gd")
 # half width, half depth (front faces +z), floor height, how far a porch reaches out in front
 const B := {"saloon": [5.6, 6.1, .45, 2.6], "store": [4.6, 5.6, .45, 2.4], "stable": [6.1, 8.1, .1, 0], "church": [4.1, 7.1, .4, 0], "hotel": [6.6, 5.6, .45, 2.8], "smithy": [4.4, 4.1, .1, 0], "barn": [5.2, 7.2, .1, 0], "shed": [4.2, 11.6, .0, 0], "warehouse": [11.2, 5.6, .9, 2.6], "elevator": [4.4, 4.4, .2, 0], "windpump": [1.6, 1.6, 0, 0], "farm": [4.8, 3.6, .4, 2.2], "house0": [4.2, 3.2, .15, 2.0], "house1": [4.7, 3.4, .15, 0], "house2": [3.7, 3.0, .15, 2.0], "house3": [5.7, 3.7, .15, 0], "sawmill": [12.0, 7.0, .2, 0], "mine": [10.0, 8.0, .2, 0], "factory": [14.0, 9.0, .2, 0]}
 # rooms you can walk into: [x0, z0, x1, z1], the door [x0, x1], and what stands in the way
@@ -93,10 +94,10 @@ func redo(id: String) -> void:
 	if live.has(id): for n in live[id].nodes: n.queue_free()
 	live.erase(id)
 func _build(id: String, v: Dictionary, q: Dictionary) -> void:
-	var m := Kit.model(q.m); m.transform = q.t; add_child(m); v.nodes.append(m); var h := hash(id + str(q.i)); var reds := [Color(.40, .10, .07), Color(.34, .23, .13), Color(.20, .30, .33), Color(.44, .33, .15), Color(.32, .17, .19)]; var greens := [Color(.17, .30, .23), Color(.15, .22, .34), Color(.32, .19, .12), Color(.27, .33, .17)]
+	var m := Kit.model(q.m); m.transform = q.t; add_child(m); v.nodes.append(m); var h := hash(id + str(q.i)); var reds := [Color(.40, .10, .07), Color(.34, .23, .13), Color(.20, .30, .33), Color(.44, .33, .15), Color(.32, .17, .19)]; var greens := [Color(.30, .42, .34), Color(.33, .43, .52), Color(.52, .36, .22), Color(.50, .50, .30)]
 	Kit.paint(m, greens[h % 4], reds[(h / 7) % 5], .3); Kit.param(m, "lit", 1.0)
 	for g in m.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = 1500.0
-	Kit.light(m, q.m); Kit.paint(m, greens[h % 4], reds[(h / 7) % 5], .3); Kit.param(m, "lit", 1.0)
+	Kit.light(m, q.m); Kit.paint(m, greens[h % 4], reds[(h / 7) % 5], .3); Kit.param(m, "lit", 1.0); Kit.param(m, "wetdust", 2.0)
 	if q.name != "": Kit.sign_text(m, String(q.name).to_upper(), Color(.16, .07, .04), Color(.80, .74, .58), 7.0 if q.m != "elevator" else 4.7)
 	var ins: MeshInstance3D = m.find_child("inside", true, false)
 	if ins: ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 34.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -147,6 +148,7 @@ func _extras(id: String, v: Dictionary) -> void:
 	var w := prop("wagon"); w.transform = g.call(rng.randf_range(t.x0, t.x1) * .6, t.zs + 3.6, PI / 2); add_child(w); v.nodes.append(w)
 	if t.size > 1: var c := prop("carriage"); c.transform = g.call(rng.randf_range(-20, 20), t.zs - 3.4, PI / 2); add_child(c); v.nodes.append(c)
 	if t.kind in ["farm", "cattle", "rest", "market"]: for i in (9 if t.kind == "cattle" else 4): var c := prop("cow"); c.transform = g.call(t.x0 - 30.0 - rng.randf() * 44.0, t.zs + 32.0 + rng.randf() * 34.0, rng.randf() * TAU); add_child(c); v.nodes.append(c)
+	for q in Street.furnish(world, t, B, rng, func(q): return stands(id, q)): add_child(q); v.nodes.append(q)
 	if (t.rail or t.has("sbase")) and not world.KINDS.has(id):       # the station itself
 		var b: Transform3D = t.get("sbase", t.base); var st := _thing(v, "station", b, 1600.0); Kit.param(st, "lit", 1.0); Kit.sign_text(st, String(t.name).to_upper()); var ins: MeshInstance3D = st.find_child("inside", true, false); ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 38.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var tf := func(o: float) -> Transform3D: return world._level(land_frame(id, o)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
@@ -158,6 +160,7 @@ func feel(p: Vector3) -> Array:
 	var gy: float = world.height(p.x, p.z)
 	for id in live:
 		var o: Vector3 = T[id].mid; if absf(o.x - p.x) > 260 or absf(o.z - p.z) > 260: continue
+		gy = maxf(gy, Street.on_walk(T[id], p))
 		if (T[id].rail or T[id].has("sbase")) and not world.KINDS.has(id):       # a station you are not based at
 			var l: Vector3 = T[id].get("sbase", T[id].base).affine_inverse() * p; if absf(l.x) < 64.0 and l.z > 2.3 and l.z < 8.12: return [T[id].get("sbase", T[id].base).origin.y + .55, false, false, null]
 			if l.x > -15.0 and l.x < 9.4 and l.z > 8.0 and l.z < 15.6: return [T[id].get("sbase", T[id].base).origin.y, true, false, null]
