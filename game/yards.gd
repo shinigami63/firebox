@@ -13,8 +13,8 @@ static func logs(st: SurfaceTool, a: Vector3, b: Vector3, r: float, ends: float)
 		st.set_normal(x); for q in [b, b + c * r, b + d * r]: st.add_vertex(q)
 static func plant(st: SurfaceTool, p: Vector3, r: float, h: float, id: float) -> void:      # a cabbage or a potato bush
 	st.set_color(Color(.8, (id + .5) / 32.0, 0)); for k in 5: var a := Vector3(cos(k * TAU / 5) * r, h * .45, sin(k * TAU / 5) * r); var b := Vector3(cos((k + 1) * TAU / 5) * r, h * .45, sin((k + 1) * TAU / 5) * r); st.set_normal((a + b + Vector3(0, h * 1.6, 0)).normalized()); for q in [a, b, Vector3(0, h, 0), a, Vector3.ZERO, b]: st.add_vertex(p + q)
-static func make(world, id: String, t: Dictionary, B: Dictionary, rng: RandomNumberGenerator, stands: Callable) -> Array:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var sm := SurfaceTool.new(); sm.begin(Mesh.PRIMITIVE_TRIANGLES); var out := []; var inv: Transform3D = t.base.affine_inverse(); var zs: float = t.zs; var L := []; var taken := []
+static func make(world, id: String, t: Dictionary, B: Dictionary, rng: RandomNumberGenerator, stands: Callable, S: Dictionary, step: int) -> Array:      # S.at = which house comes next, S.taken = where something stands already
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var sm := SurfaceTool.new(); sm.begin(Mesh.PRIMITIVE_TRIANGLES); var out := []; var inv: Transform3D = t.base.affine_inverse(); var zs: float = t.zs; var L := []; var taken: Array = S.taken; var from: int = S.at; S.at += step
 	for q in t.b: if stands.call(q): L.append(q)
 	var gr := func(f: Transform3D, x: float, z: float) -> Vector3: var w := f * Vector3(x, 0, z); w.y = world.height(w.x, w.z); return w
 	var free := func(w: Vector3, me, m: float) -> bool:      # nothing built here, no road, no yard of the railway
@@ -22,7 +22,8 @@ static func make(world, id: String, t: Dictionary, B: Dictionary, rng: RandomNum
 		for q in L: if q != me: var k: Vector3 = q.t.affine_inverse() * w; if absf(k.x) < B[q.m][0] + m and k.z > -B[q.m][1] - m and k.z < B[q.m][1] + B[q.m][3] + m: return false
 		for q in taken: if Vector2(q.x - w.x, q.z - w.z).length() < 1.2: return false
 		return not Solid.trunk(w.x, w.z, .3) and not world.wet(w.x, w.z)
-	for q in L:
+	for q in t.b.slice(from, from + step):
+		if not stands.call(q): continue
 		if not String(q.m).begins_with("house") and not q.m in ["farm", "store", "saloon", "hotel"]: continue
 		var hw: float = B[q.m][0]; var hd: float = B[q.m][1]; var f: Transform3D = q.t; var home: bool = String(q.m).begins_with("house") or q.m == "farm"; var y0: float = f.origin.y; var ok := true; var hi := -1e9; var lo := 1e9
 		for a in 4: for b in 4: var w: Vector3 = gr.call(f, lerpf(-hw, hw, a / 3.0), -hd - .6 - b * 2.2); hi = maxf(hi, w.y); lo = minf(lo, w.y); ok = ok and free.call(w, q, .8)
@@ -64,7 +65,7 @@ static func make(world, id: String, t: Dictionary, B: Dictionary, rng: RandomNum
 			if free.call(p, q, 1.2):
 				var o := Transform3D(f.basis, p - Vector3(0, .15, 0)); Street.box(st, o, Vector3(0, 1.1, 0), Vector3(1.2, 2.2, 1.25), 15.0); var ro := o * Transform3D(Basis(Vector3.RIGHT, .16), Vector3(0, 2.27, 0)); Street.box(st, ro, Vector3.ZERO, Vector3(1.5, .08, 1.6), 13.0); Street.box(st, o, Vector3(0, 1.0, .64), Vector3(.72, 1.75, .05), 5.0, .7); Street.box(st, o, Vector3(.26, 1.0, .68), Vector3(.05, .12, .04), 16.0); Street.box(st, o, Vector3(0, 1.62, .67), Vector3(.16, .16, .02), 9.0); Solid.add(id, o, -.62, -.65, .62, .65, -.2, 2.3); taken.append(p)
 	# the well: small places have one by the road
-	if t.size < 2:
+	var end: bool = S.at >= t.b.size(); if t.size < 2 and end:
 		for k in 16:
 			var w: Vector3 = gr.call(t.base, lerpf(t.x0 - 2.0, t.x1 + 2.0, rng.randf()), zs + (7.8 if k % 2 else -7.8)); if not free.call(w, null, 1.7): continue
 			var o := Transform3D(t.base.basis, w)
@@ -73,7 +74,7 @@ static func make(world, id: String, t: Dictionary, B: Dictionary, rng: RandomNum
 			for e in [-1.0, 1.0]: Street.post(st, o, Vector3(e * .98, -.2, 0), 2.35, .06, 5.0); Street.box(st, o * Transform3D(Basis(Vector3.RIGHT, e * .62), Vector3(0, 2.28, e * .42)), Vector3.ZERO, Vector3(2.5, .05, 1.06), 13.0)
 			logs(st, o * Vector3(-.95, 1.35, 0), o * Vector3(.95, 1.35, 0), .09, 15.0); bar(sm, o * Vector3(.1, 1.35, .09), o * Vector3(.1, .95, .095), .02, .02, 18.0); bar(sm, o * Vector3(1.02, 1.35, 0), o * Vector3(1.22, 1.35, 0), .03, .03, 16.0); Street.box(sm, o, Vector3(1.22, 1.2, 0), Vector3(.03, .33, .03), 16.0); Street.post(sm, o, Vector3(.1, .68, .1), .28, .12, 5.0); Solid.add(id, o, -1.0, -.95, 1.0, .95, -.3, 1.9); taken.append(w); break
 	# the board with the name, where the road comes in
-	for e in [-1.0, 1.0]:
+	for e in ([-1.0, 1.0] if end else []):
 		var x: float = (t.x0 - 11.0) if e < 0 else (t.x1 + 13.0); var z: float = zs - 5.6 * e; var w: Vector3 = gr.call(t.base, x, z); if L.any(func(q): var k: Vector3 = q.t.affine_inverse() * w; return absf(k.x) < B[q.m][0] + 1.5 and absf(k.z) < B[q.m][1] + B[q.m][3] + 1.5) or Solid.trunk(w.x, w.z, .8): continue
 		var o := Transform3D(t.base.basis * Basis(Vector3.UP, PI / 2 * e), w); var nm: String = String(t.name); var wd := clampf(nm.length() * .20 + .4, 1.5, 3.2)
 		for s in [-1.0, 1.0]: Street.post(st, o, Vector3(s * (wd * .5 - .12), -.3, 0), 2.45, .06, 5.0)
@@ -82,5 +83,5 @@ static func make(world, id: String, t: Dictionary, B: Dictionary, rng: RandomNum
 		for s in 2: var lb := Label3D.new(); lb.text = nm.to_upper(); lb.font = load("res://fonts/slab.woff2"); lb.font_size = 64; lb.outline_size = 0; lb.modulate = Color(.13, .07, .04); lb.shaded = true; lb.double_sided = false; lb.pixel_size = .0042; lb.transform = o * Transform3D(Basis(Vector3.UP, PI * s), Vector3(0, 1.72, .04 if s == 0 else -.04)); lb.visibility_range_end = 60.0; lb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; out.append(lb)
 	for q in [[st, 190.0], [sm, 80.0]]:
 		var me: ArrayMesh = q[0].commit(); if me == null or me.get_surface_count() == 0: continue
-		var m := MeshInstance3D.new(); m.mesh = me; m.material_override = Kit.outer; m.visibility_range_end = q[1] + (t.x1 - t.x0) * .5; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.set_instance_shader_parameter("lit", 1.0); m.set_instance_shader_parameter("body", Color(.44, .12, .10)); m.set_instance_shader_parameter("livery", Color(.24, .34, .46)); out.append(m)
+		var m := MeshInstance3D.new(); m.mesh = me; m.material_override = Kit.outer; m.visibility_range_end = q[1] + me.get_aabb().size.length() * .4; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.set_instance_shader_parameter("lit", 1.0); m.set_instance_shader_parameter("body", Color(.44, .12, .10)); m.set_instance_shader_parameter("livery", Color(.24, .34, .46)); out.append(m)
 	return out

@@ -112,7 +112,9 @@ func update(dt: float, cam: Vector3, fast := false) -> void:
 			if v.left.is_empty():
 				if not v.get("st", false): v.st = true; _station(id, v)
 				v.wait = v.get("wait", 0) + 1; if world.land != null and not world.KINDS.has(id) and ((v.wait % 12 != 0 and not fast) or not world.land.firm(T[id])): n += 1; break      # the street is laid when the ground is there
-				v.extra = false; _extras(id, v); break
+				if not v.get("laid", false): v.laid = true; _extras(id, v)
+				elif _yards(id, v): v.extra = false
+				break
 			_build(id, v, v.left.pop_front())
 		if not fast and n <= 0: break
 func redo(id: String) -> void:
@@ -177,6 +179,18 @@ func _station(id: String, v: Dictionary) -> void:      # seen from far off, so i
 		var tf := func(o: float) -> Transform3D: return world._level(land_frame(id, o)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 		var wt := _thing(v, "watertower", tf.call(92.0), 1100.0); world.spouts[id] = wt.find_child("spout", true, false); _thing(v, "coalstage", tf.call(-82.0), 1100.0); Solid.add(id, tf.call(92.0), -2.4, -6.9, 2.4, -1.9, -1, 9); Solid.add(id, tf.call(-82.0), -3.7, -7.6, 8.2, -2.1, -1, 9)
 		if t.kind == "port": _harbour(id, v)
+func _yards(id: String, v: Dictionary) -> bool:      # five houses a frame, so that nothing stutters as you ride in. true when all is done
+	var t: Dictionary = T[id]; if not v.has("yd"): v.yd = {at = 0, taken = []}
+	var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + 11 + v.yd.at; var end: bool = v.yd.at + 5 >= t.b.size()
+	for q in Yards.make(world, id, t, B, rng, func(q): return stands(id, q), v.yd, 5): add_child(q); v.nodes.append(q)
+	if not end: return false
+	var used := []
+	if t.kind in ["farm", "cattle", "rest", "market"]: for i in (9 if t.kind == "cattle" else 4):
+		var cx: float = t.x0 - 30.0 - rng.randf() * 44.0; var cz: float = t.zs + 32.0 + rng.randf() * 34.0; if used.any(func(u): return Vector2(u[0] - cx, u[1] - cz).length() < 3.4): continue
+		var cw: Vector3 = t.base * Vector3(cx, 0, cz); if Solid.hit(cw.x, cw.z, 1.6, world.height(cw.x, cw.z)) != -INF: continue
+		used.append([cx, cz, 1.6]); var c := prop("cow"); c.transform = Transform3D(t.base.basis * Basis(Vector3.UP, rng.randf() * TAU), Vector3(cw.x, world.height(cw.x, cw.z), cw.z)); add_child(c); v.nodes.append(c); var bb: AABB = c.get_meta("box"); Solid.add(id, c.transform, -bb.size.x * .4, -bb.size.z * .45, bb.size.x * .4, bb.size.z * .45, 0, 1.45)
+	for n in v.nodes: for q in n.find_children("*", "GeometryInstance3D", true, false): if q.visibility_range_end == 0.0: q.visibility_range_end = 420.0
+	return true
 func _extras(id: String, v: Dictionary) -> void:
 	var t: Dictionary = T[id]; var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + 3; var g := func(x: float, z: float, r: float) -> Transform3D: var w: Vector3 = t.base * Vector3(x, 0, z); return Transform3D(t.base.basis * Basis(Vector3.UP, r), Vector3(w.x, world.height(w.x, w.z), w.z))
 	var used := []
@@ -204,16 +218,10 @@ func _extras(id: String, v: Dictionary) -> void:
 	for k in (2 if t.size > 1 else 1):
 		var n: String = ["wagon", "carriage"][k]; var c: Vector2 = place.call(2.8, 3.4, 3.2); if c == Vector2.INF: continue
 		var w := prop(n); w.transform = lie.call(c.x, c.y, PI / 2, .7, 1.2); add_child(w); v.nodes.append(w); var bb: AABB = w.get_meta("box"); Solid.add(id, w.transform, -bb.size.x * .46, -bb.size.z * .48, bb.size.x * .46, bb.size.z * .48, 0, bb.size.y)
-	for q in Yards.make(world, id, t, B, rng, func(q): return stands(id, q)): add_child(q); v.nodes.append(q)
-	if t.kind in ["farm", "cattle", "rest", "market"]: for i in (9 if t.kind == "cattle" else 4):
-		var cx: float = t.x0 - 30.0 - rng.randf() * 44.0; var cz: float = t.zs + 32.0 + rng.randf() * 34.0; if used.any(func(u): return Vector2(u[0] - cx, u[1] - cz).length() < 3.4): continue
-		var cw: Vector3 = t.base * Vector3(cx, 0, cz); if Solid.hit(cw.x, cw.z, 1.6, world.height(cw.x, cw.z)) != -INF: continue
-		used.append([cx, cz, 1.6]); var c := prop("cow"); c.transform = g.call(cx, cz, rng.randf() * TAU); add_child(c); v.nodes.append(c); var bb: AABB = c.get_meta("box"); Solid.add(id, c.transform, -bb.size.x * .4, -bb.size.z * .45, bb.size.x * .4, bb.size.z * .45, 0, 1.45)
 	var fs := Street.footing(t, B, func(q): return stands(id, q)); add_child(fs); v.nodes.append(fs)
 	for q in t.b: if q.m == "stable": for k in 2:      # somebody's horses in the stalls
 		var ho := Horse.make(["bay", "grey", "chestnut", "black"][(hash(id) + k * 3) % 4] if Horse.COATS.has("bay") else Horse.COATS.keys()[k], false); add_child(ho); v.nodes.append(ho); var sd := 1.0 if k else -1.0; ho.transform = q.t * Transform3D(Basis(Vector3.UP, -sd * PI / 2), Vector3(sd * 4.35, .1, [1.82, -1.82][k])); ho.idle = k * 11.0; ho.mesh.visibility_range_end = 40.0
 	if t.rail or t.has("sbase"): var sp := Street.steps(t.get("sbase", t.base)); add_child(sp); v.nodes.append(sp)
-	for n in v.nodes: for q in n.find_children("*", "GeometryInstance3D", true, false): if q.visibility_range_end == 0.0: q.visibility_range_end = 420.0
 # ---------- the saloon's swing doors: pushed open by whoever walks through, then they swing to and fro until they hang still
 var swings: Array = []       # [building, left leaf, right leaf, angle, speed, side it was pushed from, town]
 func doors(dt: float, who: Array) -> void:        # who = where people stand near here
