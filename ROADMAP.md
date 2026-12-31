@@ -1,5 +1,19 @@
 # Roadmap
 
+## Built so far (0.5.0, 31 Dec)
+- Real ground everywhere, 40 places, joined main lines, own lines by stakes with tunnels and trestles, landowners and the law
+- Town life: saloon, store, stable, hotel, church, houses, businesses, warehouse trade, fishing, cards, horse
+- About 170 people with nature, wants, memories and ties; marriage, children, going on as somebody else; tested for 100 years
+- First hour with the father's debt and Rosalind; choosing a face, a name and a gift; slow clock
+- Three engine types built to order; hired drivers; second engines
+- 554 spoken lines in 18 voices, plus Amos and the station people
+
+## Not built yet
+- Sidings and yard jobs, wagons to buy, lease and lend; tolls; the big company's shares; rivals squeezing towns; alliances
+- Schooling and work of the children beyond age and mood; the father staying as a full character after the change
+- Building a house with a builder; own factory with a product; own port
+- Later ages: motor cars, diesel. Far more spoken lines
+
 ## The story: a climb
 1. Fireman or hired driver for another company: wages, orders, learning the trade, a name
 2. Owner of one tired engine, from savings and a small loan
