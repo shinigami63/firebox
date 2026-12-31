@@ -56,10 +56,11 @@ func _ready():
 					for vv in g.tr.con.veh: vv.s += of
 					g.view = q[1]; g.orbit = Vector2(2.4, .25); g.world.update(1.0, g.tr.loco_tf().origin, 9999); await get_tree().create_timer(1.0).timeout; await shot("at %d" % int(q[0]))
 				var br: Array = g.world.land.lines[id].bridges; var bb: Array = br[-1]
+				for s in range(int(bb[0]) - 48, int(bb[1]) + 60, 12): var hf: Transform3D = g.world.land.frame(id, s); print("HH ", s, " rail ", snappedf(hf.origin.y, .1), " land ", snappedf(g.world.land.height(hf.origin.x, hf.origin.z), .1), " wh ", snappedf(g.world.height(hf.origin.x, hf.origin.z), .1), " side ", snappedf(g.world.height(hf.origin.x + hf.basis.z.x * 60, hf.origin.z + hf.basis.z.z * 60), .1))
 				for sd in [[60.0, 0.3], [-30.0, 0.9]]:
 					var bf: Transform3D = g.world.land.frame(id, lerpf(bb[0], bb[1], sd[1])); var cp: Vector3 = bf.origin + bf.basis.z * sd[0] - bf.basis.x * 40.0; cp.y = maxf(g.world.height(cp.x, cp.z) + 3.0, bf.origin.y - 14.0)
-					var c := Camera3D.new(); add_child(c); c.far = 4000; c.global_position = cp; c.look_at(bf.origin - Vector3(0, 5, 0)); c.current = true; g.hud.visible = false; await get_tree().create_timer(.5).timeout; c.current = true; await shot("side"); c.queue_free()
-				var tm: Transform3D = g.world.land.frame(id, tt[0] + 30.0); var c2 := Camera3D.new(); add_child(c2); c2.global_position = tm.origin + Vector3(0, 2.4, 0); c2.look_at(tm.origin + tm.basis.x * 40 + Vector3(0, 2.4, 0)); c2.current = true; await get_tree().create_timer(.5).timeout; c2.current = true; await shot("tun")
+					g.world.update(1.0, cp, 9999); var c := Camera3D.new(); add_child(c); c.far = 4000; c.global_position = cp; c.look_at(bf.origin - Vector3(0, 5, 0)); c.current = true; g.hud.visible = false; await get_tree().create_timer(.5).timeout; c.current = true; await shot("side"); c.queue_free()
+				var tn0: Array = g.world.land.lines[id].tunnels[0]; var tm: Transform3D = g.world.land.frame(id, tn0[0] + 30.0); var c2 := Camera3D.new(); add_child(c2); c2.global_position = tm.origin + Vector3(0, 2.4, 0); c2.look_at(tm.origin + tm.basis.x * 40 + Vector3(0, 2.4, 0)); g.world.update(1.0, tm.origin, 9999); c2.current = true; await get_tree().create_timer(.5).timeout; c2.current = true; await shot("tun")
 				print("route ", g.world.route, " s ", g.tr.s_front(), " next ", g.next_station())
 			"note": g.pages.notebook(); await shot("note"); g.pages.notebook("news"); await shot("news"); g.ui.close()
 	print("DONE"); get_tree().quit()

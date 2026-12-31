@@ -44,7 +44,7 @@ func _box(st: SurfaceTool, a: Vector3, b: Vector3, w: float, h: float, up := Vec
 	for f in [[y, z, h, w], [-y, -z, h, w], [z, -y, w, h], [-z, y, w, h]]:
 		var o: Vector3 = f[0] * f[2] * .5; var s: Vector3 = f[1] * f[3] * .5; st.set_normal(f[0]); for q in [a + o - s, a + o + s, b + o + s, a + o - s, b + o + s, b + o - s]: st.add_vertex(q)
 func _trestle(id: String, a: float, b: float) -> Array:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_color(Color(.85, 5.5 / 32.0, 0)); var n := maxi(1, int(roundf((b - a) / 6.0))); var pr := []
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_color(Color(.85, 15.5 / 32.0, 0)); var n := maxi(1, int(roundf((b - a) / 6.0))); var pr := []
 	for i in n + 1:
 		var t: Transform3D = world._level(world.land.frame(id, a + (b - a) * i / n)); var top: float = t.origin.y - .95; var foot := []
 		for z in [-3.6, -1.1, 1.1, 3.6]:
