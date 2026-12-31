@@ -102,8 +102,9 @@ func update(dt: float, at: Vector3) -> void:
 	var T: Dictionary = game.world.towns.town(t); var want: int = 0 if h < 6.2 or h > 23.0 else clampi(int(game.st.life.D.t[t].pop / 130.0) + 1, 1, maxi(1, most - nodes.size() - 2)); want = mini(want, 5)
 	if walkers.size() > want + 1: var w = walkers.pop_back(); w.queue_free()
 	elif walkers.size() < want:
-		var wm: String = CROWD[(walkers.size() * 5 + hash(t)) % CROWD.size()]; if not Folk.ready_for(wm): return
-		var f := Folk.make(wm, "idle"); add_child(f); walkers.append(f); f.position = _way(T); f.set_meta("in", false); f.set_tint([Color(1, 1, 1), Color(.8, .84, 1), Color(1, .9, .8), Color(.86, .95, .86)][randi() % 4]); f.speed = randf_range(1.0, 1.45)
+		var wm: String = CROWD[(walkers.size() + absi(hash(t))) % CROWD.size()]; for tr in CROWD.size(): if walkers.any(func(q): return q.who == wm): wm = CROWD[(CROWD.find(wm) + 1) % CROWD.size()]
+		if not Folk.ready_for(wm): return
+		var f := Folk.make(wm, "idle"); f.pose = "clasp" if wm in ["lady", "rose", "grace"] else ("hip" if wm in ["stan", "elias"] else "side"); add_child(f); walkers.append(f); f.position = _way(T); f.set_meta("in", false); f.set_tint([Color(1, 1, 1), Color(.8, .84, 1), Color(1, .9, .8), Color(.86, .95, .86)][randi() % 4]); f.speed = randf_range(1.0, 1.45)
 		var sal := _b(T, ["saloon"], hash(t)); if h > 18.2 and sal.size() and walkers.size() < 5: var c: Array = SEATS[(walkers.size() * 4 + int(game.st.d.day)) % SEATS.size()]; f.play("idle2" if walkers.size() % 2 else "talk2"); _put(f, [sal.t * Vector3(c[0], .45, c[1]), sal.t.basis.get_euler().y + c[2], true, true])
 		else: _go(f, T)
 func _way(T: Dictionary) -> Vector3: var p: Vector3 = T.base * Vector3(lerpf(T.x0, T.x1, randf()), 0, T.zs + (randf_range(3.6, 4.8) * (1 if randf() < .5 else -1))); p.y = game.world.height(p.x, p.z); return p
