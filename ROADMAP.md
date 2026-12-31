@@ -85,3 +85,5 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - The company can be inherited (a son or whoever) and the player goes on building as the heir.
 - Direction: as much a life simulator as a train simulator, or more.
 - Proposed, not agreed yet: heir shaped by how he was raised; heir can be a daughter or an apprentice; heir inherits debts and reputation too; diesel arrives in the second generation and steam ends with it.
+- Steam never gets forced out: it is his company, he drives what he wants. Diesel can be developed later in the game, maybe electric too.
+- No rush between ages. Open: how years pass (steady clock, or slow days plus skips the player chooses; the second was proposed).
