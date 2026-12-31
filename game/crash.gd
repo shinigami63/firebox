@@ -36,7 +36,7 @@ func _ground() -> void:
 	var W := [-46.0, -32.0, -22.0, -15.0, -10.0, -7.0, -5.0, -3.6, -2.9, -1.7, 0.0, 1.7, 2.9, 3.6, 5.0, 7.0, 10.0, 15.0, 22.0, 32.0, 46.0]; var B := {-2.9: -.95, -1.7: -.235, 0.0: -.215, 1.7: -.235, 2.9: -.95}; var rows := []; var a: float = tr.con.veh[-1].s - dir * 12.0; var n := int((absf(a - s0) + 110.0) / 2.5)
 	for i in n:
 		var s: float = a + dir * i * 2.5; var f: Transform3D; var past := 0.0; if s < 2.0 or s > track.length - 2.0: past = absf(s - clampf(s, 2.0, track.length - 2.0))
-		f = track.frame(clampf(s, 2.0, track.length - 2.0), 1); f.origin += f.basis.x * past * (1.0 if s > 2.0 else -1.0); var r := []; var tn: bool = world.in_tunnel(s) > 0.02; var br: bool = s > world.info.bridge[0] and s < world.info.bridge[1]
+		f = track.frame(clampf(s, 2.0, track.length - 2.0), 1); f.origin += f.basis.x * past * (1.0 if s > 2.0 else -1.0); var r := []; var tn: bool = world.in_tunnel(s) > 0.02; var br: bool = world.info.bridges.any(func(w): return s > w[0] and s < w[1])
 		for w in W:
 			var p: Vector3 = f.origin + f.basis.z * w; var h: float = world.height(p.x, p.z)
 			if B.has(w): h = f.origin.y + B[w] if (br or tn) else maxf(h, f.origin.y + B[w])

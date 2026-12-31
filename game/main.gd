@@ -70,21 +70,21 @@ func _ready() -> void:
 	world = World.new(); add_child(world); world.day = int(st.d.day); world.hour = float(st.d.hour)
 	await world.build(func(t, f): splash.set_p(t, f); await get_tree().process_frame; await get_tree().process_frame)
 	tr = Train.new(); add_child(tr); tr.setup(world); sound = Sound.new(); add_child(sound); sound.setup(tr, world)
-	cam = Camera3D.new(); cam.far = 9500; cam.near = .08; cam.fov = 62; add_child(cam); cam.make_current()
+	cam = Camera3D.new(); cam.far = 26000; cam.near = .08; cam.fov = 62; add_child(cam); cam.make_current()
 	voice = AudioStreamPlayer.new(); voice.bus = "Voice"; add_child(voice); voice.finished.connect(_voice_done)
 	var hl := CanvasLayer.new(); hl.layer = 2; add_child(hl); hud = Hud.new(); hud.tr = tr; hud.world = world; hud.game = self; hl.add_child(hud); hud.pressed.connect(_press); hud.visible = false
 	ui = Ui.new(); ui.game = self; add_child(ui); foot = load("res://game/foot.gd").new(); add_child(foot); foot.setup(self); traffic = load("res://game/traffic.gd").new(); add_child(traffic); traffic.setup(self); crowd = load("res://game/crowd.gd").new(); add_child(crowd); crowd.game = self; quality(int(st.d.quality)); st.apply(tr.steam); tr.livery = LIVERY[int(st.d.livery)]; _stand(); world.update(1.0, tr.loco_tf().origin, 9999); await get_tree().process_frame; await get_tree().process_frame
 	await _warm(); splash.done(); to_title(false); ui.root.modulate.a = 0.0; var tw := create_tween(); tw.tween_interval(.6); tw.tween_property(ui.root, "modulate:a", 1.0, .5); _probe()
 func _warm() -> void:
 	splash.set_p("Raising steam", .92); var keep := world.hour; tr.steam.psi = 165.0; tr.steam.chest = 60.0; tr.whistle = true; tr.steam.safety = true; hud.visible = true; mode = "warm"
-	var spots := [[330.0, 11.0], [2700.0, 11.0], [2950.0, 18.4], [world.info.stations[1].s, 11.0], [7300.0, 11.0], [world.info.tunnel[0] - 60.0, 22.0], [world.info.tunnel[0] + 40.0, 11.0], [world.info.stations[2].s, 11.0], [330.0, keep]]
+	var spots := [[station("millbrook").s, 11.0], [world.off + 2700.0, 11.0], [world.off + 2950.0, 18.4], [station("pinegate").s, 11.0], [world.off + 7300.0, 11.0], [world.info.tunnel[0] - 60.0, 22.0], [world.info.tunnel[0] + 40.0, 11.0], [station("highcrag").s, 11.0], [station(st.d.at).s, keep]]
 	for i in spots.size():
 		world.set_time(spots[i][1], true)
 		for a in [0.0, 2.1, 4.2]:
 			var t: Transform3D = world.at_track(spots[i][0], Vector3(0, 4.0, 3.2)); cam.global_transform = Transform3D(t.basis * Basis(Vector3.UP, a), t.origin); world.update(1.0, t.origin, 9999); tr.animate(.03); tr.place(); await get_tree().process_frame; await get_tree().process_frame
 		splash.set_p("Raising steam", .92 + .08 * i / spots.size())
 	# people and rooms too, so nobody appears with a hitch the first time
-	foot.base = world._level(world.at_track(world.info.stations[0].s)); foot._people()
+	foot.base = world._level(world.at_track(station(st.d.at).s)); foot._people()
 	for v in [[Vector3(-6, 2.2, 10.0), Vector3(-6, 1.8, 14)], [Vector3(-12.4, 2.2, 10.5), Vector3(-12.4, 1.8, 14.3)], [Vector3(0, 2.2, 10.0), Vector3(.3, 1.8, 14)], [Vector3(9, 2.2, 4.0), Vector3(11, 1.6, 6.3)], [Vector3(-9, 2.2, 5.0), Vector3(-11, 1.6, 7)]]:
 		cam.global_transform = foot.base * Transform3D(Basis(), v[0]).looking_at(v[1], Vector3.UP); for f in foot.folk.values(): f.visible = true
 		world.update(1.0, cam.global_position, 9999); await get_tree().process_frame; await get_tree().process_frame
@@ -96,8 +96,11 @@ func _probe() -> void:
 
 # ---------- places
 func station(id: String) -> Dictionary: 
-	for q in world.info.stations: if q.id == id: return q
-	return world.info.stations[0]
+	var h := {}
+	for q in world.info.stations:
+		if q.id == id: return q
+		if q.id == "millbrook": h = q
+	return h
 func tare(k: String) -> float: return Train.SPEC[k].tare / 1000.0
 func next_station() -> Dictionary:
 	var s: float = tr.s_front() + 2.0 * tr.dir(); var j = st.d.job
@@ -111,7 +114,9 @@ func town_at(s: float) -> bool:
 	return false
 func limit_at(s: float) -> int:
 	if town_at(s): return 30
-	if (s > 6900 and s < 8400) or (s > world.info.tunnel[0] - 60 and s < world.info.tunnel[1] + 60) or (s > world.info.bridge[0] - 40 and s < world.info.bridge[1] + 40): return 45
+	if s > world.off + 6900 and s < world.off + 8400: return 45
+	for w in world.info.tunnels: if s > w[0] - 60 and s < w[1] + 60: return 45
+	for w in world.info.bridges: if s > w[0] - 40 and s < w[1] + 40: return 45
 	if curve_slow.is_empty(): for i in int(world.track.length / 20.0) + 2: curve_slow.append(world.track.curve_at(clampf(i * 20.0, 21.0, world.track.length - 21.0)) > .00205)
 	return 45 if curve_slow[clampi(int(s / 20.0), 0, curve_slow.size() - 1)] else 60
 func _class_of(i: int) -> String:      # first class rides in front, away from the smoke of nothing at all
@@ -125,7 +130,7 @@ func _stand(job = null, d := 1) -> void:
 	var sec := int(job.get("second", -1)) if job != null else -1; if sec >= st.d.fleet.size(): sec = -1
 	if sec >= 0: kinds += [{kind = "loco"}, {kind = "tender"}]
 	if job != null: d = 1 if job.up else -1; for i in int(job.cars): kinds.append({kind = st.GOODS[job.g].car, load = job.t * 1000.0, g = job.g if job.g != "people" else _class_of(i)})
-	elif q.id == "highcrag": d = -1
+	elif q.id in ["highcrag", "spa"]: d = -1
 	tr.make(kinds, q.s + 34.0 * d, d); if sec >= 0: tr.set_second(float(st.d.fleet[sec].cond), LIVERY[int(st.d.fleet[sec].livery)])
 	tr.steam.slip = 0; prev_s = tr.s_front()
 
@@ -432,8 +437,8 @@ func _rules(dt: float) -> void:
 	elif s.psi < 72 and s.regulator > .3: say("psi_low")
 	elif off > -900 and off < -300 and v > 4: say("approach")
 	elif ahead > .015 and g < .008 and v > 3: say("hill")
-	elif (world.info.tunnel[0] - p) * d > 0 and d > 0 and world.info.tunnel[0] - p < 170 and v > 1 or (d < 0 and p - world.info.tunnel[1] > 0 and p - world.info.tunnel[1] < 170 and v > 1): say("tunnel")
-	elif d > 0 and absf(p - world.info.bridge[0] + 60) < 40 and v > 1 or (d < 0 and absf(p - world.info.bridge[1] - 60) < 40 and v > 1): say("bridge")
+	elif _ahead(world.info.tunnels, p, d, 170.0) and v > 1: say("tunnel")
+	elif _ahead(world.info.bridges, p, d, 110.0) and v > 1: say("bridge")
 	elif world.night > .5 and world.hour > 19 and not said.has("night"): say("night")
 	elif s.hot > .72: say("v_hot2")
 	elif s.hot > .38: say("v_hot")
@@ -447,6 +452,9 @@ func _rules(dt: float) -> void:
 	stall_t = stall_t + dt if (absf(v) < .3 and s.regulator > .6 and s.brake_cyl < .1 and absf(s.reverser) > .5 and g > .008) else maxf(0, stall_t - dt); if stall_t > 9.0: say("stall")
 	_teach(dt, v, kmh); save_t += dt; if save_t > 20.0: save_t = 0; _keep()
 	prev_s = p; shake = maxf(shake, absf(tr.con.jolt) * .02)
+func _ahead(W: Array, p: float, d: int, r: float) -> bool:
+	for w in W: var a: float = (w[0] - p) if d > 0 else (p - w[1]); if a > 0 and a < r and w[1] - w[0] > 30.0: return true
+	return false
 func hud_note(t: String) -> void:
 	st.note(t)
 	if mode == "drive": hud.say(t, 4.0)

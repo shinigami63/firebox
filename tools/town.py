@@ -11,7 +11,7 @@ def wall(p,ax,c,a0,a1,z0,z1,holes,mat,t=.16,inner=None):      # a wall with real
             if any(h[0]<um<h[1] and h[2]<vm<h[3] for h in holes): continue
             q=((um,c,vm),(u1-u0,t,v1-v0)) if ax=='x' else ((c,um,vm),(t,u1-u0,v1-v0)); p.box(q[0],q[1],mat)
 def siding(p,ax,c,a0,a1,z0,z1,sg,mat='cream',step=.2,holes=()):     # clapboards: every board throws its own small shadow
-    n=int((z1-z0)/step)
+    n=max(1,round((z1-z0)/step))
     for k in range(n):
         z=z0+(k+.5)*(z1-z0)/n; segs=[(a0,a1)]
         for h in holes:
@@ -283,7 +283,7 @@ def windpump():
         for a,b in((1,1),(1,-1),(-1,-1),(-1,1)): c,e=(b,-a); p.cyl((a*r,b*r,z),(c*r,e*r,z),.03,'wood',5); p.cyl((a*r2,b*r2,z2),(c*r,e*r,z),.02,'wood',5)
     p.cyl((0,0,.0),(0,0,H),.03,'iron',6); p.lathe([(0,0),(0,1.3),(.05,1.32),(.7,1.32),(.7,1.26),(.1,1.26),(.1,0)],(2.6,0,0),(0,0,1),'wood',22); p.lathe([(.58,1.26),(.58,0)],(2.6,0,0),(0,0,1),'glass',22); p.tube([(0,0,1.0),(1.0,0,1.0),(1.7,0,.9)],.035,'iron',6)
     R_=Part('fan',(0,-.5,H+.3),None); p.box((0,.7,H+.3),(.05,2.0,.08),'iron'); p.poly([(0,1.2,H+.0),(0,2.4,H-.2),(0,2.4,H+.9),(0,1.2,H+.6)],(.03,0,0),'red'); p.box((0,0,H+.3),(.25,.7,.25),'iron',.03)
-    for k in range(18): a=2*math.pi*k/18; c,s=math.cos(a),math.sin(a); u=V((c,0,s)); t=V((-s,0,c)); o=V((0,-.5,H+.3)); q=[o+u*.4-t*.05,o+u*.4+t*.05+V((0,.05,0)),o+u*1.35+t*.17+V((0,.12,0)),o+u*1.35-t*.17-V((0,.02,0))]; R_._add([tuple(x) for x in q],[(0,1,2,3)],'steel')
+    for k in range(18): a=2*math.pi*k/18; c,s=math.cos(a),math.sin(a); u=V((c,0,s)); t=V((-s,0,c)); o=V((0,-.5,H+.3)); q=[o+u*.4-t*.05,o+u*.4+t*.05+V((0,.05,0)),o+u*1.35+t*.17+V((0,.12,0)),o+u*1.35-t*.17-V((0,.02,0))]; R_._add([tuple(x) for x in q],[(0,1,2,3),(3,2,1,0)],'steel')
     for r in(.7,1.2): R_.tube([(math.cos(2*math.pi*k/24)*r,-.48,H+.3+math.sin(2*math.pi*k/24)*r) for k in range(25)],.012,'iron',4)
     return finish([p,R_],O+'windpump.glb',samples=12,dist=2)
 def farm():

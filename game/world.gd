@@ -106,6 +106,11 @@ func _country() -> void:
 	for q in J.north: st.append({id = q.id, name = q.name, s = float(q.s) + off + home_len})
 	info.stations = st; info.works = []
 	for id in ["south", "north"]: for k in ["tunnels", "bridges"]: for t in land.lines[id][k]: var o := 0.0 if id == "south" else off + home_len; info.works.append([k, t[0] + o, t[1] + o])
+	_place("buffer", at_track(6.0, Vector3.ZERO)); _place("buffer", at_track(track.length - 6.0, Vector3.ZERO, true))
+	info.tunnels = [info.tunnel]; info.bridges = [info.bridge]
+	for w in info.works: (info.tunnels if w[0] == "tunnels" else info.bridges).append([w[1], w[2]])
+	var KO := {}; for q in land.info.places: KO[q.id] = q.kind
+	load("res://game/state.gd").kind_of = KO
 
 func _sky() -> void:
 	env = Environment.new(); var sky := Sky.new(); sky_mat = ShaderMaterial.new(); sky_mat.shader = load("res://shaders/sky.gdshader"); sky.sky_material = sky_mat; sky.radiance_size = Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -293,7 +298,6 @@ func _props() -> void:
 	var mine := _level(at_track(info.stations[2].s + 30.0, Vector3(9.0, 0, -4.6 - 14.0))); mine.origin.y -= .3; _lit(_place("mine", mine, .5))
 	_place("portal", _level(at_track(info.tunnel[0]))); _place("portal", _level(at_track(info.tunnel[1], Vector3.ZERO, true))); _tunnel()
 	var bo: Array = JSON.parse_string(FileAccess.get_file_as_string("res://world/bridge.json")); _place("bridge", Transform3D(Basis(), Vector3(bo[0], bo[1], bo[2])), .2)
-	_place("buffer", at_track(6.0, Vector3.ZERO)); _place("buffer", at_track(track.length - 6.0, Vector3.ZERO, true))
 	# telegraph line and fences
 	for f in [["pole", 48.0, 6.2, 420.0], ["fence", 4.0, 12.5, 150.0]]:
 		var mesh := Kit.mesh_of(f[0]); var xs: Array = []; var s: float = 30.0
@@ -374,6 +378,7 @@ func update(dt: float, cam: Vector3, budget := 2) -> void:
 	cam_pos = cam; RenderingServer.global_shader_parameter_set("g_cam", cam); var sp: float = grass.get_meta("sp"); var o := Vector2(roundf(cam.x / sp) * sp, roundf(cam.z / sp) * sp); grass.position = Vector3(o.x, 0, o.y); grass_mat.set_shader_parameter("origin", Vector2.ZERO)
 	for g in signals:
 		var clear: bool = not g.red; g.node.rotation.x = lerpf(g.node.rotation.x, (.75 if clear else 0.0), clampf(dt * 2, 0, 1))
+	env.fog_height = lerpf(env.fog_height, (land.height(cam.x, cam.z) if land else 40.0) - 14.0, 1.0 if dt > .5 else dt * .6)
 	if land: land.update(dt, cam, budget > 100); towns.update(dt, cam, budget > 100)
 	tick -= dt; if tick > 0.0 and cam.distance_to(last_cam) < 9.0: return
 	tick = .12

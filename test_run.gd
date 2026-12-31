@@ -28,8 +28,9 @@ func _ready():
 	g = load("res://game/main.tscn").instantiate(); add_child(g)
 	while g.mode != "title": await get_tree().process_frame
 	g.st.path = "user://test_save.json"; g.set_physics_process(false); g.set_process(false); g.start(true, OS.get_environment("HIRED") == "1"); for i in 60: await get_tree().process_frame
-	for n in 5:
-		var jobs = g.st.d.jobs; var j = jobs[mini(n % 3, jobs.size() - 1)]; var tn = j.cars * (j.t + g.tare(g.st.GOODS[j.g].car)); if j.up and tn > g.st.pull_limit(): j = jobs[0]; tn = j.cars * (j.t + g.tare(g.st.GOODS[j.g].car))
+	for n in int(OS.get_environment("TRIPS") if OS.get_environment("TRIPS") != "" else "5"):
+		var jobs = g.st.d.jobs; var j = jobs[mini(n % 3, jobs.size() - 1)]; var tn = j.cars * (j.t + g.tare(g.st.GOODS[j.g].car)); if OS.get_environment("TO") != "": j = g.st._job("goods", g.station(g.st.d.at), g.station(OS.get_environment("TO").split(",")[n]), RandomNumberGenerator.new()); j.cars = mini(j.cars, 2)
+		elif j.up and tn > g.st.pull_limit(): j = jobs[0]; tn = j.cars * (j.t + g.tare(g.st.GOODS[j.g].car))
 		var r = await drive(j); print("%s %s>%s %d cars %dt pay %d limit %dmin -> %s" % [j.g, j.from, j.to, j.cars, tn, j.pay, j.mins, r]); if not r.arrived: break
 		g.enter_office(); g.ui.close(); g.fill_up(); if g.st.d.cash > 300 and not g.st.d.fireman and n > 2: g.buy("fireman", 120)
 		if g.st.d.cash > 700 and not g.st.has("tubes"): g.buy("tubes", 650)
