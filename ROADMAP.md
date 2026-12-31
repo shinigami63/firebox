@@ -93,3 +93,5 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - Pacing, his requirement: a 1-hour ride must not cost a season, but seasons should still feel real. The clock today (1 game minute per second) is too fast for that.
 - Proposed: 1-hour ride = one working day, season = 6 days (about 6 h), year = about 24 h.
 - 40 years played in full (about 960 h) is ruled out by him as unrealistic. Still torn on how the years pass; favoured proposal: play full years with a gap of about 5 years between them, his choice at each year's end. Can be settled after the first year is playable.
+- Pacing settled: a life of about 190 h is fine with him. Slow days (1-hour ride = one working day), seasons of about 6 h, no time jumps; people age about 5 years per round of seasons, like The Sims. Show season and age, not the exact year. This replaces the 100 h, 200 h and gap ideas above.
+- First slice to propose when he says go: slow clock, name and shape your man, one town done properly (saloon, room, stable), a horse, one village off the rails.
