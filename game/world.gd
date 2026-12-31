@@ -87,9 +87,9 @@ func _home_towns() -> void:     # level the ground under the three home towns be
 	for o in sw: var e: Array = sw[o]; hts[o] = lerpf(e[1] / e[0], hts[o], smoothstep(1.0, 10.0, e[2]))
 	im.generate_mipmaps(); splat = ImageTexture.create_from_image(im); home_pads = towns.home_pads.duplicate()
 var home_pads: Array = []
-func _clear_trees(B: PackedFloat32Array) -> PackedFloat32Array:     # no trees standing in houses and streets
-	for k in B.size() / 16:
-		var o := k * 16; var x := B[o + 3]; var z := B[o + 11]
+func _clear_trees(B: PackedFloat32Array, wd := 16) -> PackedFloat32Array:     # no trees standing in houses and streets
+	for k in B.size() / wd:
+		var o := k * wd; var x := B[o + 3]; var z := B[o + 11]
 		for q in home_pads: if absf(q[0] - x) < q[2] + 2.0 and absf(q[1] - z) < q[2] + 2.0: B[o] = 0; B[o + 2] = 0; B[o + 5] = 0; B[o + 8] = 0; B[o + 10] = 0; break
 	return B
 func wet(x: float, z: float) -> bool:      # too deep to wade
@@ -320,7 +320,7 @@ func _forest() -> void:
 		trees[key] = {nodes = nodes, vis = false, keys = tree_idx[key].keys()}
 	bufs.clear()
 	# rocks
-	var rb := FileAccess.get_file_as_bytes("res://world/rocks.bin").to_float32_array(); var rk := Kit.mesh_of("rock")
+	var rb := _clear_trees(FileAccess.get_file_as_bytes("res://world/rocks.bin").to_float32_array(), 12); var rk := Kit.mesh_of("rock")
 	var rbk := {}
 	for o in range(0, rb.size(), 12):
 		var kk := Vector2i(int(floorf(rb[o + 3] / 128.0)), int(floorf(rb[o + 11] / 128.0))); var pa: PackedFloat32Array = rbk.get(kk, PackedFloat32Array()); pa.append_array(rb.slice(o, o + 12)); rbk[kk] = pa

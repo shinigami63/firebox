@@ -63,26 +63,29 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 	var flat := {}
 	if rail and not world.KINDS.has(id):
 		var xa: float = minf(ends[0], -60.0); var xb: float = maxf(ends[1], 60.0); for q in L: xa = minf(xa, q[1] - q[4][0]); xb = maxf(xb, q[1] + q[4][0])
-		var P := PackedFloat32Array(); var s0: float = xa - 40.0
-		while s0 < xb + 48.0: P.append(prof.call(s0)); s0 += 8.0
-		flat = {id = id, o = base.origin, ux = Vector2(base.basis.x.x, base.basis.x.z).normalized(), x0 = xa - 14.0, x1 = xb + 14.0, z0 = 2.0, z1 = zs + 24.0, s0 = xa - 40.0, p = P, y0 = y0, zs = zs}; flats.append(flat)
+		var P := PackedFloat32Array(); var s0: float = xa - 60.0
+		while s0 < xb + 72.0: P.append(prof.call(s0)); s0 += 8.0
+		flat = {id = id, o = base.origin, ux = Vector2(base.basis.x.x, base.basis.x.z).normalized(), x0 = xa - 26.0, x1 = xb + 36.0, z0 = 2.0, z1 = zs + 24.0, s0 = xa - 60.0, p = P, y0 = y0, zs = zs}; flats.append(flat)
 	var lie := func(x: float, z: float) -> float: var gg: float = ground.call(x, z); return gg if flat.is_empty() else load("res://game/land.gd").graded(flat, x, z, gg)
 	var out := []; var i := 0
 	for q in L + L2:
 		var t := base * Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[1], 0, q[2])); var hw: float = q[4][0]; var hd: float = q[4][1]; var ys := []
 		for c in [[0, 0], [hw, hd], [-hw, hd], [hw, -hd], [-hw, -hd]]: var w := t * Vector3(c[0], 0, c[1]); ys.append(lie.call(w.x, w.z))
 		ys.sort(); if ys[4] - ys[0] > 9.0 and q[0] != "shed": continue        # too steep to build
-		t.origin.y = (lerpf(ys[2], y0, .9) if rail and absf(q[1]) < 125.0 else ys[2]) if absf(q[2] - zs) > 30.0 else lerpf(ys[2], prof.call(q[1]), .8); var nmx := ""; if NAMES.has(q[0]): nmx = NAMES[q[0]][(hash(id) + i) % NAMES[q[0]].size()]
+		t.origin.y = (lerpf(ys[2], y0, .9) if rail and absf(q[1]) < 125.0 else ys[2]) if absf(q[2] - zs) > 30.0 else clampf(lerpf(ys[2], prof.call(q[1]), .8), prof.call(q[1]) - .2, prof.call(q[1]) + .3); var nmx := ""; if NAMES.has(q[0]): nmx = NAMES[q[0]][(hash(id) + i) % NAMES[q[0]].size()]
 		out.append({m = q[0], t = t, name = nmx, r = Vector2(hw, hd).length() + 2.0, i = i, x = q[5] if q.size() > 5 else -1}); i += 1
-	var S := []; var x0: float = ends[0] - 6.0
-	while x0 < ends[1] + 8.0: var w := base * Vector3(x0, 0, zs); S.append(Vector3(w.x, prof.call(x0), w.z)); x0 += 8.0
+	var S := []; var x0: float = ends[0] - 22.0
+	while x0 < ends[1] + 30.0: var w := base * Vector3(x0, 0, zs); S.append(Vector3(w.x, lerpf(prof.call(x0), lie.call(w.x, w.z), smoothstep(4.0, 20.0, maxf(ends[0] - x0, x0 - ends[1] - 8.0))), w.z)); x0 += 8.0      # out at the ends it comes down to the country
 	var n_main := S.size()
 	if rail:       # the way from the station up to the street
 		var z := 20.0
 		while z < zs - 5.0: var w := base * Vector3(0, 0, z); S.append(Vector3(w.x, lerpf(y0, prof.call(0.0), smoothstep(32.0, zs - 8.0, z)), w.z)); z += 8.0
 	for j in 2: for a in range(1, S.size() - 1): if absf(S[a].x - S[a - 1].x) + absf(S[a].z - S[a - 1].z) < 20 and absf(S[a].x - S[a + 1].x) + absf(S[a].z - S[a + 1].z) < 20: S[a].y = (S[a - 1].y + S[a].y * 2.0 + S[a + 1].y) * .25
+	for q in out:      # a house stands at the height of the street before its own door
+		var l: Vector3 = base.affine_inverse() * q.t.origin; if absf(l.z - zs) > 30.0 or n_main < 2 or l.x < ends[0] - 5.0 or l.x > ends[1] + 5.0: continue
+		var u := clampf((l.x - (ends[0] - 22.0)) / 8.0, 0.0, n_main - 1.001); var sy := lerpf(S[int(u)].y, S[int(u) + 1].y, u - int(u)); q.t.origin.y = clampf(q.t.origin.y, sy - .15, sy + .3)
 	T[id] = {id = id, name = nm, kind = kind, size = size, base = base, b = out, rail = rail, street = S, mid = base * Vector3(0, 0, zs * .6), x0 = ends[0], x1 = ends[1], zs = zs}
-	for j in S.size(): home_pads.append([S[j].x, S[j].z, 5.5 if j < n_main else 2.9, S[j].y])      # the lane from the station is narrow, houses stand close beside it
+	for j in S.size(): home_pads.append([S[j].x, S[j].z, (5.5 if j > 1 and j < n_main - 3 else 3.2) if j < n_main else 2.9, S[j].y])      # the lane from the station is narrow, houses stand close beside it
 	for q in out: if q.x < 0 or not on_line(q, out): var B_: Array = B[q.m]; home_pads.append([q.t.origin.x, q.t.origin.z, q.r, q.t.origin.y - .06, B_[0] + .8, B_[1] + .8 + B_[3] * .5, q.t.basis.x.x, q.t.basis.x.z, B_[3] * .5])
 # ---------- putting up what is near
 func update(dt: float, cam: Vector3, fast := false) -> void:
@@ -192,7 +195,9 @@ func _extras(id: String, v: Dictionary) -> void:
 	for k in (2 if t.size > 1 else 1):
 		var n: String = ["wagon", "carriage"][k]; var c: Vector2 = place.call(2.8, 3.4, 3.2); if c == Vector2.INF: continue
 		var w := prop(n); w.transform = lie.call(c.x, c.y, PI / 2, .7, 1.2); add_child(w); v.nodes.append(w); var bb: AABB = w.get_meta("box"); Solid.add(id, w.transform, -bb.size.x * .46, -bb.size.z * .48, bb.size.x * .46, bb.size.z * .48, 0, bb.size.y)
-	if t.kind in ["farm", "cattle", "rest", "market"]: for i in (9 if t.kind == "cattle" else 4): var c := prop("cow"); c.transform = g.call(t.x0 - 30.0 - rng.randf() * 44.0, t.zs + 32.0 + rng.randf() * 34.0, rng.randf() * TAU); add_child(c); v.nodes.append(c); var bb: AABB = c.get_meta("box"); Solid.add(id, c.transform, -bb.size.x * .4, -bb.size.z * .45, bb.size.x * .4, bb.size.z * .45, 0, 1.45)
+	if t.kind in ["farm", "cattle", "rest", "market"]: for i in (9 if t.kind == "cattle" else 4):
+		var cx: float = t.x0 - 30.0 - rng.randf() * 44.0; var cz: float = t.zs + 32.0 + rng.randf() * 34.0; if used.any(func(u): return Vector2(u[0] - cx, u[1] - cz).length() < 3.4): continue
+		used.append([cx, cz, 1.6]); var c := prop("cow"); c.transform = g.call(cx, cz, rng.randf() * TAU); add_child(c); v.nodes.append(c); var bb: AABB = c.get_meta("box"); Solid.add(id, c.transform, -bb.size.x * .4, -bb.size.z * .45, bb.size.x * .4, bb.size.z * .45, 0, 1.45)
 	var fs := Street.footing(t, B, func(q): return stands(id, q)); add_child(fs); v.nodes.append(fs)
 	for q in Street.furnish(world, id, t, B, rng, func(q): return stands(id, q)): add_child(q); v.nodes.append(q)
 	for q in t.b: if q.m == "stable": for k in 2:      # somebody's horses in the stalls

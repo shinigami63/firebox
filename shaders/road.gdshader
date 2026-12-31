@@ -7,7 +7,7 @@ global uniform float g_snow; global uniform float g_wet;
 varying vec3 wp;
 void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)); POSITION.z += 0.00012 * POSITION.w; }
 void fragment(){
-	float hw = COLOR.r * 16.0; float e = hw - abs(UV.y); float n1 = texture(grime, wp.xz * 0.021).r; float n2 = texture(grime, wp.xz * 0.11 + 0.4).g;
+	float hw = COLOR.r * 16.0; float e = min(hw - abs(UV.y), COLOR.g < 0.99 ? COLOR.g * 16.0 - abs(UV.y) * 0.8 : 99.0); float n1 = texture(grime, wp.xz * 0.021).r; float n2 = texture(grime, wp.xz * 0.11 + 0.4).g;
 	if(e + (n1 - 0.5) * 2.6 + (n2 - 0.5) * 1.6 < 0.7) discard;
 	vec3 d = texture(tex, vec3(wp.xz * 0.21, 4.0)).rgb; vec3 g = texture(tex, vec3(wp.xz * 0.41, 3.0)).rgb; float dist = length(VERTEX);
 	float l = dot(mix(d, g, 0.55), vec3(0.34)); vec3 c = l * mix(vec3(1.95, 1.46, 0.99), vec3(1.55, 1.19, 0.85), n1);
