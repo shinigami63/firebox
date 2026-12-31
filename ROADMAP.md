@@ -90,3 +90,6 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - He wants to play through all of it: no skipping months or years. Time flows by itself; sleeping the night is the only jump.
 - Open again because of that: length of a life. 100 h means a winter under 40 min; today's pace (4-day seasons) means about 200 h and a winter of over an hour.
 - Build order idea: steam age first and deep; later ages can arrive as updates before he reaches them.
+- Pacing, his requirement: a 1-hour ride must not cost a season, but seasons should still feel real. The clock today (1 game minute per second) is too fast for that.
+- Proposed: 1-hour ride = one working day, season = 6 days (about 6 h), year = about 24 h.
+- 40 years played in full (about 960 h) is ruled out by him as unrealistic. Still torn on how the years pass; favoured proposal: play full years with a gap of about 5 years between them, his choice at each year's end. Can be settled after the first year is playable.
