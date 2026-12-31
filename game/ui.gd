@@ -232,7 +232,7 @@ func _garage() -> void:
 	for i in game.LIVERY.size():
 		var b := Button.new(); b.custom_minimum_size = Vector2(62, 54); var col: Color = game.LIVERY[i]; b.add_theme_stylebox_override("normal", box(col.linear_to_srgb().lightened(.08), 10, 4 if int(d.livery) == i else 1, D.CREAM if int(d.livery) == i else D.LINE)); b.pressed.connect(func(): game.paint(i)); ph.add_child(b)
 	if game.st.d.ups.size() > 0: var o := []; for u in game.st.UP: if game.st.has(u.id): o.append(u.name)
-	body.add_child(wrapl(lab("Coming in the next updates: more lines and the full engine workshop.", 19, Color(D.CREAM, .45))))
+	body.add_child(wrapl(lab("New engines are built to order at the works in Port Merrow, Crossfield and Iron Gate.", 19, Color(D.CREAM, .45))))
 func _buy(n: String, w: String, c: float, cb: Callable, ok = null) -> void:
 	var r := row(); body.add_child(r); var h := hb(16); r.add_child(h); var a := vb(2); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); a.add_child(lab(n, 27, D.CREAM, F7)); a.add_child(wrapl(lab(w, 20, D.DIM))); h.add_child(btn(money(c), cb, true, game.st.d.cash >= c if ok == null else ok))
 func _bank() -> void:
@@ -269,7 +269,11 @@ func pause() -> void:
 	var v := sheet("pause", "Paused", 620); v.add_child(btn("Back to the cab", func(): close(), true)); var h := hb(8); v.add_child(h); var l := lab("Graphics", 23); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); for i in 3: h.add_child(btn(["Low", "Medium", "High"][i], func(): game.quality(i); pause(), int(game.st.d.quality) == i))
 	var h2 := hb(8); v.add_child(h2); var l2 := lab("Voice advice while driving", 23); l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h2.add_child(l2); var on: bool = game.st.d.get("tips", true); h2.add_child(btn("On" if on else "Off", func(): game.st.d.tips = not on; pause(), on))
 	if game.st.d.job != null: v.add_child(btn("Give up this job (reputation drops)", func(): confirm("Give up this job?", "You are towed back and lose reputation.", "Give up", func(): game.give_up())))
-	v.add_child(btn("Save and go to the title", func(): game.to_title())); v.add_child(lab(game.version_text(), 18, D.DIM))
+	v.add_child(btn("Save and go to the title", func(): game.to_title())); v.add_child(btn("Credits", credits)); v.add_child(lab(game.version_text(), 18, D.DIM))
+func credits() -> void:
+	var v := sheet("credits", "Credits", 900); var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(0, 560); v.add_child(sc); var b := vb(10); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(b)
+	for l in FileAccess.get_file_as_string("res://CREDITS.md").split("\n"): if l != "" and l[0] != "#": b.add_child(wrapl(lab(l.trim_prefix("- "), 21, D.CREAM)))
+	v.add_child(btn("Close", func(): close(); if game.has_method("resume"): game.resume()))
 func result(L: Array, total: float, note: String) -> void:
 	var v := sheet("result", "Delivered", 640); v.add_child(wrapl(lab(note, 22, D.DIM)))
 	for e in L: var h := hb(); v.add_child(h); var l := lab(e[0], 24); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(lab(("+" if e[1] > 0 else "") + money(e[1]), 25, D.GREEN if e[1] > 0 else D.CREAM, F7))

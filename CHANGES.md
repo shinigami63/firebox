@@ -1,5 +1,17 @@
 # Changes
 
+## 0.5.0
+- A whole country: 40 places, about 280 km, sea, forest, mountains, plains and desert, all of it real ground you can walk or ride anywhere
+- You decide who you are: a face, a name, and one thing you are good at. Start as the driver's child with a debt and a dead engine in a shed, or as an owner
+- Towns with streets, saloon, store, stable, hotel, church and houses. Eat, sleep, play cards, fish, buy a horse, buy a house or a business
+- About 170 people with their own work, wishes, memories and families. They marry, move, fall ill, die, arrive by ship. 554 lines, each recorded in the voice of whoever says it
+- Friendship, love, marriage, children. When the time comes, go on as your son, your daughter or somebody else
+- An economy where everything comes from somewhere: towns run short, prices follow, and carts and trains carry it
+- Build your own railway: plant stakes, ask Amos what it takes, deal with the landowners, and drive on it. Tunnels, cuttings and timber trestles appear where the ground needs them
+- Three kinds of engine, built to order at the engine works: Ten-wheeler, Consolidation, Decapod. Swap between your engines
+- A slower clock: an hour of play is about ten hours of the day. Seasons last about six days
+- New streets, walls, faces and light, and a smoother picture
+
 ## 0.4.0
 - Passenger service: three classes of coach, your own ticket prices, a stop on the way, a comfort meter, people boarding and getting off
 - A second engine: couple her on for heavy trains, worked by her own crew

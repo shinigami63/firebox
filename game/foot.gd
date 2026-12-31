@@ -163,7 +163,7 @@ func update(dt: float) -> void:
 		if with == k and not PEOPLE[k].get("inside", false) and k != "": var to := pos - Vector2(f.position.x, f.position.z); f.rotation.y = lerp_angle(f.rotation.y, atan2(to.x, to.y), minf(1.0, dt * 3.0))
 	for id in tf.nodes:
 		var f: Folk = tf.nodes[id]; var d: float = f.position.distance_to(eye - Vector3(0, 1.6, 0)); f.look_at_pt = cam_t.origin if with == id else (eye if d < 5.0 else null); f.talking = with == id and game.speaker == id and game.voice.playing; f.visible = not f.get_meta("in") or d < 26.0
-		if with == id: var to: Vector3 = eye - f.position; f.rotation.y = lerp_angle(f.rotation.y, atan2(to.x, to.z), minf(1.0, dt * 3.0)) if not f.sit else f.rotation.y; f.play("talk2" if f.talking else "idle2", .6)
+		if with == id: f.walk_to.clear(); var to: Vector3 = eye - f.position; f.rotation.y = lerp_angle(f.rotation.y, atan2(to.x, to.z), minf(1.0, dt * 3.0)) if not f.sit else f.rotation.y; f.play("talk2" if f.talking else "idle2", .6)
 	if under.size() and under[3] != null and under[2]: RenderingServer.global_shader_parameter_set("g_roomd", under[3].t.basis.z.normalized())
 	elif room_of(pos) > 0: RenderingServer.global_shader_parameter_set("g_roomd", -base.basis.z.normalized())
 	_near()
