@@ -146,10 +146,6 @@ def solid(p,w,col):
 def dash(p,w,col,on=17,off=11):
     s=np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))]; u=np.arange(0,s[-1],1.0); z=np.stack([np.interp(u,s,p[:,k]) for k in(0,1)],1); k=0
     while k<len(z)-4: solid(z[k:k+on],w,col); k+=on+off
-for p in L2: dash(p,13,INK,19,9)
-for p in L2: dash(p,7,CR,19,9)
-for p in L3: dash(p,15,INK,21,11)
-for p in L3: dash(p,9,(232,72,44),21,11)
 for p in L1: solid(p,17,INK)
 for p in L1: solid(p,10,BR)
 tp=np.vstack([route(today[0],today[1]),route(today[1],today[2])])
@@ -160,7 +156,7 @@ for a in range(0,360,6): od.arc([(hx-hr)*SS,(hy-hr*.78)*SS,(hx+hr)*SS,(hy+hr*.78
 im.paste(Image.new('RGB',im.size,RD),(0,0),ov); d=ImageDraw.Draw(im)
 for k,(x,y,n) in V.items():
     r=13 if k in('PORT','CEN','ASH','TOP','RED') else 10; on=k in onnet
-    d.ellipse([(x-r-4)*SS,(y-r-4)*SS,(x+r+4)*SS,(y+r+4)*SS],fill=INK); d.ellipse([(x-r)*SS,(y-r)*SS,(x+r)*SS,(y+r)*SS],fill=(BR if k in home else CR) if on else (120,196,150))
+    d.ellipse([(x-r-4)*SS,(y-r-4)*SS,(x+r+4)*SS,(y+r+4)*SS],fill=INK); d.ellipse([(x-r)*SS,(y-r)*SS,(x+r)*SS,(y+r)*SS],fill=BR if k in home else (120,196,150))
 im=im.resize((W,H),Image.LANCZOS); d=ImageDraw.Draw(im)
 def lab(x,y,t,f,an='mm',fill=INK,st=CR,sw=6): d.text((x,y),t,font=f,fill=fill,anchor=an,stroke_width=sw,stroke_fill=st)
 for t,x,y in(('High mountains',1130,235),('Forest',260+190,455-0),('Coast',330,1690),('Open plains',1010,1500),('Desert',1610,1160)): pass
@@ -170,9 +166,9 @@ d.text((150,1500),'Sea',font=B,fill=(226,238,240),anchor='mm')
 n=F('b7',42)
 for k,an,dx,dy in (('PORT','rm',-24,0),('CEN','lm',26,-4),('TOP','lm',26,-6),('RED','mb',0,-22),('LAK','lm',24,4),('MILL','rm',-22,8),('ASH','mb',0,-24),('QUA','lm',24,4),('FERN','rm',-22,0),('NOR','lm',24,0),('SAL','mt',0,20),('GHO','mt',0,20),('COAL','lm',24,0),('LIGHT','lm',24,0),('PASS','rm',-24,0),('PRA','lm',24,0)): x,y,t=V[k]; lab(x+dx,y+dy,t,n,an,sw=5)
 def pill(x,y,t,f,fill=RD): w=d.textlength(t,font=f); d.rounded_rectangle([x-w/2-20,y-32,x+w/2+20,y+32],14,fill=fill); d.text((x,y),t,font=f,fill=(255,246,230),anchor='mm')
-pill(hx,hy-hr*.78,'You start here',F('b7',46)); lab(1385,800,'Your big line',F('b7',46),'lm',(190,44,26),sw=6)
+pill(hx,hy-hr*.78,'You start here',F('b7',46))
 top=150; foot=300; o=Image.new('RGB',(W,H+top+foot),(27,23,20)); o.paste(im,(0,top)); d=ImageDraw.Draw(o); C2=(243,233,210); DI=(178,166,148)
-d.text((44,28),'The whole country',font=F('slab',70),fill=C2); d.text((W-44,50),'%d km of line, %d villages'%(round((k1+k2+k3)/10)*10,len(V)),font=F('b5',46),fill=DI,anchor='ra')
+d.text((44,28),'The whole country',font=F('slab',70),fill=C2); d.text((W-44,50),'%d km of main line, %d villages'%(round(k1/10)*10,len(V)),font=F('b5',46),fill=DI,anchor='ra')
 y=H+top+52; f=F('b5',42)
 def leg(x,y,kind,t):
     if kind in('a','b'):
@@ -180,7 +176,7 @@ def leg(x,y,kind,t):
     elif kind=='e': d.line([(x,y+24),(x+84,y+24)],fill=(70,60,52),width=17); [d.line([(x+4+j*28,y+24),(x+22+j*28,y+24)],fill=(232,72,44),width=9) for j in range(3)]
     else: d.ellipse([x+30,y+12,x+54,y+36],fill=(120,196,150))
     d.text((x+104,y+24),t,font=f,fill=C2,anchor='lm')
-leg(44,y,'a','Main lines, already there'); leg(740,y,'b','Small lines you could build'); leg(44,y+78,'e','A big one, for when you are rich'); leg(740,y+78,'c','Only by horse, for now')
+leg(44,y,'a','Main lines, already there'); leg(44,y+78,'c','No railway yet: %d villages, yours to connect'%(len(V)-len(home)))
 bx=W-44-20*PK; d.line([(bx,y+164),(W-44,y+164)],fill=C2,width=6); [d.line([(bx+j,y+148),(bx+j,y+180)],fill=C2,width=6) for j in(0,10*PK,20*PK)]; d.text((bx+10*PK,y+186),'20 km',font=F('b5',40),fill=DI,anchor='ma')
 d.text((44,y+164),'A sketch. Names, shapes and lines will change.',font=F('b5',40),fill=DI)
 o.save('/tmp/firebox_map_country.jpg',quality=91); print(o.size)
