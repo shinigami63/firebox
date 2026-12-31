@@ -114,7 +114,7 @@ var ga := ["", ""]; var g_t := 0.0; var beat := 0.0; var beat2 := 0.0; var aw :=
 func _arm(sd: int) -> Dictionary:
 	if ar.has(sd): return ar[sd]
 	var e: String = ".L" if sd > 0 else ".R"; var b1 := sk.find_bone("arm1" + e); var b2 := sk.find_bone("arm2" + e); var b3 := sk.find_bone("hand" + e); var g1 := sk.get_bone_global_rest(b1); var g2 := sk.get_bone_global_rest(b2); var g3 := sk.get_bone_global_rest(b3)
-	ar[sd] = {b1 = b1, b2 = b2, b3 = b3, c = sk.get_bone_parent(b1), l1 = g1.origin.distance_to(g2.origin), l2 = g2.origin.distance_to(g3.origin), d1 = (g2.origin - g1.origin).normalized(), d2 = (g3.origin - g2.origin).normalized(), r1 = g1.basis.orthonormalized(), r2 = g2.basis.orthonormalized(), r3 = g3.basis.orthonormalized(), at = null, pole = Vector3.BACK, roll = 0.0, flex = 0.0}; return ar[sd]
+	ar[sd] = {b1 = b1, b2 = b2, b3 = b3, c = sk.get_bone_parent(b1), l1 = g1.origin.distance_to(g2.origin), l2 = g2.origin.distance_to(g3.origin), d1 = (g2.origin - g1.origin).normalized(), d2 = (g3.origin - g2.origin).normalized(), r1 = g1.basis.orthonormalized(), r2 = g2.basis.orthonormalized(), r3 = g3.basis.orthonormalized(), at = null, vel = Vector3.ZERO, pole = Vector3.BACK, roll = 0.0, flex = 0.0}; return ar[sd]
 static func arc(a: Vector3, b: Vector3) -> Basis: return Basis(Quaternion(a, b)) if a.dot(b) > -.999 else Basis()
 func _hands(dt: float) -> void:
 	aw = move_toward(aw, 0.0 if cur == "walk" else 1.0, dt * 3.0); clock += dt
@@ -138,8 +138,8 @@ func _hands(dt: float) -> void:
 		else:
 			var pn: String = "side" if pose == "hip" and sd > 0 else pose; u = HH[pn]; T = S + Vector3(sd * u[0].x, u[0].y, u[0].z) * L; if pn == "side": T += Vector3(0, 0, .008 * sin(clock * .7 + sd))
 			if pn == "clasp" and sd < 0: T += Vector3(0, .035, .02)
-		if A.at == null: A.at = T; A.pole = u[1]; A.roll = u[2]; A.flex = u[3]
-		var kk := minf(1.0, dt * (5.5 if g != "" else 4.0)); A.at = A.at.lerp(T, kk); A.pole = A.pole.lerp(u[1], kk); A.roll = lerpf(A.roll, u[2], kk); A.flex = lerpf(A.flex, u[3], kk)
+		if A.at == null: A.at = T; A.vel = Vector3.ZERO; A.pole = u[1]; A.roll = u[2]; A.flex = u[3]
+		var kk := minf(1.0, dt * (5.5 if g != "" else 4.0)); var om := 6.5 if g != "" else 5.0; var d1 := minf(dt, .06); A.vel += ((T - A.at) * om * om - A.vel * 2.0 * om) * d1; A.at += A.vel * d1; A.pole = A.pole.lerp(u[1], kk); A.roll = lerpf(A.roll, u[2], kk); A.flex = lerpf(A.flex, u[3], kk)
 		var to: Vector3 = A.at - S; var d := clampf(to.length(), absf(A.l1 - A.l2) + .02, L * .998); var n := to.normalized(); var x: float = (d * d + A.l1 * A.l1 - A.l2 * A.l2) / (2.0 * d); var hh := sqrt(maxf(0.0, A.l1 * A.l1 - x * x)); var po := Vector3(A.pole.x * sd, A.pole.y, A.pole.z); po = (po - n * po.dot(n)).normalized()
 		var E := S + n * x + po * hh; var W := S + n * d; var n1 := (E - S).normalized(); var n2 := (W - E).normalized(); var q1 := arc(A.d1, n1); var B1: Basis = q1 * A.r1; var q2 := arc(q1 * A.d2, n2) * q1; var tw := Basis(n2, A.roll * sd * .5); var B2: Basis = tw * q2 * A.r2
 		var side := n2.cross(Vector3.UP).normalized() if absf(n2.y) < .97 else Vector3.RIGHT; var B3: Basis = Basis(side, A.flex) * Basis(n2, A.roll * sd) * q2 * A.r3; var P := sk.get_bone_global_pose(A.c).basis.orthonormalized()
