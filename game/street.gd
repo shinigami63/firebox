@@ -97,9 +97,13 @@ static func steps(b: Transform3D) -> MeshInstance3D:       # wooden steps down t
 			for k in n: var p := a.lerp(c, (k + .5) / n); box(st, I, p, Vector3(.07, .24, 1.84 / n + .02), 15.0); box(st, I, p - Vector3(0, .98, 0), Vector3(.06, .34, 1.84 / n + .02), 15.0, .7)
 	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.transform = b; m.material_override = Kit.outer; m.visibility_range_end = 260.0; m.set_instance_shader_parameter("lit", 1.0); m.set_instance_shader_parameter("body", Color(.5, .08, .07)); return m
 const STONE := 14.0
-static func footing(t: Dictionary, B: Dictionary, stands: Callable) -> MeshInstance3D:       # stone under every building, down into the slope it stands on
+static func footing(t: Dictionary, B: Dictionary, stands: Callable, world, back: float) -> MeshInstance3D:       # stone under every building, down into the slope it stands on
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for q in t.b:
 		if q.m == "windpump" or not stands.call(q): continue
 		var d: Array = B[q.m]; box(st, q.t, Vector3(0, -1.17, 0), Vector3(d[0] * 2 - .16, 2.4, d[1] * 2 - .16), STONE, .8); if d[3] > 0.0: box(st, q.t, Vector3(0, -.72, d[1] + d[3] * .5), Vector3(d[0] * 2 - .3, 1.3, d[3] - .2), STONE, .6)
+		if q.m == "stable":      # boards from the back door down to the yard
+			var e: Vector3 = q.t * Vector3(0, 0, -d[1] - back); var top: float = d[2]; var low: float = world.height(e.x, e.z) - q.t.origin.y; var sl: float = (top - low) / back; var f: Transform3D = q.t * Transform3D(Basis(Vector3.RIGHT, Vector3.UP, Vector3(0, sl, 1)), Vector3(0, low, -d[1] - back))
+			for k in 9: box(st, f, Vector3(0, -.04, (k + .5) * back / 9.0), Vector3(3.9, .08, back / 9.0 - .015), 15.0, .8 + .06 * (k % 3))
+			box(st, f, Vector3(0, -.6, back * .5), Vector3(3.7, 1.04, back - .06), STONE, .6)
 	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = Kit.outer; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = 700.0; m.set_instance_shader_parameter("lit", 1.0); return m

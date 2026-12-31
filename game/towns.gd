@@ -15,8 +15,9 @@ const RAILS := {"saloon": .84, "hotel": .72, "farm": 1.30}      # the opening in
 const ROOM := {
 	"saloon": {r = [-5.2, -5.7, 5.2, 5.85], door = [-.85, .85], block = [[-5.2, -5.4, -2.75, .5], [.75, 2.65, 2.05, 3.95], [2.95, .55, 4.25, 1.85], [.85, -1.55, 2.15, -.25], [2.95, -3.85, 4.25, -2.55], [-1.05, -5.05, -.15, -4.15], [3.3, -5.7, 5.2, -4.8]]},
 	"store": {r = [-3.72, -5.2, 3.72, 5.35], door = [-.5, .5], block = [[-2.5, -4.1, 2.5, -3.1], [-2.4, .7, -1.2, 1.8], [1.1, 1.0, 2.7, 2.0], [1.4, -.8, 2.1, 0.0], [-2.1, -1.2, -1.4, -.5]]},
-	"stable": {r = [-2.55, -7.7, 2.55, 7.9], door = [-1.9, 1.9], block = []},
+	"stable": {r = [-2.55, -7.7, 2.55, 7.9], door = [-1.9, 1.9], back = [-1.9, 1.9], block = []},
 	"shed": {r = [-3.7, -11.2, 3.7, 11.3], door = [-2.5, 2.5], block = [[-1.6, -9.4, 1.6, 9.5], [2.8, -7.2, 3.7, -1.9], [-3.7, 4.8, -2.9, 6.5], [-3.7, 3.4, -2.9, 4.4]]}}
+const BACK := 2.6
 const NAMES := {"saloon": ["The Iron Horse", "The Silver Spur", "Red Lantern", "The Last Chance", "Golden Bell", "The Blue Door"], "store": ["General Store", "Dry Goods", "Trading Post"], "stable": ["Livery Stable"], "hotel": ["Grand Hotel", "Railway Hotel", "Union House"], "smithy": ["Blacksmith"], "warehouse": ["Harbour Company", "Import and Export", "Customs"], "elevator": ["Grain"]}
 var world
 var T := {}                  # id -> town {id, name, kind, size, base: Transform3D, b: [ {m, t, name} ], rail}
@@ -221,7 +222,7 @@ func _extras(id: String, v: Dictionary) -> void:
 	for k in (2 if t.size > 1 else 1):
 		var n: String = ["wagon", "carriage"][k]; var c: Vector2 = place.call(2.8, 3.4, 3.2); if c == Vector2.INF: continue
 		var w := prop(n); w.transform = lie.call(c.x, c.y, PI / 2, .7, 1.2); add_child(w); v.nodes.append(w); var bb: AABB = w.get_meta("box"); Solid.add(id, w.transform, -bb.size.x * .46, -bb.size.z * .48, bb.size.x * .46, bb.size.z * .48, 0, bb.size.y)
-	var fs := Street.footing(t, B, func(q): return stands(id, q)); add_child(fs); v.nodes.append(fs)
+	var fs := Street.footing(t, B, func(q): return stands(id, q), world, BACK); add_child(fs); v.nodes.append(fs)
 	for q in t.b: if q.m == "stable": for k in 2:      # somebody's horses in the stalls
 		var ho := Horse.make(["bay", "grey", "chestnut", "black"][(hash(id) + k * 3) % 4] if Horse.COATS.has("bay") else Horse.COATS.keys()[k], false); add_child(ho); v.nodes.append(ho); var sd := 1.0 if k else -1.0; ho.transform = q.t * Transform3D(Basis(Vector3.UP, -sd * PI / 2), Vector3(sd * 3.62, .1, [.72, -2.93][k])); ho.idle = k * 11.0; ho.mesh.visibility_range_end = 40.0
 	if t.rail or t.has("sbase"): var sp := Street.steps(t.get("sbase", t.base)); add_child(sp); v.nodes.append(sp)
@@ -260,9 +261,12 @@ func feel(p: Vector3) -> Array:
 				if l.z < d[1] + .28 and not (ROOM.has(q.m) and l.x > ROOM[q.m].door[0] and l.x < ROOM[q.m].door[1]): return [top, true, false, q]
 				if q.m in RAILS and l.z > d[1] + d[3] - .30 and l.z < d[1] + d[3] + .05 and absf(l.x) > RAILS[q.m]: return [top, true, false, q]
 				return [top, false, false, q]
+			if ROOM.has(q.m) and ROOM[q.m].has("back") and absf(l.x) < 2.1 and l.z < -d[1] and l.z > -d[1] - BACK:      # boards down to the yard
+				var e: Vector3 = q.t * Vector3(0, 0, -d[1] - BACK); return [maxf(gy, lerpf(top, world.height(e.x, e.z), clampf((-l.z - d[1] - .1) / (BACK - .1), 0.0, 1.0))), false, false, q]
 			if absf(l.x) < d[0] + .28 and absf(l.z) < d[1] + .28:
 				if not ROOM.has(q.m): return [gy, q.m != "mine" and (q.m != "windpump" or absf(l.x) < 1.2), false, q]
 				var R: Dictionary = ROOM[q.m]; if l.z > R.r[3] - .3: return [top, not (l.x > R.door[0] and l.x < R.door[1]), false, q]
+				if R.has("back") and l.z < R.r[1] + .3: return [top, not (l.x > R.back[0] and l.x < R.back[1]), l.z > R.r[1], q]      # open at the back too
 				if l.x < R.r[0] + .25 or l.x > R.r[2] - .25 or l.z < R.r[1] + .25: return [top, true, true, q]
 				for k in R.block: if l.x > k[0] - .22 and l.x < k[2] + .22 and l.z > k[1] - .22 and l.z < k[3] + .22: return [top, true, true, q]
 				return [top, false, true, q]
