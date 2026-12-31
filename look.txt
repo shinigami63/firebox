@@ -1,0 +1,15 @@
+# 1798746549
+r0 | test_tour | millbrook sil | eiobn
+r1 | test_tour | pinegate spa | eiobn
+r2 | test_tour | highcrag riv | eiobn
+r3 | test_tour | port cen | eiobn
+r4 | test_tour | ship whe | eiobn
+r5 | test_tour | orc gat | eiobn
+r6 | test_tour | pass red | eiobn
+n0 | test_tour | hol light coal sod | eiony
+n1 | test_tour | fern saw mon oil | eiony
+n2 | test_tour | bar log iron gho | eiony
+n3 | test_tour | wel hun cat cop | eiony
+n4 | test_tour | lak nor wind sal | eiony
+n5 | test_tour | fish mos pra | eiony
+n6 | test_tour | salt top fla | eiony
