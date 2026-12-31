@@ -8,7 +8,7 @@ static func bar(st: SurfaceTool, a: Vector3, b: Vector3, w: float, h: float, id:
 static func logs(st: SurfaceTool, a: Vector3, b: Vector3, r: float, ends: float) -> void:      # a round log, sawn ends lighter
 	var x := (b - a).normalized(); var u := x.cross(Vector3.UP).normalized(); var v := u.cross(x)
 	for k in 6:
-		var c := u * cos(k * TAU / 6) + v * sin(k * TAU / 6); var d := u * cos((k + 1) * TAU / 6) + v * sin((k + 1) * TAU / 6); st.set_color(Color(.6, 5.5 / 32.0, 0)); st.set_normal((c + d).normalized()); for q in [a + c * r, a + d * r, b + c * r, a + d * r, b + d * r, b + c * r]: st.add_vertex(q)
+		var c := u * cos(k * TAU / 6) + v * sin(k * TAU / 6); var d := u * cos((k + 1) * TAU / 6) + v * sin((k + 1) * TAU / 6); st.set_color(Color(.8, 20.5 / 32.0, 0)); st.set_normal((c + d).normalized()); for q in [a + c * r, a + d * r, b + c * r, a + d * r, b + d * r, b + c * r]: st.add_vertex(q)
 		st.set_color(Color(1.0, (ends + .5) / 32.0, 0)); st.set_normal(-x); for q in [a, a + d * r, a + c * r]: st.add_vertex(q)
 		st.set_normal(x); for q in [b, b + c * r, b + d * r]: st.add_vertex(q)
 static func plant(st: SurfaceTool, p: Vector3, r: float, h: float, id: float) -> void:      # a cabbage or a potato bush
@@ -24,14 +24,14 @@ static func make(world, id: String, t: Dictionary, B: Dictionary, rng: RandomNum
 		return not Solid.trunk(w.x, w.z, .3) and not world.wet(w.x, w.z)
 	for q in t.b.slice(from, from + step):
 		if not stands.call(q): continue
-		if not String(q.m).begins_with("house") and not q.m in ["farm", "store", "saloon", "hotel"]: continue
+		if not String(q.m).begins_with("house") and q.m != "farm": continue
 		var hw: float = B[q.m][0]; var hd: float = B[q.m][1]; var f: Transform3D = q.t; var home: bool = String(q.m).begins_with("house") or q.m == "farm"; var y0: float = f.origin.y; var ok := true; var hi := -1e9; var lo := 1e9
 		for a in 4: for b in 4: var w: Vector3 = gr.call(f, lerpf(-hw, hw, a / 3.0), -hd - .6 - b * 2.2); hi = maxf(hi, w.y); lo = minf(lo, w.y); ok = ok and free.call(w, q, .8)
 		if not ok or hi - lo > 3.2: continue
 		for a in 4: for b in 4: taken.append(gr.call(f, lerpf(-hw, hw, a / 3.0), -hd - .6 - b * 2.2))
 		# firewood against the back wall
 		var wx := -hw + .9; var n := 7 + rng.randi() % 5; var rows := 3 + rng.randi() % 3; var g0: float = minf((gr.call(f, wx, -hd - .4) as Vector3).y, (gr.call(f, wx + n * .19, -hd - .4) as Vector3).y) - .06
-		for j in rows: for i in n - j % 2: var o := f * Vector3(wx + (i + (j % 2) * .5) * .19, 0, -hd - .16 - rng.randf() * .05); o.y = g0 + .1 + j * .165; logs(sm, o, o - f.basis.z * .46, .085 + rng.randf() * .012, 15.0)
+		for j in rows: for i in n - j % 2: var o := f * Vector3(wx + (i + (j % 2) * .5) * .19, 0, -hd - .16 - rng.randf() * .05); o.y = g0 + .1 + j * .165; logs(sm, o, o - f.basis.z * .46, .085 + rng.randf() * .012, 18.0)
 		Solid.add(id, Transform3D(f.basis, Vector3(f.origin.x, g0, f.origin.z)), wx - .1, -hd - .66, wx + n * .19, -hd - .05, 0, rows * .165 + .1, false)
 		var kind := rng.randi() % 3
 		if home and kind < 2:      # a kitchen garden, fenced
@@ -72,15 +72,15 @@ static func make(world, id: String, t: Dictionary, B: Dictionary, rng: RandomNum
 			for i in 10: var a := i * TAU / 10.0; Street.box(st, o * Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * .82, .32, sin(a) * .82)), Vector3.ZERO, Vector3(.24, 1.0, .56), 14.0)
 			Street.box(st, o, Vector3(0, .5, 0), Vector3(1.4, .02, 1.4), 9.0, .4)
 			for e in [-1.0, 1.0]: Street.post(st, o, Vector3(e * .98, -.2, 0), 2.35, .06, 5.0); Street.box(st, o * Transform3D(Basis(Vector3.RIGHT, e * .62), Vector3(0, 2.28, e * .42)), Vector3.ZERO, Vector3(2.5, .05, 1.06), 13.0)
-			logs(st, o * Vector3(-.95, 1.35, 0), o * Vector3(.95, 1.35, 0), .09, 15.0); bar(sm, o * Vector3(.1, 1.35, .09), o * Vector3(.1, .95, .095), .02, .02, 18.0); bar(sm, o * Vector3(1.02, 1.35, 0), o * Vector3(1.22, 1.35, 0), .03, .03, 16.0); Street.box(sm, o, Vector3(1.22, 1.2, 0), Vector3(.03, .33, .03), 16.0); Street.post(sm, o, Vector3(.1, .68, .1), .28, .12, 5.0); Solid.add(id, o, -1.0, -.95, 1.0, .95, -.3, 1.9); taken.append(w); break
+			logs(st, o * Vector3(-.95, 1.35, 0), o * Vector3(.95, 1.35, 0), .09, 18.0); bar(sm, o * Vector3(.1, 1.35, .09), o * Vector3(.1, .95, .095), .02, .02, 18.0); bar(sm, o * Vector3(1.02, 1.35, 0), o * Vector3(1.22, 1.35, 0), .03, .03, 16.0); Street.box(sm, o, Vector3(1.22, 1.2, 0), Vector3(.03, .33, .03), 16.0); Street.post(sm, o, Vector3(.1, .68, .1), .28, .12, 5.0); Solid.add(id, o, -1.0, -.95, 1.0, .95, -.3, 1.9); taken.append(w); break
 	# the board with the name, where the road comes in
 	for e in ([-1.0, 1.0] if end else []):
 		var x: float = (t.x0 - 11.0) if e < 0 else (t.x1 + 13.0); var z: float = zs - 5.6 * e; var w: Vector3 = gr.call(t.base, x, z); if L.any(func(q): var k: Vector3 = q.t.affine_inverse() * w; return absf(k.x) < B[q.m][0] + 1.5 and absf(k.z) < B[q.m][1] + B[q.m][3] + 1.5) or Solid.trunk(w.x, w.z, .8): continue
-		var o := Transform3D(t.base.basis * Basis(Vector3.UP, PI / 2 * e), w); var nm: String = String(t.name); var wd := clampf(nm.length() * .20 + .4, 1.5, 3.2)
+		var o := Transform3D(t.base.basis * Basis(Vector3.UP, PI / 2 * e), w); var nm: String = String(t.name); var wd := clampf(nm.length() * .215 + .75, 1.8, 3.6)
 		for s in [-1.0, 1.0]: Street.post(st, o, Vector3(s * (wd * .5 - .12), -.3, 0), 2.45, .06, 5.0)
 		Street.box(st, o, Vector3(0, 1.72, .0), Vector3(wd, .52, .07), 18.0); for y in [1.44, 2.0]: Street.box(st, o, Vector3(0, y, 0), Vector3(wd + .06, .06, .10), 5.0)
 		Solid.add(id, o, -wd * .5, -.08, wd * .5, .08, -.3, 2.1)
-		for s in 2: var lb := Label3D.new(); lb.text = nm.to_upper(); lb.font = load("res://fonts/slab.woff2"); lb.font_size = 64; lb.outline_size = 0; lb.modulate = Color(.13, .07, .04); lb.shaded = true; lb.double_sided = false; lb.pixel_size = .0042; lb.transform = o * Transform3D(Basis(Vector3.UP, PI * s), Vector3(0, 1.72, .04 if s == 0 else -.04)); lb.visibility_range_end = 60.0; lb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; out.append(lb)
+		for s in 2: var lb := Label3D.new(); lb.text = nm.to_upper(); lb.font = load("res://fonts/slab.woff2"); lb.font_size = 64; lb.outline_size = 0; lb.modulate = Color(.13, .07, .04); lb.shaded = true; lb.double_sided = false; lb.pixel_size = minf(.0042, (wd - .55) / maxf(1.0, lb.font.get_string_size(lb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x)); lb.transform = o * Transform3D(Basis(Vector3.UP, PI * s), Vector3(0, 1.72, .04 if s == 0 else -.04)); lb.visibility_range_end = 60.0; lb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; out.append(lb)
 	for q in [[st, 190.0], [sm, 80.0]]:
 		var me: ArrayMesh = q[0].commit(); if me == null or me.get_surface_count() == 0: continue
 		var m := MeshInstance3D.new(); m.mesh = me; m.material_override = Kit.outer; m.visibility_range_end = q[1] + me.get_aabb().size.length() * .4; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.set_instance_shader_parameter("lit", 1.0); m.set_instance_shader_parameter("body", Color(.44, .12, .10)); m.set_instance_shader_parameter("livery", Color(.24, .34, .46)); out.append(m)
