@@ -95,3 +95,8 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - 40 years played in full (about 960 h) is ruled out by him as unrealistic. Still torn on how the years pass; favoured proposal: play full years with a gap of about 5 years between them, his choice at each year's end. Can be settled after the first year is playable.
 - Pacing settled: a life of about 190 h is fine with him. Slow days (1-hour ride = one working day), seasons of about 6 h, no time jumps; people age about 5 years per round of seasons, like The Sims. Show season and age, not the exact year. This replaces the 100 h, 200 h and gap ideas above.
 - First slice to propose when he says go: slow clock, name and shape your man, one town done properly (saloon, room, stable), a horse, one village off the rails.
+- Generations (agreed): once the son is about 18 the player can switch to him, one way. The old character stays in the world as his father, can still run the company, talks, works, ages and dies. Goes on for the son's son and further.
+- The son has his own wallet and his own work (on a train or elsewhere). The father can give him money, help him, assign him shares, and later hand over the company: a story in itself.
+- Every outcome is valid: the father may stay a driver all his life; the company may go bankrupt and be rebuilt generations later.
+- Side money: characters can earn from things other than the railway.
+- Proposed, not agreed: the old character behaves the way he was played; side work such as horse trading, cards, a workshop, buying land before the line reaches it.
