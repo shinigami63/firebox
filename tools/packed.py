@@ -17,5 +17,6 @@ for pat in ('voice/*','people/*.glb','people/*.png','people/*.json','ui/*.jpg','
     for p in glob.glob(pat):
         if p.endswith(('.import','.uid')) or os.path.isdir(p): continue
         if not there(p): bad.append((p,'folder'))
+bad=[b for b in bad if b[0]!='models/factory.glb']      # not used yet
 for b in sorted(set(bad)): print('MISSING',*b)
 print('packed: %d missing'%len(set(bad))); sys.exit(1 if bad else 0)

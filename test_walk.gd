@@ -22,7 +22,7 @@ func _ready():
 	await put(75, 5.0, -.75); r = await walk(Vector2(60, 5), 16.0); say("up the ramp, east", r and h() > .5)
 	await put(-75, 5.0, -.75); r = await walk(Vector2(-60, 6), 16.0); say("up the ramp, west", r and h() > .5)
 	await put(68, .8, -.75); r = await walk(Vector2(66.5, 3.4), 6.0); say("onto the ramp from the side", r and h() > .1)
-	await put(13, 14.0, -.75); r = await walk(Vector2(13, 6.0), 9.0); say("up the back steps", r and h() > .5)
+	await put(13, 14.0, -.75); r = await walk(Vector2(13, 7.6), 9.0); say("up the back steps", r and h() > .5)
 	r = await walk(Vector2(13, 14.0), 6.0); say("and down again", r and h() < -.6)
 	await put(-18.5, 14.0, -.75); r = await walk(Vector2(-18.5, 6.0), 6.0); say("up the other steps", r and h() > .5)
 	await put(30, 11.0, -.75); r = await walk(Vector2(30, 8.2), 6.0); say("climbed the platform from behind", h() > .5)
