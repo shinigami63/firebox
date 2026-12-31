@@ -81,3 +81,7 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - Insurance by type, priced by record, with inspections. Staff tire, improve, leave, strike; how he treats the hurt is remembered.
 - Death: permanent. Accidents kill only through something the player did or ignored. Natural death (old age, illness) happens but is rare. Realistic, but still fun.
 - No building until he says go.
+- One life is about 100 hours, one fixed length (seasons go from 4 days to 2). Retirement is never forced on a date.
+- The company can be inherited (a son or whoever) and the player goes on building as the heir.
+- Direction: as much a life simulator as a train simulator, or more.
+- Proposed, not agreed yet: heir shaped by how he was raised; heir can be a daughter or an apprentice; heir inherits debts and reputation too; diesel arrives in the second generation and steam ends with it.
