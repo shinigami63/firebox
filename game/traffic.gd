@@ -12,9 +12,9 @@ var blocked_t := 0.0
 func setup(g) -> void:
 	game = g; world = g.world
 	for i in 3: var p := AudioStreamPlayer3D.new(); p.bus = "World"; p.unit_size = 22.0; p.max_distance = 1100.0; add_child(p); chuff.append(p)
-func S(i: int) -> Dictionary: return world.info.stations[i]
+func S(i: int) -> Dictionary: return world.info.home[i]
 func idx(id: String) -> int:
-	for i in world.info.stations.size(): if S(i).id == id: return i
+	for i in world.info.home.size(): if S(i).id == id: return i
 	return 0
 func rebuild() -> void:          # a fresh start: everybody at a station
 	for a in ag: _hide(a)
@@ -37,7 +37,7 @@ func crew(a: Dictionary) -> Dictionary: return game.st.crew(fleet(a).crew) if a.
 
 # ---------- who may go where
 func section_of(s: float) -> int:        # -1 inside station limits
-	for i in world.info.stations.size() - 1: if s > S(i).s + 155.0 and s < S(i + 1).s - 155.0: return i
+	for i in world.info.home.size() - 1: if s > S(i).s + 155.0 and s < S(i + 1).s - 155.0: return i
 	return -1
 func player_in(i: int) -> bool:
 	var c = game.tr.con; if c.veh.is_empty(): return false
@@ -49,7 +49,7 @@ func agent_in(i: int):
 	for a in ag: if a.mode in ["run", "back", "broken"] and mini(a.at, a.to) == i: return a
 	return null
 func red(q_s: float, sd: int) -> bool:   # the signal at the end of a station, for a train leaving on that side
-	for k in world.info.stations.size(): if absf(S(k).s + sd * 150.0 - q_s) < 2.0: var i: int = k if sd > 0 else k - 1; return i >= 0 and i < world.info.stations.size() - 1 and agent_in(i) != null
+	for k in world.info.home.size(): if absf(S(k).s + sd * 150.0 - q_s) < 2.0: var i: int = k if sd > 0 else k - 1; return i >= 0 and i < world.info.home.size() - 1 and agent_in(i) != null
 	return false
 func free_track(k: int, me) -> int:      # two side tracks at every station; -1 when both are taken
 	var used := [false, false]
@@ -111,7 +111,7 @@ func _arrived(a: Dictionary) -> void:
 
 # ---------- showing
 func loop_pos(s: float, a: Dictionary) -> Vector3:      # main line between stations, a side track inside them
-	for i in world.info.stations.size():
+	for i in world.info.home.size():
 		if absf(s - S(i).s) > 175.0: continue
 		var tk: int = a.trk2 if a.to == i and a.mode in ["run", "broken"] else a.trk
 		var u: float = (s - (S(i).s - 96.0)) / 8.0; var P: Array = world.info.sidings[i * 2 + 1].pts

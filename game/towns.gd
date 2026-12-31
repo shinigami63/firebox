@@ -1,0 +1,147 @@
+extends Node3D
+# Every town and village: where each building stands, and putting them up around you as you come near.
+const Kit = preload("res://game/kit.gd")
+# half width, half depth (front faces +z), floor height, how far a porch reaches out in front
+const B := {"saloon": [5.6, 6.1, .45, 2.6], "store": [4.6, 5.6, .45, 2.4], "stable": [6.1, 8.1, .1, 0], "church": [4.1, 7.1, .4, 0], "hotel": [6.6, 5.6, .45, 2.8], "smithy": [4.4, 4.1, .1, 0], "barn": [5.2, 7.2, .1, 0], "shed": [4.2, 11.6, .0, 0], "warehouse": [11.2, 5.6, .9, 2.6], "elevator": [4.4, 4.4, .2, 0], "windpump": [1.6, 1.6, 0, 0], "farm": [4.8, 3.6, .4, 2.2], "house0": [4.2, 3.2, .15, 2.0], "house1": [4.7, 3.4, .15, 0], "house2": [3.7, 3.0, .15, 2.0], "house3": [5.7, 3.7, .15, 0], "sawmill": [12.0, 7.0, .2, 0], "mine": [10.0, 8.0, .2, 0], "factory": [14.0, 9.0, .2, 0]}
+# rooms you can walk into: [x0, z0, x1, z1], the door [x0, x1], and what stands in the way
+const ROOM := {
+	"saloon": {r = [-5.2, -5.7, 5.2, 5.85], door = [-.85, .85], block = [[-5.2, -5.4, -2.75, .5], [.75, 2.65, 2.05, 3.95], [2.95, .55, 4.25, 1.85], [.85, -1.55, 2.15, -.25], [2.95, -3.85, 4.25, -2.55], [-1.05, -5.05, -.15, -4.15], [3.3, -5.7, 5.2, -4.8]]},
+	"store": {r = [-3.72, -5.2, 3.72, 5.35], door = [-.5, .5], block = [[-2.5, -4.1, 2.5, -3.1], [-2.4, .7, -1.2, 1.8], [1.1, 1.0, 2.7, 2.0], [1.4, -.8, 2.1, 0.0], [-2.1, -1.2, -1.4, -.5]]},
+	"stable": {r = [-2.55, -7.7, 2.55, 7.9], door = [-1.9, 1.9], block = []},
+	"shed": {r = [-3.7, -11.2, 3.7, 11.3], door = [-2.5, 2.5], block = [[2.8, -7.2, 3.7, -1.9], [-3.7, 4.8, -2.9, 6.5], [-3.7, 3.4, -2.9, 4.4]]}}
+const NAMES := {"saloon": ["The Iron Horse", "The Silver Spur", "Red Lantern", "The Last Chance", "Golden Bell", "The Blue Door"], "store": ["General Store", "Dry Goods", "Trading Post"], "stable": ["Livery Stable"], "hotel": ["Grand Hotel", "Railway Hotel", "Union House"], "smithy": ["Blacksmith"], "warehouse": ["Harbour Company", "Import and Export", "Customs"], "elevator": ["Grain"]}
+var world
+var T := {}                  # id -> town {id, name, kind, size, base: Transform3D, b: [ {m, t, name} ], rail}
+var live := {}               # id -> {nodes, left}
+var home_pads: Array = []
+var tick := 0.0
+func town(id: String) -> Dictionary: return T.get(id, {})
+func nearest(p: Vector3, lim := 400.0) -> String:
+	var best := ""; var bd := lim
+	for id in T: var o: Vector3 = T[id].mid; var d := Vector2(o.x - p.x, o.z - p.z).length(); if d < bd: bd = d; best = id
+	return best
+# ---------- planning: decide once, the same every time
+func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, rail: bool, ground: Callable) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + 7; var L := []; var zs := 62.0 if rail else 0.0; var row := [[], []]
+	var main = [["store"], ["saloon", "store", "stable", "smithy"], ["saloon", "store", "hotel", "stable", "smithy", "saloon"], ["hotel", "saloon", "store", "stable", "smithy", "saloon", "hotel", "store"]][size]; var k := 0
+	for m in main: row[k % 2].append(m); k += 1
+	for i in [2, 5, 9, 15][size]: row[k % 2].append("house%d" % rng.randi_range(0, 3)); k += 1
+	var street := []; var ends := [0.0, 0.0]
+	for side in 2:
+		var xs := {1: 2.0, -1: -2.0}; var n := 0
+		for m in row[side]:
+			var d: Array = B[m]; var s: int = 1 if n % 2 == 0 else -1; n += 1; var x: float = xs[s] + s * (d[0] + rng.randf_range(1.6, 3.6)); xs[s] = x + s * d[0]; ends[0] = minf(ends[0], x - d[0]); ends[1] = maxf(ends[1], x + d[0])
+			var z: float = zs + (1 if side else -1) * (6.5 + d[3] + d[1] + rng.randf_range(0, 1.2)); L.append([m, x, z, PI if side else 0.0, d])
+	if size > 0 or rng.randf() < .5: var cx: float = ends[1] + 16.0; L.append(["church", cx, zs + 16.0, PI, B.church]); ends[1] = cx + 4.0
+	# what the place lives from
+	var wx: float = ends[0] - 22.0; var ex: float = ends[1] + 26.0
+	match kind:
+		"farm", "rest", "market": for i in 3: L.append([["barn", "farm", "windpump"][i], wx - i * 17.0, zs + 12.0 + (i % 2) * 14.0, [0.0, PI, 0.0][i], B[["barn", "farm", "windpump"][i]]])
+		"cattle": for i in 4: L.append([["barn", "windpump", "barn", "farm"][i], wx - i * 17.0, zs + 10.0 + (i % 2) * 16.0, 0.0, B[["barn", "windpump", "barn", "farm"][i]]])
+		"grain": L.append(["elevator", ex if not rail else 78.0, 14.0 if rail else zs + 14.0, 0.0, B.elevator]); L.append(["elevator", ex + 20.0 if not rail else 98.0, 14.0 if rail else zs + 14.0, 0.0, B.elevator]); L.append(["windpump", wx, zs + 14.0, 0.0, B.windpump]); L.append(["barn", wx - 18.0, zs + 10.0, 0.0, B.barn])
+		"wood": L.append(["sawmill", wx - 14.0, zs + 6.0, 0.0, B.sawmill])
+		"coal", "ore", "copper", "salt": L.append(["mine", wx - 14.0, zs + 8.0, 0.0, B.mine])
+		"oil": L.append(["warehouse", wx - 14.0, zs + 8.0, 0.0, B.warehouse])
+		"port": for i in 3: L.append(["warehouse", wx - 16.0 - i * 27.0, zs - 8.0, 0.0, B.warehouse])
+		"fish": L.append(["barn", wx, zs + 8.0, 0.0, B.barn])
+	if id == "millbrook": L.append(["shed", 128.0, 40.0, -PI / 2, B.shed])
+	var out := []; var i := 0
+	for q in L:
+		var t := base * Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[1], 0, q[2])); var hw: float = q[4][0]; var hd: float = q[4][1]; var ys := []
+		for c in [[0, 0], [hw, hd], [-hw, hd], [hw, -hd], [-hw, -hd]]: var w := t * Vector3(c[0], 0, c[1]); ys.append(ground.call(w.x, w.z))
+		ys.sort(); if ys[4] - ys[0] > 9.0 and q[0] != "shed": continue        # too steep to build
+		t.origin.y = ys[2]; var nmx := ""; if NAMES.has(q[0]): nmx = NAMES[q[0]][(hash(id) + i) % NAMES[q[0]].size()]
+		out.append({m = q[0], t = t, name = nmx, r = Vector2(hw, hd).length() + 2.0, i = i}); i += 1
+	var S := []; var x0: float = ends[0] - 6.0
+	while x0 < ends[1] + 8.0: var w := base * Vector3(x0, 0, zs); S.append(Vector3(w.x, ground.call(w.x, w.z), w.z)); x0 += 8.0
+	if rail:       # the way from the station up to the street
+		var z := 20.0
+		while z < zs - 5.0: var w := base * Vector3(0, 0, z); S.append(Vector3(w.x, ground.call(w.x, w.z), w.z)); z += 8.0
+	for j in 2: for a in range(1, S.size() - 1): if absf(S[a].x - S[a - 1].x) + absf(S[a].z - S[a - 1].z) < 20: S[a].y = (S[a - 1].y + S[a].y * 2.0 + S[a + 1].y) * .25
+	T[id] = {id = id, name = nm, kind = kind, size = size, base = base, b = out, rail = rail, street = S, mid = base * Vector3(0, 0, zs * .6), x0 = ends[0], x1 = ends[1], zs = zs}
+	for q in out: home_pads.append([q.t.origin.x, q.t.origin.z, q.r, q.t.origin.y])
+	for q in S: home_pads.append([q.x, q.z, 5.5, q.y])
+# ---------- putting up what is near
+func update(dt: float, cam: Vector3, fast := false) -> void:
+	tick -= dt
+	if tick <= 0.0 or fast:
+		tick = .5
+		for id in T:
+			var o: Vector3 = T[id].mid; var d := Vector2(o.x - cam.x, o.z - cam.z).length()
+			if d < 1700.0 and not live.has(id): live[id] = {nodes = [], left = T[id].b.duplicate(), extra = true}
+			elif d > 2500.0 and live.has(id):
+				for n in live[id].nodes: n.queue_free()
+				live.erase(id); if not world.KINDS.has(id): world.spouts.erase(id)
+	for id in live:
+		var v: Dictionary = live[id]; var n := 99 if fast else 1
+		while n > 0 and (not v.left.is_empty() or v.extra):
+			n -= 1
+			if v.left.is_empty(): v.extra = false; _extras(id, v); break
+			_build(id, v, v.left.pop_front())
+		if not fast and n <= 0: break
+func _build(id: String, v: Dictionary, q: Dictionary) -> void:
+	var m := Kit.model(q.m); m.transform = q.t; add_child(m); v.nodes.append(m); var h := hash(id + str(q.i)); var reds := [Color(.30, .07, .05), Color(.24, .16, .09), Color(.13, .20, .22), Color(.33, .24, .10), Color(.20, .10, .12)]; var greens := [Color(.11, .19, .15), Color(.10, .14, .22), Color(.20, .12, .08), Color(.16, .20, .10)]
+	Kit.paint(m, greens[h % 4], reds[(h / 7) % 5], .3); Kit.param(m, "lit", 1.0)
+	for g in m.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = 1500.0
+	if q.name != "": Kit.sign_text(m, String(q.name).to_upper(), Color(.16, .07, .04), Color(.80, .74, .58), 7.0 if q.m != "elevator" else 4.7)
+	var ins: MeshInstance3D = m.find_child("inside", true, false)
+	if ins: ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 70.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if q.m == "windpump": var fan := m.find_child("fan", true, false); var tw := fan.create_tween().set_loops(); tw.tween_property(fan, "rotation:z", TAU, 5.0).from(0.0)
+func _thing(v: Dictionary, n: String, t: Transform3D, far := 260.0) -> Node3D:
+	var m := Kit.model(n); m.transform = t; add_child(m); v.nodes.append(m); Kit.paint(m, Color(.11, .19, .15), Color(.30, .07, .05), .3)
+	for g in m.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = far
+	return m
+static var ext := {}
+static func prop(n: String) -> Node3D:        # models made by others, brought to life size
+	if not ext.has(n): ext[n] = load("res://props/%s.glb" % n)
+	var g: Node3D = ext[n].instantiate(); var h := Node3D.new(); h.add_child(g); var bb := AABB(); var first := true
+	for m in g.find_children("*", "MeshInstance3D", true, false):
+		var x: Transform3D = m.transform; var p := m.get_parent()
+		while p != h and p is Node3D: x = p.transform * x; p = p.get_parent()
+		var b: AABB = x * m.get_aabb(); bb = b if first else bb.merge(b); first = false
+	var want: float = {"cow": 1.45, "wagon": 2.7, "carriage": 2.3}[n]; var s := want / bb.size.y; g.scale *= s; g.position = Vector3(-bb.get_center().x, -bb.position.y, -bb.get_center().z) * s; return h
+func land_frame(id: String, o: float) -> Transform3D:
+	for l in world.land.info.lines: for q in world.land.info.lines[l]: if q.id == id: return world.land.frame(l, float(q.s) + o)
+	return T[id].base
+func _harbour(id: String, v: Dictionary) -> void:      # the pier and a ship, wherever the sea is nearest
+	var o: Vector3 = T[id].base.origin; var best := Vector2.ZERO; var bd := 1e9
+	for a in 48: for r in range(60, 1500, 20):
+		var d := Vector2.from_angle(a * TAU / 48.0); var p := Vector2(o.x, o.z) + d * r
+		if world.land.coarse(p.x, p.y) < -1.0: if r < bd: bd = r; best = d
+		if world.land.coarse(p.x, p.y) < -1.0: break
+	if bd > 1400.0: return
+	var c := Vector2(o.x, o.z) + best * (bd - 14.0); var x := Vector3(best.x, 0, best.y); var b := Basis(x, Vector3.UP, x.cross(Vector3.UP)); _thing(v, "pier", Transform3D(b, Vector3(c.x, 1.2, c.y)), 1500.0); var s := Vector2(o.x, o.z) + best * (bd + 46.0) + Vector2(-best.y, best.x) * 16.0; _thing(v, "ship", Transform3D(b, Vector3(s.x, -.9, s.y)), 2600.0)
+func _extras(id: String, v: Dictionary) -> void:
+	var t: Dictionary = T[id]; var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + 3; var g := func(x: float, z: float, r: float) -> Transform3D: var w: Vector3 = t.base * Vector3(x, 0, z); return Transform3D(t.base.basis * Basis(Vector3.UP, r), Vector3(w.x, world.height(w.x, w.z), w.z))
+	for q in t.b: if q.m in ["saloon", "store"]: var o: Transform3D = q.t * Transform3D(Basis(), Vector3(3.2, 0, B[q.m][1] + B[q.m][3] + 1.5)); o.origin.y = world.height(o.origin.x, o.origin.z); _thing(v, "hitch", o)
+	for i in 1 + t.size: _thing(v, "cart", g.call(rng.randf_range(t.x0, t.x1), t.zs + rng.randf_range(-3.0, 3.0), rng.randf_range(-.4, .4) + (PI if i % 2 else 0.0)))
+	for i in 2 + t.size * 2: _thing(v, ["barrel", "crate", "sacks"][rng.randi() % 3], g.call(rng.randf_range(t.x0, t.x1), t.zs + (5.4 if i % 2 else -5.4), rng.randf() * 6.0), 120.0)
+	var w := prop("wagon"); w.transform = g.call(rng.randf_range(t.x0, t.x1) * .6, t.zs + 3.6, PI / 2); add_child(w); v.nodes.append(w)
+	if t.size > 1: var c := prop("carriage"); c.transform = g.call(rng.randf_range(-20, 20), t.zs - 3.4, PI / 2); add_child(c); v.nodes.append(c)
+	if t.kind in ["farm", "cattle", "rest", "market"]: for i in (9 if t.kind == "cattle" else 4): var c := prop("cow"); c.transform = g.call(t.x0 - 30.0 - rng.randf() * 44.0, t.zs + 32.0 + rng.randf() * 34.0, rng.randf() * TAU); add_child(c); v.nodes.append(c)
+	if t.rail and not world.KINDS.has(id):       # the station itself
+		var b: Transform3D = t.base; var st := _thing(v, "station", b, 1600.0); Kit.param(st, "lit", 1.0); Kit.sign_text(st, String(t.name).to_upper()); var ins: MeshInstance3D = st.find_child("inside", true, false); ins.set_instance_shader_parameter("room", 1.0); ins.set_instance_shader_parameter("amb", .22); ins.visibility_range_end = 90.0; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var s: float = 0.0; for q in world.info.stations: if q.id == id: s = q.s
+		var tf := func(o: float) -> Transform3D: return world._level(land_frame(id, o)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+		var wt := _thing(v, "watertower", tf.call(92.0), 1100.0); world.spouts[id] = wt.find_child("spout", true, false); _thing(v, "coalstage", tf.call(-82.0), 1100.0)
+		if t.kind == "port": _harbour(id, v)
+	for n in v.nodes: for q in n.find_children("*", "GeometryInstance3D", true, false): if q.visibility_range_end == 0.0: q.visibility_range_end = 420.0
+# ---------- walking: how high the floor is, and what blocks the way. returns [height, blocked, inside, building]
+func feel(p: Vector3) -> Array:
+	var gy: float = world.height(p.x, p.z)
+	for id in live:
+		var o: Vector3 = T[id].mid; if absf(o.x - p.x) > 260 or absf(o.z - p.z) > 260: continue
+		for q in T[id].b:
+			if absf(q.t.origin.x - p.x) > q.r + 3.0 or absf(q.t.origin.z - p.z) > q.r + 3.0: continue
+			var l: Vector3 = q.t.affine_inverse() * p; var d: Array = B[q.m]; var top: float = q.t.origin.y + d[2]
+			if absf(l.x) < d[0] + .3 and l.z > d[1] - .1 and l.z < d[1] + d[3] + .1 and d[3] > 0.0: # porch
+				if l.z < d[1] + .28 and not (ROOM.has(q.m) and l.x > ROOM[q.m].door[0] and l.x < ROOM[q.m].door[1]): return [top, true, false, q]
+				if q.m in ["saloon", "hotel", "farm"] and l.z > d[1] + d[3] - .22 and absf(l.x) > 1.1: return [top, true, false, q]
+				return [top, false, false, q]
+			if absf(l.x) < d[0] + .28 and absf(l.z) < d[1] + .28:
+				if not ROOM.has(q.m): return [gy, q.m != "windpump" or absf(l.x) < 1.2, false, q]
+				var R: Dictionary = ROOM[q.m]; if l.z > R.r[3] - .3: return [top, not (l.x > R.door[0] and l.x < R.door[1]), false, q]
+				if l.x < R.r[0] + .25 or l.x > R.r[2] - .25 or l.z < R.r[1] + .25: return [top, true, true, q]
+				for k in R.block: if l.x > k[0] - .22 and l.x < k[2] + .22 and l.z > k[1] - .22 and l.z < k[3] + .22: return [top, true, true, q]
+				return [top, false, true, q]
+	return [gy, false, false, null]

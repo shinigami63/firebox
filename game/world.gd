@@ -49,6 +49,9 @@ var land: Node3D             # the country beyond the home valley
 var rail_mesh: Array = []
 var off := 0.0               # where the home line starts on the long main line
 var home_on := true
+var towns: Node3D            # every town and village
+var splat: Texture2D
+const KINDS := {"millbrook": "farm", "pinegate": "wood", "highcrag": "coal"}
 
 func height(x: float, z: float) -> float:
 	if land and (absf(x) > 2047.95 or absf(z) > 2047.95): return land.height(x, z)
@@ -59,7 +62,7 @@ func height(x: float, z: float) -> float:
 func build(progress: Callable) -> void:
 	info = JSON.parse_string(FileAccess.get_file_as_string("res://world/world.json")); scat = JSON.parse_string(FileAccess.get_file_as_string("res://world/scatter.json"))
 	track = Track.new("res://world/track.bin"); var hb := FileAccess.get_file_as_bytes("res://world/height.bin"); hts = hb.to_float32_array()
-	tex_h = ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RF, hb))
+	towns = load("res://game/towns.gd").new(); towns.world = self; add_child(towns); _home_towns(); tex_h = ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RF, hts.to_byte_array()))
 	_sky(); await progress.call("Surveying the valley", .15)
 	_terrain(); await progress.call("Laying track", .3)
 	_rails(); _river(); await progress.call("Planting forests", .45)
@@ -68,10 +71,32 @@ func build(progress: Callable) -> void:
 	_country(); await progress.call("Raising steam", .9)
 	set_time(hour, true)
 
+func _home_towns() -> void:     # level the ground under the three home towns before anything is built on it
+	for q in info.stations: towns.plan(q.id, q.name, KINDS[q.id], 2 if q.id == "millbrook" else 1, _level(at_track(q.s)), true, func(x, z): return height(x, z))
+	var im: Image = load("res://world/splat.png").get_image(); im.convert(Image.FORMAT_RGB8)
+	for q in towns.home_pads:
+		var R: float = q[2] + 9.0
+		for j in range(maxi(0, int((q[1] - R + HALF) / 4.0)), mini(N - 1, int((q[1] + R + HALF) / 4.0) + 1) + 1):
+			for i in range(maxi(0, int((q[0] - R + HALF) / 4.0)), mini(N - 1, int((q[0] + R + HALF) / 4.0) + 1) + 1):
+				var d := Vector2(i * 4.0 - HALF - q[0], j * 4.0 - HALF - q[1]).length(); if d > R: continue
+				hts[j * N + i] = lerpf(q[3], hts[j * N + i], smoothstep(q[2] - 1.0, R, d))
+				if d < q[2] + 1.0 and i < 1025 and j < 1025: var c := im.get_pixel(i, j); im.set_pixel(i, j, Color(0, maxf(c.g, .62), c.b * .3))
+	im.generate_mipmaps(); splat = ImageTexture.create_from_image(im); home_pads = towns.home_pads.duplicate()
+var home_pads: Array = []
+func _clear_trees(B: PackedFloat32Array) -> PackedFloat32Array:     # no trees standing in houses and streets
+	for k in B.size() / 16:
+		var o := k * 16; var x := B[o + 3]; var z := B[o + 11]
+		for q in home_pads: if absf(q[0] - x) < q[2] + 2.0 and absf(q[1] - z) < q[2] + 2.0: B[o] = 0; B[o + 2] = 0; B[o + 5] = 0; B[o + 8] = 0; B[o + 10] = 0; break
+	return B
 func _country() -> void:
 	far_node.queue_free(); far_node = null; land = load("res://game/land.gd").new(); add_child(land); land.setup(self); var rd := func(n): return FileAccess.get_file_as_bytes("res://world/line_%s.bin" % n).to_float32_array()
 	var S: PackedFloat32Array = rd.call("south"); var NN: PackedFloat32Array = rd.call("north"); var E: PackedFloat32Array = rd.call("east"); var J: Dictionary = land.info.lines
 	land.add_line("south", S, {stops = J.south}); land.add_line("north", NN, {stops = J.north}); land.add_line("east", E, {stops = J.east})
+	var hp: int = towns.home_pads.size(); var seen := {}; var KD := {}; var NMS := {}
+	for q in land.info.places: KD[q.id] = q.kind; NMS[q.id] = q
+	for id in ["south", "north", "east"]: for q in J[id]: seen[q.id] = 1; towns.plan(q.id, q.name, KD[q.id], 3 if q.id == "port" else (2 if q.id in ["cen", "ship", "red"] else 1), _level(land.frame(id, float(q.s))), true, land.ground)
+	for q in land.info.places: if not seen.has(q.id) and not KINDS.has(q.id): towns.plan(q.id, q.name, q.kind, 0 if hash(q.id) % 3 else 1, Transform3D(Basis(Vector3.UP, float(hash(q.id) % 628) * .01), Vector3(q.x, land.ground(q.x, q.z), q.z)), false, land.ground)
+	for q in towns.home_pads.slice(hp): land._bucket(land.pads, q, q[0] - q[2] - 10, q[1] - q[2] - 10, q[0] + q[2] + 10, q[1] + q[2] + 10)
 	# one long main line: the sea, the home valley, the mountains
 	off = (S.size() / 3) * 2.0; var P := S.duplicate(); P.append_array(track.P); P.append_array(NN); var home_len: float = track.length + 2.0; track.set_points(P)
 	info.tunnel = [info.tunnel[0] + off, info.tunnel[1] + off]; info.bridge = [info.bridge[0] + off, info.bridge[1] + off]; info.home = info.stations; var st := []
@@ -105,7 +130,7 @@ func _grid(cells: int, cell: float) -> ArrayMesh:
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
 
 func _terrain() -> void:
-	var m := ShaderMaterial.new(); m.shader = load("res://shaders/terrain.gdshader"); m.set_shader_parameter("hmap", tex_h); m.set_shader_parameter("nmap", load("res://world/normal.png")); m.set_shader_parameter("splat", load("res://world/splat.png")); m.set_shader_parameter("tex", load("res://tex/terrain_arr.jpg")); m.set_shader_parameter("ngrass", load("res://tex/n_grass.png")); m.set_shader_parameter("nrock", load("res://tex/n_rock.png"))
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/terrain.gdshader"); m.set_shader_parameter("hmap", tex_h); m.set_shader_parameter("nmap", load("res://world/normal.png")); m.set_shader_parameter("splat", splat); m.set_shader_parameter("tex", load("res://tex/terrain_arr.jpg")); m.set_shader_parameter("ngrass", load("res://tex/n_grass.png")); m.set_shader_parameter("nrock", load("res://tex/n_rock.png"))
 	var a := track.frame(info.tunnel[0]); var b := track.frame(info.tunnel[1]); m.set_shader_parameter("portal", [Vector4(a.origin.x, a.origin.y, a.origin.z, atan2(a.basis.x.z, a.basis.x.x)), Vector4(b.origin.x, b.origin.y, b.origin.z, atan2(-b.basis.x.z, -b.basis.x.x))])
 	for c in [[64, 4.0], [32, 8.0], [16, 16.0], [8, 32.0]]: grids.append(_grid(c[0], c[1]))
 	for i in 4: var tm: ShaderMaterial = m.duplicate(); tm.set_shader_parameter("cell", [4.0, 8.0, 16.0, 32.0][i]); tmat.append(tm); var tp: ShaderMaterial = tm.duplicate(); tp.shader = load("res://shaders/terrain_portal.gdshader"); tport.append(tp)
@@ -217,12 +242,13 @@ func _forest() -> void:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = rk; mm.instance_count = int(e[2]); mm.buffer = rb.slice(int(e[1]) * 12, int(e[1] + e[2]) * 12); var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visibility_range_end = 420.0; add_child(mi)
 
 func _tree_chunk(key: int, f: String) -> MultiMeshInstance3D:
-	var e: Array = tree_idx[key][f]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = far_mesh[f]; mm.instance_count = int(e[2]); mm.buffer = bufs[f].slice(int(e[1]) * 16, int(e[1] + e[2]) * 16)
-	var mn := MultiMesh.new(); mn.transform_format = MultiMesh.TRANSFORM_3D; mn.use_custom_data = true; mn.mesh = far_mesh[f]; mn.instance_count = int(e[2]); mn.buffer = bufs[f + "_n"].slice(int(e[1]) * 16, int(e[1] + e[2]) * 16); mm.mesh = flat_mesh[f]
+	var e: Array = tree_idx[key][f]; var kx := (key % 64) * 128.0 - HALF + 64.0; var kz := (key / 64) * 128.0 - HALF + 64.0; var cl: bool = home_pads.any(func(q): return absf(q[0] - kx) < 90.0 and absf(q[1] - kz) < 90.0); var ba: PackedFloat32Array = bufs[f].slice(int(e[1]) * 16, int(e[1] + e[2]) * 16); var bn: PackedFloat32Array = bufs[f + "_n"].slice(int(e[1]) * 16, int(e[1] + e[2]) * 16); if cl: ba = _clear_trees(ba); bn = _clear_trees(bn)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = far_mesh[f]; mm.instance_count = int(e[2]); mm.buffer = ba
+	var mn := MultiMesh.new(); mn.transform_format = MultiMesh.TRANSFORM_3D; mn.use_custom_data = true; mn.mesh = far_mesh[f]; mn.instance_count = int(e[2]); mn.buffer = bn; mm.mesh = flat_mesh[f]
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mn; mi.set_meta("near", mn); mi.set_meta("far", mm); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.custom_aabb = AABB(Vector3((key % 64) * 128 - HALF - 14, e[3] - 2, (key / 64) * 128 - HALF - 14), Vector3(156, e[4] - e[3] + 6, 156)); add_child(mi); return mi
 
 func _grass() -> void:
-	grass_mat = ShaderMaterial.new(); grass_mat.shader = load("res://shaders/grass.gdshader"); grass_mat.set_shader_parameter("card", load("res://tex/grass.png")); grass_mat.set_shader_parameter("hmap", tex_h); grass_mat.set_shader_parameter("tex", load("res://tex/terrain_arr.jpg")); grass_mat.set_shader_parameter("splat", load("res://world/splat.png"))
+	grass_mat = ShaderMaterial.new(); grass_mat.shader = load("res://shaders/grass.gdshader"); grass_mat.set_shader_parameter("card", load("res://tex/grass.png")); grass_mat.set_shader_parameter("hmap", tex_h); grass_mat.set_shader_parameter("tex", load("res://tex/terrain_arr.jpg")); grass_mat.set_shader_parameter("splat", splat)
 	grass = MultiMeshInstance3D.new(); grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; grass.custom_aabb = AABB(Vector3(-60, -400, -60), Vector3(120, 1100, 120)); add_child(grass); _grass_q()
 
 func _grass_q() -> void:
@@ -263,17 +289,6 @@ func _props() -> void:
 			var ld := c.find_child("load", true, false); if ld and (k + i) % 3 == 1: ld.visible = false
 			for n in c.find_children("*", "GeometryInstance3D", true, false): n.visibility_range_end = 700.0
 			j += 2 if kind != "coach" else 3
-	# villages
-	var rng := RandomNumberGenerator.new(); rng.seed = 21
-	for q in info.stations:
-		var cnt := 15 if q.id == "millbrook" else 7
-		for k in cnt:
-			for tryy in 12:
-				var along := rng.randf_range(-190, 190); var side := rng.randf_range(30, 125); if q.id != "millbrook": along = rng.randf_range(-170, 60); side = rng.randf_range(32, 90)
-				var t := _level(at_track(q.s + along, Vector3(0, 0, side))); var y := height(t.origin.x, t.origin.z); var hy := maxf(absf(height(t.origin.x + 6, t.origin.z) - y), absf(height(t.origin.x, t.origin.z + 6) - y)); var ok := hy < 1.6
-				for o in get_meta("houses", []): if o.distance_to(t.origin) < 17.0: ok = false
-				if not ok: continue
-				t.origin.y = y + .35; t.basis = t.basis * Basis(Vector3.UP, [0.0, 0.0, PI / 2, PI, -.3][rng.randi() % 5] + rng.randf_range(-.12, .12)); var h := _place("house%d" % (rng.randi() % 4), t, .3); _lit(h); var a: Array = get_meta("houses", []); a.append(t.origin); set_meta("houses", a); break
 	var mill := _level(at_track(info.stations[1].s + 20.0, Vector3(0, 0, -34.0))); mill.origin.y = height(mill.origin.x, mill.origin.z) + .2; _place("sawmill", mill * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO), .5)
 	var mine := _level(at_track(info.stations[2].s + 30.0, Vector3(9.0, 0, -4.6 - 14.0))); mine.origin.y -= .3; _lit(_place("mine", mine, .5))
 	_place("portal", _level(at_track(info.tunnel[0]))); _place("portal", _level(at_track(info.tunnel[1], Vector3.ZERO, true))); _tunnel()
@@ -359,7 +374,7 @@ func update(dt: float, cam: Vector3, budget := 2) -> void:
 	cam_pos = cam; RenderingServer.global_shader_parameter_set("g_cam", cam); var sp: float = grass.get_meta("sp"); var o := Vector2(roundf(cam.x / sp) * sp, roundf(cam.z / sp) * sp); grass.position = Vector3(o.x, 0, o.y); grass_mat.set_shader_parameter("origin", Vector2.ZERO)
 	for g in signals:
 		var clear: bool = not g.red; g.node.rotation.x = lerpf(g.node.rotation.x, (.75 if clear else 0.0), clampf(dt * 2, 0, 1))
-	if land: land.update(dt, cam, budget > 100)
+	if land: land.update(dt, cam, budget > 100); towns.update(dt, cam, budget > 100)
 	tick -= dt; if tick > 0.0 and cam.distance_to(last_cam) < 9.0: return
 	tick = .12
 	var hv := maxf(absf(cam.x), absf(cam.z)) < 7000.0 or land == null
