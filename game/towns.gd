@@ -3,6 +3,7 @@ extends Node3D
 const Kit = preload("res://game/kit.gd")
 const Street = preload("res://game/street.gd")
 const Solid = preload("res://game/solid.gd")
+const Yards = preload("res://game/yards.gd")
 # half width, half depth (front faces +z), floor height, how far a porch reaches out in front
 const B := {"saloon": [5.6, 6.1, .45, 2.6], "store": [4.6, 5.6, .45, 2.4], "stable": [6.1, 8.1, .1, 0], "church": [4.1, 7.1, .4, 0], "hotel": [6.6, 5.6, .45, 2.8], "smithy": [4.4, 4.1, .1, 0], "barn": [5.2, 7.2, .1, 0], "shed": [4.2, 11.6, .0, 0], "warehouse": [11.2, 5.6, .9, 2.6], "elevator": [4.4, 4.4, .2, 0], "windpump": [1.6, 1.6, 0, 0], "farm": [4.8, 3.6, .4, 2.2], "house0": [4.2, 3.2, .15, 2.0], "house1": [4.7, 3.4, .15, 0], "house2": [3.7, 3.0, .15, 2.0], "house3": [5.7, 3.7, .15, 0], "sawmill": [12.0, 7.0, .2, 0], "mine": [10.0, 8.0, .2, 0], "factory": [14.0, 9.0, .2, 0]}
 const RAILS := {"saloon": .84, "hotel": .72, "farm": 1.30}      # the opening in the porch railing, to each side of the door
@@ -83,7 +84,9 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 	for j in 2: for a in range(1, S.size() - 1): if absf(S[a].x - S[a - 1].x) + absf(S[a].z - S[a - 1].z) < 20 and absf(S[a].x - S[a + 1].x) + absf(S[a].z - S[a + 1].z) < 20: S[a].y = (S[a - 1].y + S[a].y * 2.0 + S[a + 1].y) * .25
 	for q in out:      # a house stands at the height of the street before its own door
 		var l: Vector3 = base.affine_inverse() * q.t.origin; if absf(l.z - zs) > 30.0 or n_main < 2 or l.x < ends[0] - 5.0 or l.x > ends[1] + 5.0: continue
-		var u := clampf((l.x - (ends[0] - 22.0)) / 8.0, 0.0, n_main - 1.001); var sy := lerpf(S[int(u)].y, S[int(u) + 1].y, u - int(u)); q.t.origin.y = clampf(q.t.origin.y, sy - .15, sy + .3)
+		var at := func(x: float) -> float: var u := clampf((x - (ends[0] - 22.0)) / 8.0, 0.0, n_main - 1.001); return lerpf(S[int(u)].y, S[int(u) + 1].y, u - int(u))
+		var sy: float = at.call(l.x); var lo := sy - .15; if B[q.m][2] < .2: lo = maxf(lo, maxf(at.call(l.x - B[q.m][0]), at.call(l.x + B[q.m][0])) - (.12 if q.m in ["smithy", "stable"] else .3))      # a floor near the ground: no earth coming in at the uphill corner
+		q.t.origin.y = clampf(q.t.origin.y, lo, maxf(lo, sy + .3))
 	T[id] = {id = id, name = nm, kind = kind, size = size, base = base, b = out, rail = rail, street = S, mid = base * Vector3(0, 0, zs * .6), x0 = ends[0], x1 = ends[1], zs = zs}
 	for j in S.size(): home_pads.append([S[j].x, S[j].z, (5.5 if j > 1 and j < n_main - 3 else 3.2) if j < n_main else 2.9, S[j].y])      # the lane from the station is narrow, houses stand close beside it
 	for q in out: if q.x < 0 or not on_line(q, out): var B_: Array = B[q.m]; home_pads.append([q.t.origin.x, q.t.origin.z, q.r, q.t.origin.y - .06, B_[0] + .8, B_[1] + .8 + B_[3] * .5, q.t.basis.x.x, q.t.basis.x.z, B_[3] * .5])
@@ -195,8 +198,10 @@ func _extras(id: String, v: Dictionary) -> void:
 	for k in (2 if t.size > 1 else 1):
 		var n: String = ["wagon", "carriage"][k]; var c: Vector2 = place.call(2.8, 3.4, 3.2); if c == Vector2.INF: continue
 		var w := prop(n); w.transform = lie.call(c.x, c.y, PI / 2, .7, 1.2); add_child(w); v.nodes.append(w); var bb: AABB = w.get_meta("box"); Solid.add(id, w.transform, -bb.size.x * .46, -bb.size.z * .48, bb.size.x * .46, bb.size.z * .48, 0, bb.size.y)
+	for q in Yards.make(world, id, t, B, rng, func(q): return stands(id, q)): add_child(q); v.nodes.append(q)
 	if t.kind in ["farm", "cattle", "rest", "market"]: for i in (9 if t.kind == "cattle" else 4):
 		var cx: float = t.x0 - 30.0 - rng.randf() * 44.0; var cz: float = t.zs + 32.0 + rng.randf() * 34.0; if used.any(func(u): return Vector2(u[0] - cx, u[1] - cz).length() < 3.4): continue
+		var cw: Vector3 = t.base * Vector3(cx, 0, cz); if Solid.hit(cw.x, cw.z, 1.6, world.height(cw.x, cw.z)) != -INF: continue
 		used.append([cx, cz, 1.6]); var c := prop("cow"); c.transform = g.call(cx, cz, rng.randf() * TAU); add_child(c); v.nodes.append(c); var bb: AABB = c.get_meta("box"); Solid.add(id, c.transform, -bb.size.x * .4, -bb.size.z * .45, bb.size.x * .4, bb.size.z * .45, 0, 1.45)
 	var fs := Street.footing(t, B, func(q): return stands(id, q)); add_child(fs); v.nodes.append(fs)
 	for q in Street.furnish(world, id, t, B, rng, func(q): return stands(id, q)): add_child(q); v.nodes.append(q)

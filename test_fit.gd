@@ -48,9 +48,9 @@ func _ready():
 		for i in L.size():
 			var e: Array = L[i]
 			for j in range(i + 1, L.size()):
-				var f: Array = L[j]; if j == i + 1 and minf(e[4], f[4]) * minf(e[5], f[5]) < 0.2 and maxf(e[4], f[4]) < 2.0: continue      # a cart and its own shaft
+				var f: Array = L[j]; if j == i + 1 and minf(e[4], f[4]) * minf(e[5], f[5]) < 0.2 and maxf(e[4], f[4]) < 2.0 or (minf(e[4], e[5]) < .07 and minf(f[4], f[5]) < .07): continue      # a cart and its own shaft, two sides of a fence
 				if Vector2(e[0] - f[0], e[1] - f[1]).length() > 9.0 or e[6] > f[7] or f[6] > e[7]: continue
-				var P := []; for q in [e, f]: var u := Vector2(q[2], q[3]); var v := Vector2(-q[3], q[2]); var o := Vector2(q[0], q[1]); P.append(PackedVector2Array([o - u * q[4] - v * q[5], o + u * q[4] - v * q[5], o + u * q[4] + v * q[5], o - u * q[4] + v * q[5]]))
+				var P := []; for q in [e, f]: var u := Vector2(q[2], q[3]); var v := Vector2(-q[3], q[2]); var o := Vector2(q[0] - e[0], q[1] - e[1]); P.append(PackedVector2Array([o - u * q[4] - v * q[5], o + u * q[4] - v * q[5], o + u * q[4] + v * q[5], o - u * q[4] + v * q[5]]))
 				for p in Geometry2D.intersect_polygons(P[0], P[1]): if area(p) > .06: var l := inv * Vector3(e[0], 0, e[1]); say.append("things in one another at %.0f %.0f  %.2f m2 (%.1fx%.1f, %.1fx%.1f)" % [l.x, l.z - zs, area(p), e[4] * 2, e[5] * 2, f[4] * 2, f[5] * 2])
 			var o := Vector3(e[0], 0, e[1]); var lo := inv * o
 			for q in (t.b if absf(lo.z - zs) < 40.0 and lo.z > 16.0 or not t.rail else []):
