@@ -16,7 +16,7 @@ func _ready():
 	seed(3); g = load("res://game/main.tscn").instantiate(); add_child(g)
 	while g.mode != "title": await get_tree().process_frame
 	g.st.path = "user://walk.json"; g.start(true, true); await get_tree().create_timer(2.0).timeout; F = g.foot; g.world.set_time(8.1);
-	await put(40, 5); var r = await walk(Vector2(40, 0.9), 5.0); await f(20); say("pushed off the platform edge", h() < -.6); await f(20)
+	await put(40, 5); var r = await walk(Vector2(40, 0.9), 5.0); await f(20); say("pushed off the platform edge", h() < -.1); await f(20)
 	r = await walk(Vector2(40, 3.2), 5.0); say("climbed back from the track", h() > .5 and r)
 	await put(0, 3); r = await walk(Vector2(3, 2.0), 1.0); say("a brush with the edge doesn't drop you", h() > .5)
 	await put(75, 5.0, -.75); r = await walk(Vector2(60, 5), 16.0); say("up the ramp, east", r and h() > .5)

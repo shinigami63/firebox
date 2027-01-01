@@ -104,9 +104,10 @@ func floor_at(p: Vector2) -> Array:      # [height, blocked, indoors, building]
 	if p.x > -15.3 and p.x < 9.4 and p.y > 7.9 and p.y < 15.7: return [base.origin.y, true, false, null]      # the station itself
 	if absf(p.y) < 1.75 and absf(p.x) < 400.0:
 		for v in game.tr.con.veh: if absf((v.s - at().s) * at().get("f", 1) - p.x) < 6.8: return [base.origin.y, true, false, null]
-	var w := wp(p); var bo: Array = game.world.inside(w, gy); if not bo.is_empty(): return [bo[0], bo[1], false, null]
+	var w := wp(p); var bo: Array = game.world.inside(w, gy); if not bo.is_empty(): return [_bed(w, bo[0]), bo[1], false, null]
 	var r: Array = game.world.towns.feel(w)
 	if not r[1] and r[3] == null and game.world.wet(w.x, w.z): r[1] = true
+	if r[3] == null: r[0] = _bed(w, r[0])
 	if not r[1] and p.y > 1.7 and p.y < 9.0 and absf(p.x) < 65.0: r[1] = _met(p)
 	if not r[1] and not riding: for f in tf.nodes.values() + tf.walkers: if absf(f.position.x - w.x) < .5 and absf(f.position.z - w.z) < .5: r[1] = true
 	if r[1]: return r
@@ -115,6 +116,22 @@ func floor_at(p: Vector2) -> Array:      # [height, blocked, indoors, building]
 	var t := Solid.hit(w.x, w.z, .26, maxf(gy, r[0])); if t == INF: r[1] = true
 	elif t > r[0]: r = [t, false, r[2], r[3]]
 	return r
+var rail := Transform3D(); var rail_on := false; var rail_s := -1.0; var rail_t := 0.0
+func _rail(dt: float) -> void:           # the piece of railway you are near: you walk on its sleepers and gravel, not in them
+	rail_t -= dt; if rail_t > 0.0: return
+	var tk = game.world.track; var w := wp(); var best := 1e12; var at_ := rail_s; rail_t = .2
+	if rail_s >= 0.0: for k in range(-15, 16): var s := clampf(rail_s + k * 2.0, 2.0, tk.length - 2.0); var o: Vector3 = tk.frame(s).origin; var d := Vector2(o.x - w.x, o.z - w.z).length_squared(); if d < best: best = d; at_ = s
+	if best > 900.0:
+		rail_t = 1.0; best = 1e12; var s := 2.0
+		while s < tk.length - 2.0:
+			var o: Vector3 = tk.frame(s).origin; var d := Vector2(o.x - w.x, o.z - w.z).length_squared(); if d < best: best = d; at_ = s
+			s += 60.0
+		if best < 10000.0: rail_t = 0.0
+	rail_s = at_; rail_on = best < 400.0; if rail_on: rail = tk.frame(rail_s)
+func _bed(w: Vector3, h: float) -> float:
+	if not rail_on: return h
+	var l := rail.affine_inverse() * Vector3(w.x, rail.origin.y, w.z); var z := absf(l.z); if z > 2.3 or absf(l.x) > 14.0: return h
+	var t: float = rail.origin.y + rail.basis.x.y * l.x - .20 - clampf((z - 1.25) / 1.0, 0.0, 1.0) * .5; return maxf(h, t) if h > t - 1.1 else h
 func _met(p: Vector2) -> bool:           # somebody of the station in the way
 	for k in folk: if p.distance_to(Vector2(folk[k].position.x, folk[k].position.z)) < .62: return true
 	return false
@@ -206,6 +223,7 @@ func update(dt: float) -> void:
 	_up_again()
 	if with == "" and not game.modal and not busy():
 		var lk: Vector2 = pad.look; pad.look = Vector2.ZERO; yaw -= lk.x * .0040; pitch = clampf(pitch - lk.y * .0036, -1.0, .9)
+		_rail(dt)
 		if riding: _ride(dt)
 		else:
 			var want := stick.length() * (4.6 if stick.length() > .92 and not inside else 2.3); if inside or stick.length() <= .92: want = minf(want, 2.05)

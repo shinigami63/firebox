@@ -55,7 +55,7 @@ func way() -> float:                     # how far it is to your own door, or -1
 func calls() -> bool: return not cot().seen or n.val("rest") < .28 or (n.val("food") < .28 and cot().food.size() > 0) or n.ill()      # should the way home be shown
 func body_at(what: String, p := {}) -> Transform3D:      # a place may bring its own spots, in world metres: {at = {"bed": Transform3D, ...}}
 	if p.get("at", {}) is Dictionary and p.get("at", {}).has(what): return p.at[what]
-	var k := bld(); var s: Array = SPOT.get(what, SPOT.table); return k.t * Transform3D(Basis(Vector3.UP, s[6]), s[5]) if not k.is_empty() and at_home() and SPOT.has(what) else Transform3D(Basis(Vector3.UP, game.foot.me.rotation.y if game.foot.me != null and is_instance_valid(game.foot.me) else 0.0), Vector3(game.foot.wp().x, game.foot.gy, game.foot.wp().z))
+	var k := bld(); var s: Array = SPOT.get(what, SPOT.table); return k.t * Transform3D(Basis(Vector3.UP, s[6] + PI), s[5]) if not k.is_empty() and at_home() and SPOT.has(what) else Transform3D(Basis(Vector3.UP, game.foot.me.rotation.y if game.foot.me != null and is_instance_valid(game.foot.me) else 0.0), Vector3(game.foot.wp().x, game.foot.gy, game.foot.wp().z))
 # ---------- how the cottage looks: what you have bought stands in it, and the stove burns or it doesn't
 func build(m: Node3D, k: Dictionary, ins: MeshInstance3D) -> void:
 	q = k; var T = game.world.towns; ins.set_instance_shader_parameter("livery", Color(.62, .58, .46)); ins.set_instance_shader_parameter("body", Color(.44, .12, .09)); ins.set_instance_shader_parameter("wear", .0)
