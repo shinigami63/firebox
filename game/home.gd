@@ -55,7 +55,7 @@ func way() -> float:                     # how far it is to your own door, or -1
 func calls() -> bool: return not cot().seen or n.val("rest") < .28 or (n.val("food") < .28 and cot().food.size() > 0) or n.ill()      # should the way home be shown
 func body_at(what: String, p := {}) -> Transform3D:      # a place may bring its own spots, in world metres: {at = {"bed": Transform3D, ...}}
 	if p.get("at", {}) is Dictionary and p.get("at", {}).has(what): return p.at[what]
-	var k := bld(); var s: Array = SPOT.get(what, SPOT.table); return k.t * Transform3D(Basis(Vector3.UP, s[6]), s[5]) if not k.is_empty() and at_home() else Transform3D(Basis(), game.foot.wp())
+	var k := bld(); var s: Array = SPOT.get(what, SPOT.table); return k.t * Transform3D(Basis(Vector3.UP, s[6]), s[5]) if not k.is_empty() and at_home() and SPOT.has(what) else Transform3D(Basis(Vector3.UP, game.foot.me.rotation.y if game.foot.me != null and is_instance_valid(game.foot.me) else 0.0), Vector3(game.foot.wp().x, game.foot.gy, game.foot.wp().z))
 # ---------- how the cottage looks: what you have bought stands in it, and the stove burns or it doesn't
 func build(m: Node3D, k: Dictionary, ins: MeshInstance3D) -> void:
 	q = k; var T = game.world.towns; ins.set_instance_shader_parameter("livery", Color(.62, .58, .46)); ins.set_instance_shader_parameter("body", Color(.44, .12, .09)); ins.set_instance_shader_parameter("wear", .0)
@@ -122,7 +122,7 @@ func bed(p: Dictionary) -> void:
 	pg.offer("A nap", "Two hours with your boots off.", "Nap", func(): rest(p, 2.0), true, game.world.hour <= 17.0 and game.world.hour >= 5.0); if n.val("food") < .3: pg.text("You'd sleep better with something in your stomach.")
 func rest(p: Dictionary, h: float) -> void:
 	if p.kind == "cot" and lit(): cot().fire = now() + h + 1.5      # banked up for the night
-	await n.act("sleep", body_at("bed", p), 2.6, func(): n.sleep(h, p.bed, p.comfort); game._keep())
+	await n.act("sleep", body_at("bed", p), 3.6, func(): n.sleep(h, p.bed, p.comfort); game._keep())
 	cur_off(); ui.toast(("Day %d, %s. %s" % [int(d().day), game.st.SEASONS[game.st.season()].to_lower(), n.word("rest")]) if h > 4.0 else "You feel better for that")
 func cur_off() -> void: pg.cur = ""; game.foot.with = ""
 # ---------- stove
@@ -136,7 +136,7 @@ func stove(p: Dictionary) -> void:
 	if not any: pg.text("Nothing here to cook. The store has oats, potatoes, eggs, bacon and coffee for a few cents.")
 func cook(p: Dictionary, r: Array) -> void:
 	if not n.can_cook(has_what(p), d().grub, r): return
-	await n.act("eat", body_at("table", p), 2.4, func(): game._pass(.15 if r[1].has("coffee") or r[1].has("oats") else .5); n.cook(has_what(p), d().grub, r); game._keep())
+	await n.act("eat", body_at("table", p), 5.0, func(): game._pass(.15 if r[1].has("coffee") or r[1].has("oats") else .5); n.cook(has_what(p), d().grub, r); game._keep())
 	game.sound.ui("cutlery0", -10.0); cur_off(); ui.toast("%s. %s" % [r[0], n.word("food")]); if p.has("back"): n.then(p.back)
 # ---------- table, cupboard, washstand, trunk
 func table(p: Dictionary) -> void:
@@ -159,7 +159,7 @@ func slim(t: String, w: String, b: String, cb: Callable, on := true, first := fa
 	var bt: Button = ui.btn(b, cb, first, on); bt.custom_minimum_size = Vector2(92, 54); h.add_child(bt); return r
 func munch(L: Array, k: String, then: Callable) -> void:
 	if n.val("food") > .97 and k != "flask": ui.toast("You couldn't eat another bite"); return
-	if n.body() != null and at_home(): await n.act("drink" if k == "flask" else "eat", body_at("table"), 2.0)
+	if n.body() != null and at_home(): await n.act("drink" if k == "flask" else "eat", body_at("table"), 4.0)
 	if n.eat(L, k): game.sound.ui("cutlery%d" % (randi() % 3) if game.mode != "drive" else "clack3", -14.0); then.call() if game.modal else n.then(then); ui.toast("%s. %s" % [N.FOOD[k][0], n.word("food")])
 func larder(p: Dictionary) -> void:
 	head(p, "Cupboard", "Food keeps longer here than in a bag"); var L := has_what(p); var B: Array = d().grub
@@ -169,7 +169,7 @@ func _move(p: Dictionary, a: Array, b: Array, k: String) -> void:
 	var dd: int = n.take(a, k); if dd >= 0: n.add(b, k, 1, dd)
 	larder(p)
 func wash(p: Dictionary) -> void:
-	await n.act("wash", body_at("wash", p), 2.2, func(): game._pass(.2); n.me().clean = 1.0; n.up("mood", .03)); ui.toast("Clean hands, clean face"); if p.has("back"): n.then(p.back)
+	await n.act("wash", body_at("wash", p), 3.6, func(): game._pass(.2); n.me().clean = 1.0; n.up("mood", .03)); ui.toast("Clean hands, clean face"); if p.has("back"): n.then(p.back)
 func trunk(p: Dictionary) -> void:
 	head(p, "His trunk", "And what the place still wants"); var c := cot(); pg.text("Old timetables, a watch that stopped in 1879, letters he never showed you." if not c.own else "Old timetables, a watch that stopped in 1879, and now the deed to the house.", D.CREAM)
 	for k in UP: if c.up.has(k): var h: HBoxContainer = ui.hb(12); pg.body.add_child(h); var l: Label = ui.lab(UP[k][0], 24, D.CREAM, ui.F7); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(ui.lab("Yours", 22, D.GREEN, ui.F7))
@@ -227,7 +227,7 @@ func you() -> void:
 	elif n.val("mood") < .3: hint = "Talk to somebody, hear the piano, eat well, go home."
 	elif n.val("clean") < .2: hint = "There's a washstand at home."
 	if hint != "": v.add_child(ui.wrapl(ui.lab(hint, 20, D.BRASS)))
-	if n.val("hp") < .6 and game.mode == "foot" and game.foot.here() != "": pg.offer("Send for the doctor", "He comes within the hour.", "$3", func(): if pg.pay(3.0, "The doctor"): await n.act("sit", Transform3D(Basis(), game.foot.wp()), 1.0, func(): game._pass(1.0); n.doctor()); n.then(func(): pg.notebook("you")), d().cash >= 3.0)
+	if n.val("hp") < .6 and game.mode == "foot" and game.foot.here() != "": pg.offer("Send for the doctor", "He comes within the hour.", "$3", func(): if pg.pay(3.0, "The doctor"): await n.act("sit", body_at("none"), 1.0, func(): game._pass(1.0); n.doctor()); n.then(func(): pg.notebook("you")), d().cash >= 3.0)
 	pg.head("What you have learned"); var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 8); pg.body.add_child(g)
 	for k in N.SK:
 		var r: PanelContainer = ui.row(); r.add_theme_stylebox_override("panel", ui.box(Color(.17, .15, .13), 12, 1, D.LINE, 10)); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(r); var a: VBoxContainer = ui.vb(3); r.add_child(a); var t: HBoxContainer = ui.hb(8); a.add_child(t); var l: Label = ui.lab(N.SK[k], 22, D.CREAM, ui.F7); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.add_child(l); t.add_child(ui.lab(str(n.lv(k)), 24, D.BRASS, ui.F7))

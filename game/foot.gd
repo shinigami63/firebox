@@ -346,7 +346,7 @@ func facing() -> Vector2:
 func _body() -> void:
 	var n: String = String(game.st.d.me.get("model", "hero")); if me != null and is_instance_valid(me) and me_n == n: return
 	if me != null and is_instance_valid(me): me.cut(); me.queue_free()
-	me = Myself.of(n); me_n = n; game.add_child(me); Myself.me = me; me.walks = on; me.ground = _floor_w; me.visible = false; me.position = Vector3(wp().x, gy, wp().z); me.rotation.y = base.basis.get_euler().y + yaw + PI
+	me = Myself.of(n); me_n = n; game.add_child(me); Myself.me = me; game.me_body = me; me.walks = on; me.ground = _floor_w; me.visible = false; me.position = Vector3(wp().x, gy, wp().z); me.rotation.y = base.basis.get_euler().y + yaw + PI
 func _floor_w(p: Vector3) -> float: return floor_at(_loc(p))[0]
 func _up_again() -> void: if me != null and is_instance_valid(me) and me.doing != "" and me.soft and not game.modal: me.cut(); cam_t = Transform3D()      # the meal is over when you get up
 func _up_from() -> void:          # he was standing beside the horse

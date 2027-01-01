@@ -58,6 +58,7 @@ var needs                    # food, rest, health, spirits, skills
 var home                     # the cottage and everything done in it
 var speaker := ""            # which townsperson is speaking
 var traffic                  # other trains on the line
+var me_body = null      # the man himself, when he is there to be seen
 var foot                     # walking around at a station
 var alive := 0.0
 var derailed := false
