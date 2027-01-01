@@ -62,8 +62,8 @@ func build(m: Node3D, k: Dictionary, ins: MeshInstance3D) -> void:
 		else: g.set_instance_shader_parameter("room", 1.0); g.set_instance_shader_parameter("amb", .22); g.visibility_range_end = 34.0; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.set_instance_shader_parameter("livery", Color(.20, .31, .25)); g.set_instance_shader_parameter("body", Color(.44, .12, .09)); for i in g.mesh.get_surface_count(): if g.get_surface_override_material(i) == Kit.outer: g.set_surface_override_material(i, Kit.uber)
 	T.hinged = T.hinged.filter(func(s): return is_instance_valid(s[1])); T.hinged.append([k, m.find_child("swing1", true, false), null, 0.0, 0.0, 0.0, cot().t])
-	var ph := StandardMaterial3D.new(); ph.albedo_texture = load("res://tex/pics.jpg"); ph.uv1_scale = Vector3(.235, .44, 1); ph.uv1_offset = Vector3(.055, .53, 0); ph.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ph.albedo_color = Color(.70, .60, .46); T._pic(m, Vector3(-3.0, 1.92, -.24), Vector2(.36, .48), 3, PI / 2); m.get_child(m.get_child_count() - 1).material_override = ph      # he and his engine
-	for e in [["swing_pic", Vector3(-3.0, 1.92, -1.60), Vector2(.84, .58), 0, PI / 2], ["swing_pic", Vector3(3.0, 1.85, 1.72), Vector2(.39, .51), 4, -PI / 2]]: T._pic(m, e[1], e[2], e[3], e[4]); m.get_child(m.get_child_count() - 1).name = "pic_up"; m.get_child(m.get_child_count() - 1).set_meta("up", 1)
+	var ph := StandardMaterial3D.new(); ph.albedo_texture = load("res://tex/pics.jpg"); ph.uv1_scale = Vector3(.235, .44, 1); ph.uv1_offset = Vector3(.055, .53, 0); ph.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ph.albedo_color = Color(.70, .60, .46); T._pic(m, Vector3(-2.996, 1.92, -.24), Vector2(.36, .48), 3, PI / 2); m.get_child(m.get_child_count() - 1).material_override = ph      # he and his engine
+	for e in [["swing_pic", Vector3(-2.998, 1.92, -1.60), Vector2(.84, .58), 2, PI / 2], ["swing_pic", Vector3(2.998, 1.85, 1.72), Vector2(.39, .51), 4, -PI / 2]]: T._pic(m, e[1], e[2], e[3], e[4]); m.get_child(m.get_child_count() - 1).name = "pic_up"; m.get_child(m.get_child_count() - 1).set_meta("up", 1)
 	if T.fmat == null: T.fmat = ShaderMaterial.new(); T.fmat.shader = load("res://shaders/flame.gdshader")
 	var f: MeshInstance3D = m.find_child("swing_f", true, false); f.material_override = T.fmat; for i in f.mesh.get_surface_count(): f.set_surface_override_material(i, null)
 	for l in [["fire_l", Vector3(1.04, .80, -1.55), Color(1, .50, .20), 3.2], ["lamp_l", Vector3(2.0, 1.55, .30), Color(1, .74, .44), 5.2]]: var o := OmniLight3D.new(); o.name = l[0]; o.light_color = l[2]; o.light_energy = 0.0; o.omni_range = l[3]; o.omni_attenuation = 1.3; o.shadow_enabled = false; o.light_specular = .2; o.distance_fade_enabled = true; o.distance_fade_begin = 14.0; o.distance_fade_length = 5.0; o.position = l[1]; m.add_child(o)
@@ -127,7 +127,8 @@ func cur_off() -> void: pg.cur = ""; game.foot.with = ""
 func has_what(p: Dictionary) -> Array: return p.larder if p.larder is Array else []
 func stove(p: Dictionary) -> void:
 	head(p, "Stove", "What you cook feeds you better than what you buy"); var L := has_what(p); var B: Array = d().grub; var any := false
-	for r in N.COOK:
+	var R: Array = N.COOK.filter(func(r): return n.can_cook(L, B, r)) + N.COOK.filter(func(r): return not n.can_cook(L, B, r))
+	for r in R:
 		var w := ", ".join(r[1].keys().map(func(k): return ("%d " % r[1][k] if r[1][k] > 1 else "") + String(N.FOOD[k][0]).to_lower())); var ok: bool = n.can_cook(L, B, r); any = any or ok
 		pg.offer(r[0], w.capitalize().left(1) + w.substr(1) + ("." if int(r[2]) < 2 else (". A cup now and a flask to take along." if r[1].has("coffee") else ". One plate now, one in the lunch tin.")), "Cook" if ok else "Missing", func(): cook(p, r), ok, ok)
 	if not any: pg.text("Nothing here to cook. The store has oats, potatoes, eggs, bacon and coffee for a few cents.")

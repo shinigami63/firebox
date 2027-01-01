@@ -208,7 +208,6 @@ func store(nm: String) -> void:
 	if bare: text("The shelves are nearly bare. A wagon of shop goods would change that.", D.EMBER)
 	game.home.groceries(t, func(): store(nm)); game.home.wares(m, func(): store(nm)); head("Everything else")
 	offer("Survey stakes, bundle of 20", "To mark out a line of your own. You have %d." % bag("stakes"), cash(6.0 * m), func(): if pay(6.0 * m, "Survey stakes"): put("stakes", 20); store(nm), true, false)
-	offer("Food for three days", "Bread, beans, coffee, bacon. You have %d days." % bag("food"), cash(1.2 * clampf(life().price("grain", t), .7, 2.4)), func(): if pay(1.2 * clampf(life().price("grain", t), .7, 2.4), "Food"): put("food", 3); store(nm))
 	for k in GIFTS: offer(GIFTS[k][0], "You have %d." % bag(k), cash(GIFTS[k][1] * m), func(): if pay(GIFTS[k][1] * m, GIFTS[k][0]): put(k, 1); store(nm), not (bare and k != "flowers"), false)
 	own_row(t, bld("store"), func(): store(nm))
 func stable() -> void:

@@ -81,4 +81,4 @@ func _home(far: float) -> void:          # a small house over your own roof, as 
 	var k: Dictionary = foot.game.home.bld(); var cam := get_viewport().get_camera_3d(); if k.is_empty() or cam == null: return
 	var w: Vector3 = k.t * Vector3(0, 5.6, 1.0); if cam.is_position_behind(w): return
 	var s: Vector2 = cam.unproject_position(w) * (get_viewport_rect().size / Vector2(cam.get_viewport().get_visible_rect().size)); if s.x < 30.0 or s.x > size.x - 30.0 or s.y < 96.0 or s.y > size.y - 160.0: return
-	draw_circle(s, 21, D.PANEL, true, -1, true); draw_arc(s, 21, 0, TAU, 30, D.LINE, 2, true); D.icon(self, "home", s, 12, D.BRASS); txt(s + Vector2(0, 40), "Home, %d m" % int(far), 17, D.CREAM, 1, F5)
+	draw_circle(s, 21, D.PANEL, true, -1, true); draw_arc(s, 21, 0, TAU, 30, D.LINE, 2, true); D.icon(self, "home", s, 12, D.BRASS); var t := "Home, %d m" % int(far); var tw := F5.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x; panel(Rect2(s.x - tw * .5 - 9, s.y + 25, tw + 18, 27), D.PANEL, 9); txt(s + Vector2(0, 45), t, 18, D.CREAM, 1, F5)
