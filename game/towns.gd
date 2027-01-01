@@ -151,6 +151,7 @@ func _build(id: String, v: Dictionary, q: Dictionary) -> void:
 		_pic(m, Vector3(5.258, 2.45, 0), Vector2(1.26, .76), h % 3 * 2 % 3); _pic(m, Vector3(5.258, 2.45, -3.4), Vector2(.66, .86), 1)
 		if mirror == null: mirror = ShaderMaterial.new(); mirror.shader = load("res://shaders/mirror.gdshader"); if ResourceLoader.exists("res://tex/barroom.jpg"): mirror.set_shader_parameter("room", load("res://tex/barroom.jpg"))
 		_pic(m, Vector3(-5.215, 2.4, -2.4), Vector2(3.0, 1.35), 0, PI / 2); var gl: MeshInstance3D = m.get_child(m.get_child_count() - 1); gl.material_override = mirror; gl.name = "mirror"; gl.visibility_range_end = 34.0
+	if q.m == "store" and m.find_child("swing1", true, false): hinged = hinged.filter(func(s): return is_instance_valid(s[1])); hinged.append([q, m.find_child("swing1", true, false), null, 0.0, 0.0, 0.0, id])
 	if q.m == "hotel": _lobby(m, q, id, ins, h)
 	if q.m == "store": _pic(m, Vector3(3.62, 2.35, 4.6), Vector2(.62, .8), 3, -PI / 2)
 	if q.m == "windpump": var fan := m.find_child("fan", true, false); var tw := fan.create_tween().set_loops(); tw.tween_property(fan, "rotation:z", TAU, 5.0).from(0.0)
@@ -255,7 +256,7 @@ func _extras(id: String, v: Dictionary) -> void:
 # ---------- the saloon's swing doors: pushed open by whoever walks through, then they swing to and fro until they hang still
 var swings: Array = []       # [building, left leaf, right leaf, angle, speed, side it was pushed from, town]
 # ordinary doors on hinges open into the room before whoever comes up to them, wait until he is through, and fall shut behind him
-const HUNG := {"hotel": [5.42, 1.25, 1.75, 1.52]}      # where the door is, from how near it opens outside and inside, how far it turns
+const HUNG := {"store": [5.42, 1.15, 1.6, 1.5], "hotel": [5.42, 1.25, 1.75, 1.52]}      # where the door is, from how near it opens outside and inside, how far it turns
 var hinged: Array = []       # [building, left leaf, right leaf (or null), angle, speed, how long it still waits, town]
 var clocks: Array = []       # [hour hand, minute hand]
 func _hung(dt: float, who: Array) -> void:
@@ -263,7 +264,9 @@ func _hung(dt: float, who: Array) -> void:
 		if not is_instance_valid(s[1]): continue
 		var me: Vector3 = s[0].t.affine_inverse() * who[0] if who.size() else Vector3(99, 0, 99); var lit: float = 1.0 if absf(me.x) < 6.5 and absf(me.z) < 5.42 else 0.0; if s[1].get_meta("lit", -1.0) != lit: s[1].set_meta("lit", lit); for d in [s[1], s[2]]: if d: d.set_instance_shader_parameter("room", lit)      # the light of the room is on the side you see
 		var H: Array = HUNG[s[0].m]; var inv: Transform3D = s[0].t.affine_inverse(); var at: Vector3 = s[0].t * Vector3(0, 1.5, H[0])
-		for p in who: var l: Vector3 = inv * p; if absf(l.x) < 1.05 and l.z - H[0] < H[1] and H[0] - l.z < H[2] and absf(l.y - .45) < 1.6: s[5] = .7; break
+		if s[0].m == "store":      # after eight it stays shut and dark
+			var dark: bool = shut(s[0]); if s[1].get_meta("dark", null) != dark: s[1].set_meta("dark", dark); var n = s[0].get("node"); var ins = n.find_child("inside", true, false) if n != null and is_instance_valid(n) else null; if ins: ins.set_instance_shader_parameter("room", .10 if dark else 1.0)
+		for p in [] if shut(s[0]) and in_q != s[0] else who: var l: Vector3 = inv * p; if absf(l.x) < 1.05 and l.z - H[0] < H[1] and H[0] - l.z < H[2] and absf(l.y - .45) < 1.6: s[5] = .7; break
 		var want: float = H[3] if s[5] > 0.0 else 0.0; s[5] -= dt; if s[3] == 0.0 and want == 0.0: continue
 		if want > 0.0 and s[3] < .02 and s[4] <= 0.0: world.get_parent().sound.one("hinge0", at, -7.0); s[4] = .6
 		var k: float = 90.0 if want > 0.0 else 15.0; s[4] += ((want - s[3]) * k - s[4] * 2.0 * sqrt(k) * (.95 if want > 0.0 else .72)) * dt; s[3] = minf(s[3] + s[4] * dt, H[3] + .04)

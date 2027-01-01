@@ -45,17 +45,19 @@ def tender():
     def lump(q,g,m='slack'):
         R_=M.Rotation(random.uniform(0,6.3),3,'Z')@M.Rotation(random.uniform(0,3),3,'X'); v=[V(q)+R_@V(o)*g*random.uniform(.72,1.28) for o in((1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,.85),(0,0,-.85),(.62,.62,.5),(-.62,.6,-.5))]
         c._add(v,[(0,2,6),(0,6,4),(2,4,6),(2,1,4),(1,3,4),(3,0,4),(2,0,5),(1,2,7),(2,5,7),(7,5,1),(3,1,5),(0,3,5)],m)
-    X0_,X1_=-.85,X1-.08; top=lambda x,y: (.30+.98*math.sin(pi_*2*(.10+.80*(x-X0_)/(X1_-X0_)))**.55*max(0,1-(abs(y)/(W+.25))**2.6))*.80
+    X0_,X1_=-.85,X1-.08; top=lambda x,y: (.30+.98*math.sin(pi_*2*(.10+.80*(x-X0_)/(X1_-X0_)))**.55*max(0,1-(abs(y)/(W+.25))**2.6))*.72+.10
     nx,ny=26,18; v=[];f=[]
     for i in range(nx+1):
-        for j in range(ny+1): x=X0_+(X1_-X0_)*i/nx; y=-W+.03+(2*W-.06)*j/ny; v.append((x,y,D+1.27+max(.05,top(x,y)+random.uniform(-.075,.075))))
+        for j in range(ny+1): x=X0_+(X1_-X0_)*i/nx; y=-W+.03+(2*W-.06)*j/ny; v.append((x,y,D+1.47+max(.02,top(x,y)+random.uniform(-.075,.075))))
     for i in range(nx):
         for j in range(ny): a=i*(ny+1)+j; f.append((a,a+ny+1,a+ny+2)); f.append((a,a+ny+2,a+1))
     c._add(v,f,'slack')
     for k in range(60 if FAR else 430):
-        x=random.uniform(X0_+.05,X1_-.05); y=random.uniform(-W+.1,W-.1); lump((x,y,D+1.27+top(x,y)+.02),random.uniform(.045,.125))
+        x=random.uniform(X0_+.05,X1_-.05); y=random.uniform(-W+.1,W-.1); lump((x,y,D+1.47+top(x,y)+.02),random.uniform(.045,.125))
     # front: a boarded coal gate, the pile behind it, a shovelling plate and what has rolled out on it
     for k in range(5): p.box((X1-.02,0,D+1.02+k*.105),(.05,1.30,.10),'wood',.008)
+    for k in range(4): p.box((X1-.03,0,D+1.50+k*.125),(.05,2*W-.1,.118),'wood',.008)      # boards that keep the heap back
+    for y_ in(-.95,-.32,.32,.95): p.box((X1+.005,y_,D+1.72),(.05,.07,.56),'iron',.006)
     p.box((X1+.24,0,D+.60),(.62,1.28,.03),'iron',.004); [p.box((X1+.24,s_*.64,D+.66),(.62,.03,.14),'iron') for s_ in(-1,1)]; p.box((X1-.03,0,D+.80),(.06,1.24,.36),'dark')
     c0=c; c=p      # these stay where they are when the heap sinks
     for k in range(70): u=random.random()**1.4; lump((X1+.02+u*.46,random.uniform(-.56,.56),D+.64+(1-u)*.24*random.random()),random.uniform(.03,.085))

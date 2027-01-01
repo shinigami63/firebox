@@ -30,8 +30,8 @@ func layout() -> void:
 	var W := size.x; var H := size.y; var m := 46.0; rects.clear(); lever.clear()
 	lever["regulator"] = Rect2(m, H - 372, 92, 330); lever["reverser"] = Rect2(m + 112, H - 372, 92, 330); lever["brake"] = Rect2(W - m - 92, H - 372, 92, 330)
 	var bx := W - m - 92 - 74.0
-	rects["whistle"] = [Vector2(bx, H - 92), 50.0]; rects["bell"] = [Vector2(bx, H - 206), 42.0]; rects["sand"] = [Vector2(bx, H - 306), 42.0]
-	rects["shovel"] = [Vector2(m + 112 + 92 + 82, H - 92), 56.0]; rects["injector"] = [Vector2(m + 112 + 92 + 72, H - 212), 42.0]; rects["blower"] = [Vector2(m + 112 + 92 + 72, H - 312), 42.0]
+	rects["whistle"] = [Vector2(bx, H - 92), 50.0]; rects["bell"] = [Vector2(bx, H - 210), 42.0]; rects["sand"] = [Vector2(bx, H - 318), 42.0]
+	rects["shovel"] = [Vector2(m + 112 + 92 + 82, H - 92), 56.0]; rects["injector"] = [Vector2(m + 112 + 92 + 72, H - 216), 42.0]; rects["blower"] = [Vector2(m + 112 + 92 + 72, H - 324), 42.0]
 	rects["pause"] = [Vector2(W - m - 30, 46), 32.0]; rects["phone"] = [Vector2(W - m - 108, 46), 32.0]; rects["view"] = [Vector2(W - m - 186, 46), 32.0]
 	if game.action != "": rects["action"] = [Vector2(W * .5, H - 218), 0.0]
 func _hit(p: Vector2) -> String:

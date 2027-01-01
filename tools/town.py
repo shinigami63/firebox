@@ -156,6 +156,10 @@ def store():
     for x in(-2.9,2.9): sash(p,'x',x,d/2,z+1.8,.9,1.2,1)
     rdoor(p,'x',0,d/2,z,1.1,2.2,1,'wood'); p.box((0,d/2+.5,z/2),(1.8,1.0,z),'stone',.02); crate(p,1.6,d/2+.5,0,.7,.1); crate(p,1.75,d/2+.55,.7,.5,.5); crate(p,-1.7,d/2+.5,0,.6,-.2)
     porch(p,-w/2,w/2,y0,2.4,z,2.75,'paint',4,False,brk=True); rdoor(p,'x',0,y0,z,1.3,2.5,-1,fr='paint',open_=True)
+    dy=y0+.08; p.box((0,dy,z+2.14),(1.3,.10,.08),'paint',.008); p.box((0,dy,z+2.33),(1.3,.012,.30),'pane'); D_=Part('swing1',(-.615,dy,z)); B=lambda x,zz,du,dt,dz,m,b=0,o=0: D_.box((x,dy+o,z+zz),(du,dt,dz),m,b)      # the door of the shop: glass above, a card on it
+    [B(x,1.06,.12,.045,2.06,'paint',.006) for x in(-.555,.555)]; [B(0,zz,1.0,.045,dz,'paint',.006) for zz,dz in((.14,.24),(.90,.14),(2.03,.12))]; B(0,.52,1.0,.022,.62,'paint'); [B(0,.52,.80,.012,.44,'paint',.005,o) for o in(-.016,.016)]
+    B(0,1.47,1.0,.010,1.0,'pane'); B(0,1.47,.03,.03,1.0,'paint'); [B(-.61,zz,.03,.055,.12,'brass',.004) for zz in(.3,1.1,1.8)]; B(.20,1.50,.26,.004,.17,'white',0,-.012)
+    for o in(-1,1): D_.cyl((.555,dy+o*.02,z+1.0),(.555,dy+o*.065,z+1.0),.010,'brass',6); D_.lathe([(0,.012),(.012,.028),(.035,.030),(.048,.0)],(.555,dy+o*.055,z+1.0),(0,o,0),'brass',10)
     for u0,u1,v0,v1 in H[1:]: sash(p,'x',(u0+u1)/2,y0,(v0+v1)/2,u1-u0,v1-v0,-1,fr='paint',bars=(2,1),pane='pane')
     for sg in(-1,1): sash(p,'y',-.5,sg*w/2,z+1.75,1.0,1.3,sg,fr='paint',pane='pane')
     p.poly([(-w/2-.3,y0+.1,z+h),(w/2+.3,y0+.1,z+h),(0,y0+.1,z+h+1.6)],(0,.2,0),'plank'); p.poly([(-w/2-.3,d/2,z+h),(w/2+.3,d/2,z+h),(0,d/2,z+h+1.6)],(0,-.2,0),'plank')
@@ -181,7 +185,7 @@ def store():
     barrel(I,-1.5,-1.4,z); barrel(I,-2.1,-1.0,z); sack(I,1.6,-1.6,z,.4); sack(I,1.7,-1.5,z+.26,.1); sack(I,2.3,-1.2,z,1.2); crate(I,1.7,.4,z,.55,.2); crate(I,-1.8,.8,z,.6,-.15); crate(I,-1.75,.85,z+.6,.45,.3)
     for lx,ly in((0,-1.5),(0,2.2)): I.cyl((lx,ly,z+2.65),(lx,ly,z+h-.1),.012,'brass',6); lamp(I,lx,ly,z+2.28)
     for k in range(5): I.cyl((-1.2+k*.6,1.2,z+2.75),(-1.2+k*.6,1.2,z+h-.1),.008,'iron',5); I.lathe([(0,.0),(.03,.13),(.2,.15),(.22,.15)],(-1.2+k*.6,1.2,z+2.55),(0,0,1),random.choice(['iron','steel','brass']),12)
-    return finish([p,I],O+'store.glb',samples=24,dist=2.0)
+    return finish([p,I,D_],O+'store.glb',samples=24,dist=2.0)
 def stable():
     reset(); random.seed(8); p=Part('body'); I=Part('inside'); w,d,h=12.0,16.0,4.2; y0=-d/2; z=.1; H=[(-2.0,2.0,z,z+3.6)]
     wall(p,'x',y0,-w/2,w/2,z,z+h,H,'plank'); wall(p,'x',d/2,-w/2,w/2,z,z+h,H,'plank'); 

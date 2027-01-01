@@ -217,7 +217,9 @@ def portal():
     p.box((-.15,0,zc+r*1.05+.45),(.5,.5,.95),'stone',.05); p.box((-3.6,0,-.80),(7.4,2*W+1.0,.16),'dust' if False else 'waste'); p.box((.5,0,T+.1),(2.2,2*W+.6,.4),'stone',.05); p.box((.5,0,T-.7),(1.75,2*W+.1,.2),'stone',.04); p.box((-.02,0,T-1.45),(.10,3.3,1.2),'stone',.03); p.quad([(-.08,1.5,T-1.9),(-.08,-1.5,T-1.9),(-.08,-1.5,T-1.0),(-.08,1.5,T-1.0)],'sign',[(0,0),(1,0),(1,1),(0,1)])
     for sd in(-1,1):
         p.box((-.2,sd*(r+.55),1.3),(.4,.7,4.8),'stone',.04)
-        p.poly([(0,sd*W,-1),(0,sd*W,T),(-13,sd*(W+3.5),1.2),(-13,sd*(W+3.5),-1)],(0,-sd*.7,0),'stone')
+        X2=18.2; z2=T-(X2-W)*.60; p.poly([(.15,sd*(W-.1),-1.2),(.15,sd*(W-.1),T-.25),(.15,sd*X2,z2-.25),(.15,sd*X2,-1.2)],(1.0,0,0),'stone')      # straight wing walls that step down with the hill, with a coping
+        a_=math.atan2(T-z2,X2-W); L_=math.hypot(T-z2,X2-W); p.box((.55,sd*(W+X2)/2,(T+z2)/2-.02),(1.5,L_+.3,.34),'stone',.04,M.Rotation(-sd*a_,4,'X'))
+        sl=lambda y:(y-7)*.62-.80; p.quad([(-7.6,sd*6.6,-.72),(.2,sd*6.6,-.72),(.2,sd*X2,sl(X2)),(-7.6,sd*X2,sl(X2)-.25)] if sd>0 else [(.2,sd*6.6,-.72),(-7.6,sd*6.6,-.72),(-7.6,sd*X2,sl(X2)-.25),(.2,sd*X2,sl(X2))],'stone')      # the slope beside the mouth is paved with stone
         p.poly([(0,sd*(W-3),-1),(0,sd*(W-3),T-1),(0,sd*W,T),(0,sd*W,-1)],(.5,0,0),'stone')
     return finish([p],O+'portal.glb',samples=20,dist=3)
 def small():

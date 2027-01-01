@@ -18,7 +18,7 @@ void vertex(){
 }
 void fragment(){
 #ifdef PORTAL
-	for(int i = 0; i < 12; i++){ vec3 d = wp - portal[i].xyz; vec2 f = vec2(cos(portal[i].w), sin(portal[i].w)); float al = dot(d.xz, f); float la = abs(dot(d.xz, vec2(-f.y, f.x))); if(al > -6.5 && al < 14.0 && la < 9.0 && d.y > -0.66 && d.y < 9.0) discard; }
+	for(int i = 0; i < 12; i++){ vec3 d = wp - portal[i].xyz; vec2 f = vec2(cos(portal[i].w), sin(portal[i].w)); float al = dot(d.xz, f); float la = abs(dot(d.xz, vec2(-f.y, f.x))); if(al > -6.5 && al < 14.0 && la < 9.0 && d.y > -0.66 && d.y < 9.0 || al > -6.5 && al < 0.7 && la >= 9.0 && la < 18.0 && d.y > (la - 7.0) * 0.62 - 0.70 && d.y < 11.0) discard; }
 #endif
 	vec2 uv = (wp.xz + 2050.0) / 4100.0; vec3 n3 = texture(nmap, uv).rgb; vec3 s = texture(splat, uv).rgb;
 	vec3 N = vec3(n3.r * 2.0 - 1.0, 0.0, n3.g * 2.0 - 1.0); N.y = sqrt(max(0.05, 1.0 - dot(N.xz, N.xz)));

@@ -7,7 +7,7 @@ varying vec3 wp; varying vec3 wn;
 void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
 void fragment(){
 #ifdef PORTAL
-	for(int i = 0; i < 4; i++){ vec3 d = wp - portal[i].xyz; vec2 f = vec2(cos(portal[i].w), sin(portal[i].w)); float al = dot(d.xz, f); float la = abs(dot(d.xz, vec2(-f.y, f.x))); if(al > -6.5 && al < 14.0 && la < 9.0 && d.y > -0.66 && d.y < 9.0) discard; }
+	for(int i = 0; i < 4; i++){ vec3 d = wp - portal[i].xyz; vec2 f = vec2(cos(portal[i].w), sin(portal[i].w)); float al = dot(d.xz, f); float la = abs(dot(d.xz, vec2(-f.y, f.x))); if(al > -6.5 && al < 14.0 && la < 9.0 && d.y > -0.66 && d.y < 9.0 || al > -6.5 && al < 0.7 && la >= 9.0 && la < 18.0 && d.y > (la - 7.0) * 0.62 - 0.70 && d.y < 11.0) discard; }
 #endif
 	vec3 N = normalize(wn); float forest = COLOR.r, yard = COLOR.g, rock = COLOR.b, desert = COLOR.a, plains = UV.x, mount = UV.y;
 	float dist = length(CAMERA_POSITION_WORLD - wp); float far = smoothstep(60.0, 420.0, dist); float vfar = smoothstep(700.0, 1500.0, dist);
