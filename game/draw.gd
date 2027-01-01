@@ -44,6 +44,9 @@ static func icon(c: CanvasItem, n: String, p: Vector2, r: float, col: Color) -> 
 		"list":
 			for k in 3: line.call([[-.35, -.55 + k * .55], [.8, -.55 + k * .55]]); c.draw_circle(p + Vector2(-.7, -.55 + k * .55) * r, r * .11, col)
 		"book": fill.call([[-.85, -.6], [-.08, -.45], [-.08, .72], [-.85, .55]]); fill.call([[.85, -.6], [.08, -.45], [.08, .72], [.85, .55]])
+		"eye":
+			var ey := PackedVector2Array(); for i in 25: var a := i / 24.0 * TAU; ey.append(p + Vector2(cos(a) * r, sin(a) * r * .58 * absf(sin(a)) ** .35))
+			c.draw_polyline(ey, col, 2.4, true); c.draw_circle(p, r * .30, col, true, -1, true)
 		"map": line.call([[-.8, -.5], [-.27, -.75], [.27, -.45], [.8, -.7], [.8, .5], [.27, .75], [-.27, .45], [-.8, .7], [-.8, -.5]]); line.call([[-.27, -.75], [-.27, .45]]); line.call([[.27, -.45], [.27, .75]])
 		"stake": fill.call([[-.12, -.8], [.12, -.8], [.12, .4], [0, .85], [-.12, .4]]); fill.call([[.12, -.8], [.8, -.55], [.12, -.3]])
 		"close": line.call([[-.5, -.5], [.5, .5]]); line.call([[.5, -.5], [-.5, .5]])

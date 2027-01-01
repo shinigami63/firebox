@@ -19,5 +19,5 @@ void fragment() {
 	vec3 nw = normalize((INV_VIEW_MATRIX * vec4(N, 0.0)).xyz); float fc = 0.45 + 0.55 * clamp(dot(N, VIEW), 0.0, 1.0);
 	ALBEDO = c * mix(1.0, 0.30, room) * mix(0.55, 1.0, ao) * mix(vec3(1.0), mix(vec3(1.0, 0.72, 0.62), vec3(1.0), smoothstep(0.35, 0.95, ao)), skin);
 	EMISSION = c * ao * mix(g_amb.rgb * vec3(0.86, 0.80, 0.74) * fc * mix(1.0, 0.5, g_night) * mix(0.55, 1.0, nw.y * 0.5 + 0.5), g_room.rgb * (0.42 * fc + 0.62 * max(0.0, dot(nw, g_roomd)) + 0.10 * nw.y), room);
-	EMISSION += c * vec3(0.30, 0.08, 0.04) * rim * skin * g_amb.rgb;
+	EMISSION += c * vec3(0.30, 0.08, 0.04) * rim * skin * g_amb.rgb; EMISSION *= mix(amb, 1.0, room);
 }

@@ -18,13 +18,13 @@ var h := 1.7
 var walk_to: Array = []          # points to walk through, one after the other
 var walk_done: Callable
 var speed := 1.35
-var chat := false; var mate = null      # talking quietly to somebody beside him
+var gest := false; var chat := false; var mate = null      # talking quietly to somebody beside him
 var keys := 0.0                  # playing the piano
 var clear: Callable               # is this spot free to walk on? asked a few times a second while walking
 var gy := -1e9                   # the ground under the feet
 var st_t := 0.0; var bend := 0.0; var bend_to := 0.0; var bend_s := 1.0; var way_t := 0.0
 var pose := "side"           # what the hands do when nobody talks: side, clasp, hip, counter, lap, table
-var grip := [null, null]; var tool := [null, null]; var tool_d := [Vector3.UP, Vector3.UP]; var bow := 0.0; var busy := ""      # pose "work": where the left and the right hand are (across, up, forward), what they hold and which way it points
+var grip := [null, null]; var tool := [null, null]; var tool_d := [Vector3.UP, Vector3.UP]; var bow := 0.0; var elbow := Vector3(.8, -.45, -.4); var busy := ""      # pose "work": where the left and the right hand are (across, up, forward), what they hold and which way it points
 var top := 1.12               # height of the counter or table under the hands
 var words := ""; var at_word := 0.0      # what is being said, and how far along (0 to 1)
 var sit := false              # on a chair 45 cm high
@@ -47,8 +47,9 @@ static func ready_for(n: String) -> bool:        # load a person in the backgrou
 	if not asked.has(n): asked[n] = 1; for f in F: ResourceLoader.load_threaded_request(f)
 	for f in F: if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
 	keep[n] = F.map(func(f): return ResourceLoader.load_threaded_get(f)); return true
-static func make(n: String, clip := "idle") -> Folk:
-	var f := Folk.new(); f.who = n; var g: Node3D = load("res://people/%s.glb" % n).instantiate(); f.add_child(g)
+static func make(n: String, clip := "idle") -> Folk: return dress(Folk.new(), n, clip)
+static func dress(f: Folk, n: String, clip := "idle") -> Folk:
+	f.who = n; var g: Node3D = load("res://people/%s.glb" % n).instantiate(); f.add_child(g)
 	f.sk = g.find_children("*", "Skeleton3D", true, false)[0]; f.mesh = g.find_children("*", "MeshInstance3D", true, false)[0]
 	if not mats.has(n):
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/person2.gdshader"); m.set_shader_parameter("tex", load("res://people/%s.png" % n)); m.set_shader_parameter("map", load("res://people/%s_n.png" % n)); mats[n] = m
@@ -132,7 +133,7 @@ func _hands(dt: float) -> void:
 	aw = move_toward(aw, 0.0 if cur == "walk" else 1.0, dt * 3.0); clock += dt
 	# talking: now and then one hand or both come up, say something small, and go back
 	beat = lerpf(beat, mouth if talking or chat else 0.0, minf(1.0, dt * 7.0)); beat2 = lerpf(beat2, beat, minf(1.0, dt * 5.0)); g_t -= dt
-	if not talking and not chat or sit and chat and fmod(clock, 5.0) < 2.4: ga = ["", ""]; g_t = minf(g_t, .25)
+	if not talking and not chat and not gest or sit and chat and fmod(clock, 5.0) < 2.4: ga = ["", ""]; g_t = minf(g_t, .25)
 	elif g_t <= 0.0:
 		var k := randf(); var one := randi() % 2; ga = ["", ""]
 		if k < .30: ga[one] = "open"; g_t = randf_range(1.3, 2.4)
@@ -149,7 +150,7 @@ func _hands(dt: float) -> void:
 			var pl := keys; u = [0, Vector3(.75, -.35, -.45), .95, -.18]; var wx := sin(clock * (.9 if sd > 0 else 1.3) + sd) * .10 * pl; var hit := pow(maxf(0.0, sin(clock * (11.0 if sd < 0 else 5.6) + sd)), 3.0) * .035 * pl
 			T = Vector3(sd * .17 + wx, (top + .06 - hit) / scale.y - sk.position.y, .47); var df2 := T - S; if df2.length() > L * .985: T = S + df2.normalized() * L * .985
 		elif pose == "work" and grip[q[1]] != null:
-			u = [0, Vector3(.8, -.45, -.4), .55, .15]; T = grip[q[1]] - Vector3(0, sk.position.y, 0); var df3 := T - S; if df3.length() > L * .985: T = S + df3.normalized() * L * .985
+			u = [0, elbow, .55, .15]; T = grip[q[1]] - Vector3(0, sk.position.y, 0); var df3 := T - S; if df3.length() > L * .985: T = S + df3.normalized() * L * .985
 		elif pose in ["counter", "table", "lap"]:
 			u = [0, Vector3(.75, -.25, -.45), .75, -.30 if pose != "lap" else .1]; T = Vector3(sd * ((.17 if q[1] else .13) if pose == "counter" else .12), (top + (.045 if pose == "counter" else .0)) / scale.y - sk.position.y, (.40 if q[1] else .36) if pose != "lap" else .30); var df := T - S; if df.length() > L * .985: T = S + df.normalized() * L * .985
 		else:
@@ -186,8 +187,8 @@ func _process(dt: float) -> void:
 	ap.advance(dt)
 	if sit: _seat(); sk.position.y = 0.0
 	else: _stand(dt)
-	_life(dt); _hands(dt)
-	# head and eyes follow, within what a neck can do
+	_life(dt); _hands(dt); _head(dt); _face(dt)
+func _head(dt: float) -> void:            # head and eyes follow, within what a neck can do
 	var want := Vector2.ZERO
 	if look_at_pt != null:
 		var q: Vector3 = global_transform.affine_inverse() * (look_at_pt as Vector3) - Vector3(0, h - .12, 0); var yw := atan2(q.x, q.z)
@@ -198,7 +199,7 @@ func _process(dt: float) -> void:
 		for e in [[ineck, .45], [ih, 1.0]]:
 			var pg := sk.get_bone_global_pose(sk.get_bone_parent(e[0])).basis.orthonormalized(); var now := pg * Basis(sk.get_bone_pose_rotation(e[0])); var tg := gb * Basis(Vector3.UP, look.x * e[1]) * Basis(Vector3.RIGHT, look.y * e[1] + (beat - beat2) * .22 + beat2 * .03) * gb.inverse() * sk.get_bone_global_rest(e[0]).basis.orthonormalized()
 			sk.set_bone_pose_rotation(e[0], (pg.inverse() * Basis(now.get_rotation_quaternion().slerp(tg.get_rotation_quaternion(), lw))).get_rotation_quaternion())
-	# face
+func _face(dt: float) -> void:
 	blink_t -= dt; var b := 0.0
 	if blink_t < .16: b = 1.0 - absf(blink_t - .08) / .08
 	if blink_t <= 0.0: blink_t = randf_range(1.8, 5.5)

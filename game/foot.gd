@@ -3,6 +3,7 @@ extends Node
 const D = preload("res://game/draw.gd")
 const Solid = preload("res://game/solid.gd")
 const Labour = preload("res://game/labour.gd")
+const Myself = preload("res://game/myself.gd")
 const PEOPLE := {
 	"clerk": {name = "Ada Finch", role = "Tickets and telegraph", tab = "jobs", first = "c_first", pose = "counter", at = Vector2(-6, 13.56), rot = PI, inside = true},
 	"master": {name = "Harlan Reed", role = "Station master", tab = "contracts", first = "m_first", at = Vector2(-12.4, 14.25), rot = PI, inside = true},
@@ -53,11 +54,13 @@ func at() -> Dictionary: return game.station(game.st.d.at)
 func begin(from_cab := true) -> void:
 	var q := at(); base = q.base; on = true; layer.visible = true; with = ""; ease = 1.0
 	if folk.is_empty(): _people()
+	_body()
 	var c := cab_point()
 	if from_cab: pos = Vector2(c.x, 2.75); yaw = PI; pitch = -.02; if pos.x < -8.0: yaw = PI + .9
 	if from_cab and pos.x > 0.0: yaw = PI - 1.0
-	riding = false; air = false; climb = {}; push = 0.0; gy = base.origin.y + .57; gy = floor_at(pos)[0]; _horse(); stakes(); _place_mech(); RenderingServer.global_shader_parameter_set("g_roomd", -base.basis.z.normalized())
+	riding = false; air = false; climb = {}; push = 0.0; hop = 0.0; coast = Vector2.ZERO; gy = base.origin.y + .57; gy = floor_at(pos)[0]; me.off(); me.position = Vector3(wp().x, gy, wp().z); me.rotation = Vector3(0, base.basis.get_euler().y + yaw + PI, 0); me.stand_here(); me.walks = true; nb_t = Vector3.INF; cam_t = Transform3D() if view() != 2 else cam_t; _horse(); stakes(); _place_mech(); RenderingServer.global_shader_parameter_set("g_roomd", -base.basis.z.normalized())
 func end() -> void:
+	if me != null and is_instance_valid(me): me.cut(); me.off(); me.visible = false; me.walks = false
 	on = false; layer.visible = false; with = ""
 	if hold: hold.queue_free(); hold = null
 	folk.clear(); lamp.clear(); street.clear(); tf.clear()
@@ -85,11 +88,16 @@ func _tie_up() -> void:
 	var H = game.st.d.get("horse"); if H == null or horse == null: return
 	H.x = horse.position.x; H.z = horse.position.z; H.yaw = horse.rotation.y
 func mount() -> void:
-	riding = true; air = false; hs = 0.0; stick = Vector2.ZERO; pos = _loc(horse.position); hy = horse.rotation.y - base.basis.get_euler().y + PI; yaw = hy; pitch = -.15; game.sound.ui("clack2", -14.0)
+	riding = true; air = false; hs = 0.0; stick = Vector2.ZERO; pos = _loc(horse.position); hy = horse.rotation.y - base.basis.get_euler().y + PI; yaw = hy; pitch = -.15; hop = 0.0; coast = Vector2.ZERO; _up_from()
+	game.sound.ui("clack2", -14.0)
 func dismount() -> void:
-	riding = false; horse.speed = 0.0; _tie_up(); var side := Vector2(cos(hy), -sin(hy)); for d in [-1.3, 1.3, -1.8, 1.8]:
-		var q: Vector2 = pos + side * d; if not floor_at(q)[1]: pos = q; break
-	yaw = hy + PI / 2; gy = floor_at(pos)[0]; if game.st.d.get("horse") == null: horse.queue_free(); horse = null; game.hud_say("A boy takes the hired horse back to the stable")
+	riding = false; horse.speed = 0.0; hs = 0.0; vel = 0.0; coast = Vector2.ZERO; _tie_up(); var side := Vector2(cos(hy), -sin(hy)); var mid := pos + Vector2(sin(hy), cos(hy)) * .85; pos = mid; for d in [-1.15, 1.15, -1.8, 1.8]:
+		var q: Vector2 = mid + side * d; if not floor_at(q)[1]: pos = q; break
+	gy = floor_at(pos)[0]; if me != null and is_instance_valid(me) and me.visible and me.mode == "ride": me.getting = -1; me.mount_t = 1.0; me.mount_yaw = 0.0; me.mount_side = signf(horse.to_local(wp()).x); if me.mount_side == 0.0: me.mount_side = 1.0
+	if view() == 2: yaw = hy + PI / 2
+	if game.st.d.get("horse") == null:
+		if me != null and is_instance_valid(me): me.off()
+		horse.queue_free(); horse = null; game.hud_say("A boy takes the hired horse back to the stable")
 func _loc(w: Vector3) -> Vector2: var l := base.affine_inverse() * w; return Vector2(l.x, l.z)
 func floor_at(p: Vector2) -> Array:      # [height, blocked, indoors, building]
 	for i in range(1, FLOOR.size()): var f: Array = FLOOR[i]; if p.x > f[0] and p.x < f[2] and p.y > f[1] and p.y < f[3]: return [base.origin.y + .55, not free_at(p), p.y > 8.5, null]
@@ -123,8 +131,8 @@ func _try(p: Vector2, big := false) -> bool:
 	if big: for a in [Vector2(.5, 0), Vector2(-.5, 0), Vector2(0, .5), Vector2(0, -.5)]: if floor_at(p + a)[1]: return false
 	under = r; return true
 func jump() -> void:
-	if air or riding or not climb.is_empty() or with != "": return
-	air = true; vy = 3.7; game.sound.foot("grass")
+	if air or riding or not climb.is_empty() or with != "" or hop > 0.0 or busy(): return
+	hop = .10
 func _walk(d: Vector2, dt: float) -> bool:
 	ledge = []; if _try(pos + d): pos += d; push = 0.0; return true
 	var L := ledge; var n := d.normalized(); var slid := false
@@ -138,11 +146,11 @@ func _walk(d: Vector2, dt: float) -> bool:
 		if L[1]: pos += n * .30; air = true; vy = 0.0
 		else:
 			for q in [.7, .5, .35]:
-				var r := floor_at(pos + n * q); if not r[1] and absf(r[0] - L[0]) < .2: climb = {t = 0.0, a = pos, b = pos + n * q, y = gy, h = r[0]}; game.sound.foot("wood"); break
+				var r := floor_at(pos + n * q); if not r[1] and absf(r[0] - L[0]) < .2: climb = {t = 0.0, a = pos, b = pos + n * q, y = gy, h = r[0], n = n, s = clampf(.42 + .46 * (r[0] - gy), .5, 1.05), e = _edge(pos, n, q, r[0])}; game.sound.foot("wood"); break
 	return slid
 func _climb(dt: float) -> void:
-	var c := climb; c.t += dt / .62; var t: float = minf(1.0, c.t); gy = lerpf(c.y, c.h, smoothstep(0.0, .72, t)); pos = c.a.lerp(c.b, smoothstep(.38, 1.0, t))
-	if t >= 1.0: climb = {}; gy = c.h; under = floor_at(pos); game.sound.foot("stone")
+	var c := climb; c.t += dt / float(c.get("s", .62)); var t: float = minf(1.0, c.t); gy = lerpf(c.y, c.h, smoothstep(.10, .80, t)); pos = c.a.lerp(c.b, smoothstep(.38, 1.0, t))
+	if t >= 1.0: climb = {}; gy = c.h; under = floor_at(pos); coast = Vector2.ZERO; game.sound.foot("stone")
 func _fall(dt: float) -> void:           # gravity
 	var h: float = floor_at(pos)[0]
 	if air:
@@ -195,20 +203,29 @@ func update(dt: float) -> void:
 	var me := wp(); me.y = gy; tf.update(dt, me); var n: float = game.world.night; var inside: bool = indoors()
 	for l in lamp: l.light_energy = lerpf(.25, 1.3, n)
 	for l in street: l.light_energy = 1.9 * n; l.visible = n > .05
-	if with == "" and not game.modal:
+	_up_again()
+	if with == "" and not game.modal and not busy():
 		var lk: Vector2 = pad.look; pad.look = Vector2.ZERO; yaw -= lk.x * .0040; pitch = clampf(pitch - lk.y * .0036, -1.0, .9)
 		if riding: _ride(dt)
 		else:
-			var want := stick.length() * (4.6 if stick.length() > .92 and not inside else 2.3); want *= game.needs.pace(); vel = move_toward(vel, want, dt * 9.0)
-			if stick.length() > .05:
-				var d := Vector2(stick.x, stick.y).normalized().rotated(-yaw) * vel * dt
+			var want := stick.length() * (4.6 if stick.length() > .92 and not inside else 2.3); if inside or stick.length() <= .92: want = minf(want, 2.05)
+			want *= game.needs.pace()
+			vel = move_toward(vel, want, dt * (8.0 if want > vel else 13.0))
+			if hop > 0.0:       # he bends his knees first
+				hop -= dt; if hop <= 0.0: hop = 0.0; air = true; vy = 3.7; game.sound.foot("grass")
+			if stick.length() > .05 or vel > .08 and coast != Vector2.ZERO:
+				var go_ := Vector2(stick.x, stick.y).normalized().rotated(-yaw) if stick.length() > .05 else coast; var d := go_ * vel * dt; coast = go_
 				if climb.is_empty(): _walk(d, dt)
 				step += vel * dt; walked += vel * dt; if walked > 250.0: walked = 0.0; game.needs.learn("strong", .12)
 				if step > .78 and not air and climb.is_empty(): step = 0.0; game.sound.foot("wood" if inside or on_wood() else ("stone" if absf(pos.x) < 65.0 and pos.y > 2.2 and pos.y < 8.3 else "grass"))
-			else: push = 0.0
+				if stick.length() <= .05: push = 0.0
+			else: push = 0.0; coast = Vector2.ZERO
 			if climb.is_empty(): _fall(dt)
 			else: _climb(dt)
-	else: pad.look = Vector2.ZERO; vel = 0.0; stick = Vector2.ZERO
+	else:
+		pad.look = Vector2.ZERO; stick = Vector2.ZERO; coast = Vector2.ZERO; vel = 0.0; if with != "": _nearer(dt)
+		if air and climb.is_empty() and not riding: _fall(dt)
+	_dress(dt, inside)
 	# somebody pacing while he waits
 	if folk.has("gent") and folk.gent.walk_to.is_empty():
 		gent_t -= dt
@@ -216,11 +233,11 @@ func update(dt: float) -> void:
 	var eye := Vector3(wp().x, gy + 1.62, wp().z); var saying: String = game.saying; var sp: String = WHO.get(saying.get_slice("_", 0), "amos") if saying != "" and not saying.begins_with("~") else ""
 	for k in folk:
 		var f: Folk = folk[k]; var d := Vector2(f.position.x, f.position.z).distance_to(pos); f.visible = d < 45.0 and (inside or not PEOPLE[k].get("inside", false) or d < 16.0)
-		f.look_at_pt = cam_t.origin if with == k else (eye if d < 5.5 else null); var tk: bool = sp == k and (with == k or k == "amos") and game.voice.playing; f.talking = tk; if tk: _say(f)
+		f.look_at_pt = (cam_t.origin if view() == 2 else eye) if with == k else (eye if d < 5.5 else null); var tk: bool = sp == k and (with == k or k == "amos") and game.voice.playing; f.talking = tk; if tk: _say(f)
 		if f.walk_to.is_empty(): f.play(("talk" if k in ["master", "mech", "amos"] else "talk2") if tk else ("idle2" if with == k else {"clerk": "idle2", "lady": "idle2"}.get(k, "idle")), .6)
 		if with == k and not PEOPLE[k].get("inside", false) and k != "": var to := pos - Vector2(f.position.x, f.position.z); f.rotation.y = lerp_angle(f.rotation.y, atan2(to.x, to.y), minf(1.0, dt * 3.0))
 	for id in tf.nodes:
-		var f: Folk = tf.nodes[id]; var d: float = f.position.distance_to(eye - Vector3(0, 1.6, 0)); f.look_at_pt = cam_t.origin if with == id else (eye if d < (5.0 if f.mate == null else 2.2) else (f.mate.position + Vector3(0, f.mate.h - (.52 if f.mate.sit else .12), 0) if f.mate != null and is_instance_valid(f.mate) else null)); f.talking = with == id and game.speaker == id and game.voice.playing; if f.talking: _say(f)
+		var f: Folk = tf.nodes[id]; var d: float = f.position.distance_to(eye - Vector3(0, 1.6, 0)); f.look_at_pt = (cam_t.origin if view() == 2 else eye) if with == id else (eye if d < (5.0 if f.mate == null else 2.2) else (f.mate.position + Vector3(0, f.mate.h - (.52 if f.mate.sit else .12), 0) if f.mate != null and is_instance_valid(f.mate) else null)); f.talking = with == id and game.speaker == id and game.voice.playing; if f.talking: _say(f)
 		f.visible = not f.get_meta("in") or d < 26.0
 		if with == id: f.walk_to.clear(); var to: Vector3 = eye - f.position; f.rotation.y = lerp_angle(f.rotation.y, atan2(to.x, to.z), minf(1.0, dt * 3.0)) if not f.sit else f.rotation.y; f.play("talk2" if f.talking else "idle2", .6)
 	if under.size() and under[3] != null and under[2]: RenderingServer.global_shader_parameter_set("g_roomd", under[3].t.basis.z.normalized())
@@ -238,14 +255,14 @@ func _nearest(p: Vector2) -> Vector2:        # if you ever end up inside somethi
 	for i in range(1, 14): for a in 12: var q := p + Vector2.from_angle(a * TAU / 12.0) * i * .3; var r := floor_at(q); if not r[1] and absf(r[0] - gy) < 1.4: return q
 	return p
 func _near() -> void:
-	act = ""; act_id = ""; if with != "": return
-	var fw := Vector2(-sin(yaw), -cos(yaw)); var bd := 2.9
+	act = ""; act_id = ""; if with != "" or busy(): return
+	var fw := Vector2(-sin(yaw), -cos(yaw)); var bd := 2.9; var f2 := facing()      # what you look at, or what he stands before
 	for k in folk:
 		if PEOPLE[k].name == "" or not same_room(k): continue
-		var v := Vector2(folk[k].position.x, folk[k].position.z) - pos; var d := v.length(); if d < bd and fw.dot(v / maxf(d, .01)) > .45: bd = d; act = "Talk to %s" % PEOPLE[k].name; act_id = k
+		var v := Vector2(folk[k].position.x, folk[k].position.z) - pos; var d := v.length(); if d < bd and maxf(fw.dot(v / maxf(d, .01)), f2.dot(v / maxf(d, .01))) > .45: bd = d; act = "Talk to %s" % PEOPLE[k].name; act_id = k
 	for id in tf.nodes:
 		var f: Folk = tf.nodes[id]; var v := _loc(f.position) - pos; var d := v.length(); var P = game.st.life.D.p.get(id)
-		if P != null and not riding and d < bd and absf(f.position.y - gy) < 1.2 and fw.dot(v / maxf(d, .01)) > .5: bd = d; act = "Talk to %s" % (P.f if P.met else ("her" if P.s == "f" else "him")); act_id = id
+		if P != null and not riding and d < bd and absf(f.position.y - gy) < 1.2 and maxf(fw.dot(v / maxf(d, .01)), f2.dot(v / maxf(d, .01))) > .5: bd = d; act = "Talk to %s" % (P.f if P.met else ("her" if P.s == "f" else "him")); act_id = id
 	if under.size() > 3 and under[3] != null and under[2] and under[3].m == "hotel" and at_desk(under[3]): act = "Ask at the desk" if game.world.hour > 5.7 and game.world.hour < 23.6 else "Ring the bell"; act_id = "in_hotel"
 	if under.size() > 3 and under[3] != null and under[2] and under[3].m == "cottage":
 		var e: Vector3 = under[3].t.basis.inverse() * (base.basis * Vector3(-sin(yaw), 0, -cos(yaw))); var s: Array = game.home.near(under[3].t.affine_inverse() * wp(), Vector2(e.x, e.z).normalized()); if s.size(): act = s[0]; act_id = s[1]
@@ -268,7 +285,7 @@ func _near() -> void:
 				var B: Array = game.world.towns.B[k.m]; var l: Vector3 = k.t.affine_inverse() * w; if absf(l.x) < 1.7 and l.z > B[1] and l.z < B[1] + B[3] + 1.9: act = DOOR[k.m]; act_id = "at_" + k.m; door = k; break
 	if act == "" and not riding and vel < .3 and shore(wp()): act = "Fish here"; act_id = "fish"
 func at_desk(q: Dictionary) -> bool:   # before the desk of the hotel, and looking at it
-	var l: Vector3 = q.t.affine_inverse() * wp(); var d := Vector2(clampf(l.x, .1, 2.2) - l.x, -.9 - l.z); var fw: Vector3 = q.t.basis.inverse() * (base.basis * Vector3(-sin(yaw), 0, -cos(yaw))); return l.z > -.6 and d.length() < 2.0 and Vector2(fw.x, fw.z).dot(d.normalized()) > .5
+	var l: Vector3 = q.t.affine_inverse() * wp(); var d := Vector2(clampf(l.x, .1, 2.2) - l.x, -.9 - l.z); var fw: Vector3 = q.t.basis.inverse() * (base.basis * Vector3(-sin(yaw), 0, -cos(yaw))); var f2 := facing(); var fb: Vector3 = q.t.basis.inverse() * (base.basis * Vector3(f2.x, 0, f2.y)); return l.z > -.6 and d.length() < 2.0 and maxf(Vector2(fw.x, fw.z).dot(d.normalized()), Vector2(fb.x, fb.z).dot(d.normalized())) > .5
 var shore_at := Vector3.INF
 var shore_is := false
 func shore(w: Vector3) -> bool:        # is there water a step or two ahead
@@ -300,16 +317,175 @@ func leave() -> void:
 	if tf.nodes.has(with): game.pages.bye(with); tf.carry_on(tf.nodes[with])
 	with = ""; ease = 0.0; game.ui.solo = ""; game.ui.close(); if game.saying != "" and WHO.has(game.saying.get_slice("_", 0)): game.hush()
 func camera(cam: Camera3D, dt: float) -> void:
-	var tm := Time.get_ticks_msec() * .001; var w := wp(); var by := base.basis.get_euler().y; var fov := 64.0
+	var tm := Time.get_ticks_msec() * .001; var w := wp(); var by := base.basis.get_euler().y; var fov := 64.0; var snap := cam_t == Transform3D(); var vw := view(); shown = vw != 2
 	var t := Transform3D(Basis(Vector3.UP, by + yaw) * Basis(Vector3.RIGHT, pitch), Vector3(w.x, gy + 1.64 + sin(step / .78 * PI) * .022 * clampf(vel / 2.0, 0, 1) + sin(tm * 1.1) * .003, w.z))
 	if riding: t.origin = horse.global_transform * Vector3(0, 2.46 + horse.bob * 1.1, -1.02); fov = 68.0
+	if vw != 2: t = _behind(t, dt, snap); fov = 62.0 if not riding else 66.0
+	if busy() and me.do_at != null and (vw != 2 or game.modal): var bt = _at_ease(); if bt != null: t = bt; fov = 40.0; shown = true
 	var f = who_is(with) if with != "" else null
 	if f != null:       # sit the face in the free left third, beside the papers
-		var fp: Vector3 = f.global_position; var away := w - fp; away.y = 0; var ds := clampf(away.length(), 1.75, 2.1); away = away.normalized() if away.length() > .05 else f.global_basis.z
+		var fp: Vector3 = f.global_position; var away := w - fp; away.y = 0; var ds := clampf(away.length(), 1.75, 2.1); away = away.normalized() if away.length() > .05 else f.global_basis.z; var two = _both(f, w) if vw != 2 else null; shown = two != null
 		if folk.has(with) and PEOPLE[with].get("inside", false): var a2 := base.basis.inverse() * away; away = base.basis * Vector3(clampf(a2.x, -.35, .35), 0, -1.0).normalized(); ds = 2.05
 		var hh: float = f.h * f.scale.y - (.40 if f.sit else 0.0); var cp := fp + away * ds; var face := Vector3(fp.x, fp.y + hh - .20, fp.z); var c3 := Vector3(cp.x, fp.y + hh - .10, cp.z); fov = 36.0
-		var asp := get_viewport().get_visible_rect().size.aspect(); var off := atan(tan(deg_to_rad(fov * .5)) * asp * .64); var b := Transform3D(Basis(), c3).looking_at(face, Vector3.UP); b.basis = Basis(Vector3.UP, -off) * b.basis; t = b
+		var asp := get_viewport().get_visible_rect().size.aspect(); var off := atan(tan(deg_to_rad(fov * .5)) * asp * .64); var b := Transform3D(Basis(), c3).looking_at(face, Vector3.UP); b.basis = Basis(Vector3.UP, -off) * b.basis; t = b if two == null else two
 	ease = minf(1.0, ease + dt * 1.7); var e := ease * ease * (3.0 - 2.0 * ease)
 	if ease < 1.0 and cam_t != Transform3D(): cam_t = cam_t.interpolate_with(t, clampf(e * .35 + dt * 3.0, 0, 1)); cam.fov = lerpf(cam.fov, fov, clampf(dt * 5.0, 0, 1))
 	else: cam_t = t; cam.fov = lerpf(cam.fov, fov, clampf(dt * 8.0, 0, 1))
 	cam.global_transform = cam_t; cam.far = 320.0 if indoors() else 26000.0
+	if me != null and is_instance_valid(me) and shown:       # never look through his head
+		var hd: Vector3 = me.global_position + Vector3(0, me.h * .80 * me.global_basis.y.normalized().y, 0); if Vector2(hd.x - cam_t.origin.x, hd.z - cam_t.origin.z).length() < .42 and cam_t.origin.y < me.global_position.y + me.h + .35 and cam_t.origin.y > me.global_position.y - .1 and me.doing != "sleep": shown = false
+	if me != null and is_instance_valid(me): me.visible = shown
+# ---------- your own body, and the camera that follows it
+var me = null; var me_n := ""; var shown := true; var hop := 0.0; var coast := Vector2.ZERO; var dist := 2.7; var eye_y := 0.0; var eye_p := Vector3.ZERO; var was_air := false; var from := Vector3.ZERO
+func view() -> int: return clampi(int(game.st.d.get("fview", 0)), 0, 2)         # 0 behind, 1 close over the shoulder, 2 through his own eyes
+func next_view() -> void: game.st.d.fview = (view() + 1) % 3; ease = .35; game.hud_say(["Behind", "Over the shoulder", "Through your own eyes"][view()])
+func busy() -> bool: return me != null and is_instance_valid(me) and (me.doing != "" or (me.getting < 0 and not riding))
+func facing() -> Vector2:
+	if me == null or not is_instance_valid(me) or view() == 2: return Vector2(-sin(yaw), -cos(yaw))
+	var a: float = me.global_rotation.y - base.basis.get_euler().y; return Vector2(sin(a), cos(a))
+func _body() -> void:
+	var n: String = String(game.st.d.me.get("model", "hero")); if me != null and is_instance_valid(me) and me_n == n: return
+	if me != null and is_instance_valid(me): me.cut(); me.queue_free()
+	me = Myself.of(n); me_n = n; game.add_child(me); Myself.me = me; me.walks = on; me.ground = _floor_w; me.visible = false; me.position = Vector3(wp().x, gy, wp().z); me.rotation.y = base.basis.get_euler().y + yaw + PI
+func _floor_w(p: Vector3) -> float: return floor_at(_loc(p))[0]
+func _up_again() -> void: if me != null and is_instance_valid(me) and me.doing != "" and me.soft and not game.modal: me.cut(); cam_t = Transform3D()      # the meal is over when you get up
+func _up_from() -> void:          # he was standing beside the horse
+	_body(); if not me.visible or me.mode != "foot": me.getting = 0; return
+	from = me.global_position; var l: Vector3 = horse.to_local(from); me.mount_side = 1.0 if l.x >= 0.0 else -1.0; me.mount_yaw = wrapf(me.global_rotation.y - horse.global_rotation.y, -PI, PI); me.mount_t = 0.0; me.getting = 1
+func _edge(p: Vector2, n: Vector2, q: float, h: float) -> Vector3:
+	for i in 12: var d := q * (i + 1) / 12.0; if absf(float(floor_at(p + n * d)[0]) - h) < .15: var w := wp(p + n * (d - .03)); return Vector3(w.x, h, w.z)
+	var w2 := wp(p + n * q * .6); return Vector3(w2.x, h, w2.z)
+func _nearer(dt: float) -> void:  # a step or two closer to whoever he talks to
+	var f = who_is(with); if f == null or riding or me == null or not climb.is_empty(): return
+	var to := _loc(f.global_position) - pos; var far_ := 1.30; if to.length() < far_ + .06: return
+	var d := to.normalized() * minf(1.25 * dt, to.length() - far_); var r := floor_at(pos + d + to.normalized() * .12); if not r[1] and absf(r[0] - gy) < .3 and not floor_at(pos + d)[1]: pos += d; gy = lerpf(gy, floor_at(pos)[0], minf(1.0, dt * 11.0))
+func _dress(dt: float, inside: bool) -> void:
+	_body(); if me == null: return
+	var cv = game.world.get("cave"); var deep: float = clampf(float(cv), 0.0, 1.0) if cv != null else 0.0; me.shade(.24 if inside else lerpf(1.0, .12, deep), 1.0 if inside else 0.0, deep > .6 and not inside)
+	if horse != null and horse.mesh: horse.mesh.set_instance_shader_parameter("amb", lerpf(1.0, .12, deep)); horse.mesh.layers = 2 if deep > .6 else 1
+	if riding:
+		if me.doing != "": me.cut()
+		me.ride(dt, horse, from); return
+	if me.getting < 0:
+		var at_ := Vector3(wp().x, gy, wp().z); if horse != null and me.mount_t > 0.02 and me.visible and horse.global_position.distance_to(at_) < 4.0: me.ride(dt, horse, at_); return
+		me.off(); me.global_position = at_
+	if me.mode == "ride" or me.mode == "cab": me.off()
+	var w := wp(); if me.doing != "": me.tick(dt); return
+	me.position = Vector3(w.x, gy, w.z); var by := base.basis.get_euler().y; var want: float = me.rotation.y; var rate := 9.0; var face_cam := view() == 1 and vel < 2.3 and (stick.y > .25 or absf(stick.x) > .8)
+	if with != "":
+		var f = who_is(with); if f != null: var to: Vector3 = f.global_position - me.position; want = atan2(to.x, to.z); rate = 6.0; me.look_at_pt = f.global_position + Vector3(0, f.h * f.scale.y - (.52 if f.sit else .12), 0); me.gest = not game.voice.playing and fmod(me.clock, 9.0) < 3.4
+	else: me.look_at_pt = null; me.gest = false
+	if with == "":
+		if not climb.is_empty(): want = by + atan2(climb.n.x, climb.n.y) if climb.has("n") else want; rate = 14.0
+		elif view() == 2: want = by + yaw + PI; rate = 30.0
+		elif face_cam: want = by + yaw + PI
+		elif vel > .15 and coast != Vector2.ZERO: want = by + atan2(coast.x, coast.y)
+	me.rotation.y = me.rotation.y + angle_difference(me.rotation.y, want) * (1.0 - exp(-dt * rate)); me.crouch = move_toward(me.crouch, 1.0 if hop > 0.0 else 0.0, dt * 11.0)
+	if air and not me.air: me.air = true; me.air_t = 0.0
+	me.vy = vy if air else me.vy
+	if not air and me.air: me.land()
+	if not climb.is_empty() and climb.has("e"): me.climb = {t = climb.t, h = climb.h, edge = climb.e, n = (base.basis * Vector3(climb.n.x, 0, climb.n.y)).normalized(), y0 = climb.y}
+	elif not me.climb.is_empty(): me.climb = {}; me.vy = 0.0; me.land()
+	me.tick(dt)
+func _behind(eyes: Transform3D, dt: float, snap: bool) -> Transform3D:
+	var close := view() == 1; var room := indoors(); var w := wp(); var p := Vector3(w.x, gy, w.z); var hh: float = me.h if me != null and is_instance_valid(me) else 1.75
+	if riding: p = horse.global_position + horse.global_basis.z * -.9 + Vector3(0, 1.0, 0)
+	if snap or eye_p.distance_to(p) > 3.0: eye_p = p; dist = 99.0
+	eye_p = Vector3(p.x, lerpf(eye_p.y, p.y, 1.0 - exp(-dt * 9.0)), p.z); var pit := clampf(pitch, -1.0, .62); var b := Basis(Vector3.UP, base.basis.get_euler().y + yaw) * Basis(Vector3.RIGHT, pit - (.13 if not close else .04)); var head := eye_p + Vector3(0, hh - (.16 if close else .10), 0)
+	var side := (.40 if close else .30) if not riding else (.5 if close else 0.0); var back := (1.15 if close else 3.0) if not riding else (2.9 if close else 5.0); if room: back = minf(back, 2.1)
+	_cam_near(head); var s := 0.0
+	for i in 2:      # out to the side first, as far as the wall allows
+		var q := side * (i + 1) / 2.0; if not _clear(head + b.x * (q + .14)): break
+		s = q
+	var o := head + b.x * s; var far_ := back; var n := int(ceil(back / .25))
+	for i in n: if not _clear(o + b.z * (back * (i + 1) / n + .16)): far_ = maxf(0.0, back * i / n - .04); break
+	var near_ := far_; for i in 5: if near_ > .8 and not _thin(o + b.z * near_): near_ -= .30
+	dist = near_ if snap or dist > 50.0 else minf(far_, lerpf(dist, near_, 1.0 - exp(-dt * (10.0 if near_ < dist else 3.2)))); var t := Transform3D(b, o + b.z * dist)
+	if dist < .45: t = Transform3D(eyes.basis, eyes.origin.lerp(t.origin, dist / .45 * .5))
+	return t
+var nb := []; var nb_t := Vector3.INF
+func _cam_near(p: Vector3) -> void:      # the buildings round about, looked up again every few metres
+	if nb_t.distance_to(p) < 3.0: return
+	nb_t = p; nb = []; var T = game.world.towns; for id in T.live:
+		for q in T.town(id).get("b", []): if absf(q.t.origin.x - p.x) < q.r + 10.0 and absf(q.t.origin.z - p.z) < q.r + 10.0 and T.stands(id, q): nb.append([q, T.B[q.m], T.ROOM.get(q.m), Labour.FLOOR.has(q.m)])
+const HALL := [[], [-9.4, 9.2, -2.6, 15.2], [-14.3, 9.2, -10.3, 15.2], [-1.65, 9.2, 8.9, 15.2]]      # the rooms of the station: booking hall, office, bank
+func _clear(p: Vector3) -> bool:        # may the camera be here
+	if game.world.has_method("inside"):
+		var c: Array = game.world.inside(p, gy); if c.size() > 1: return not c[1] and p.y > c[0] + .2 and p.y < c[0] + 3.7 and not floor_at(_loc(p))[1]
+	var l: Vector3 = base.affine_inverse() * p
+	if l.x > -15.5 and l.x < 9.6 and l.z > 7.75 and l.z < 15.9 and l.y < 6.0:
+		var rm := room_of(pos); if rm == 0: return false
+		var R: Array = HALL[rm]; return l.x > R[0] + .1 and l.x < R[2] - .1 and l.z > R[1] - .05 and l.z < R[3] and l.y < 3.3
+	if p.y < game.world.height(p.x, p.z) + .22: return false
+	if absf(l.x) < 72.0 and l.z > 1.6 and l.z < 9.1 and l.y < Solid.plat(l) + .2: return false
+	if l.x > -26.0 and l.x < 14.0 and l.z > 1.9 and l.z < 8.4 and l.y > 3.25 and l.y < 6.0 and gy < base.origin.y + 2.5: return false      # the roof over the platform
+	if absf(l.z) < 2.0 and l.y < 4.9 and absf(l.x) < 400.0: for v in game.tr.con.veh: if absf((v.s - at().s) * at().get("f", 1) - l.x) < 6.9: return false
+	var mine = under[3] if under.size() > 3 and under[2] else null
+	for e in nb:
+		var q: Dictionary = e[0]; var d: Array = e[1]; var a: Vector3 = q.t.affine_inverse() * p; if absf(a.x) > d[0] + .35 or a.z < -d[1] - .35 or a.z > d[1] + d[3] + .5: continue
+		if mine != null and mine == q:
+			if e[2] == null: continue
+			var R: Array = e[2].r; if a.y > d[2] + 2.9: return false
+			if a.z > R[3] - .15: if a.x > e[2].door[0] + .1 and a.x < e[2].door[1] - .1 and a.y < d[2] + 2.1: continue
+			if e[2].has("back") and a.z < R[1] + .15 and absf(a.x) < 1.8: continue
+			if a.x < R[0] + .12 or a.x > R[2] - .12 or a.z < R[1] + .12 or a.z > R[3] - .12: return false
+			continue
+		if e[3]: if a.y > 3.1 and a.y < 7.0: return false
+		elif a.z > d[1] + .25: if a.y > d[2] + 2.45 and a.y < d[2] + 3.9: return false
+		elif a.y < 6.5 and q.m != "windpump": return false
+	for e in Solid.C.get(Vector2i(int(floorf(p.x / 8.0)), int(floorf(p.z / 8.0))), []):
+		if not e[8] or p.y > e[7] + .1 or p.y < e[6] - .1 or e[4] < .32 and e[5] < .32: continue
+		var dx: float = p.x - e[0]; var dz: float = p.z - e[1]; if absf(dx * e[2] + dz * e[3]) < e[4] + .12 and absf(-dx * e[3] + dz * e[2]) < e[5] + .12: return false
+	return true
+func _thin(p: Vector3) -> bool:         # posts, trees, people: the camera may look past them, but not stand in them
+	for e in Solid.C.get(Vector2i(int(floorf(p.x / 8.0)), int(floorf(p.z / 8.0))), []):
+		if e[8] and e[4] < .32 and e[5] < .32 and p.y < e[7] + .1 and absf(p.x - e[0]) < .45 and absf(p.z - e[1]) < .45: return false
+	var l := _loc(p); if absf(l.x) < 65.0 and l.y > 2.0 and l.y < 8.9 and p.y < base.origin.y + 3.4: for i in 9: if l.distance_to(Vector2(-22.0 + i * 4.0, 4.15)) < .36: return false
+	if Solid.trunk(p.x, p.z, .30): return false
+	if horse != null and not riding: var hl: Vector3 = horse.to_local(p); if absf(hl.x) < .55 and hl.z > -2.3 and hl.z < .9 and hl.y < 2.0: return false
+	for f in tf.nodes.values() + tf.walkers + folk.values(): if f.visible and String(with) == "": var g: Vector3 = f.global_position; if absf(g.x - p.x) < .42 and absf(g.z - p.z) < .42 and p.y < g.y + f.h + .15: return false
+	return true
+func _pull(a: Vector3, b: Vector3) -> float:      # how much of the way from a to b is free
+	var n := maxi(4, int(a.distance_to(b) / .2)); _cam_near(a); for i in n: if not _clear(a.lerp(b, float(i + 1) / n)): return float(i) / n
+	return 1.0 if _thin(b) else .8
+func _left(c: Vector3, at_: Vector3, fov: float, k := .62) -> Transform3D:      # look so that this point lies in the free left part of the picture
+	var asp := get_viewport().get_visible_rect().size.aspect(); var b := Transform3D(Basis(), c).looking_at(at_, Vector3.UP); b.basis = Basis(Vector3.UP, -atan(tan(deg_to_rad(fov * .5)) * asp * k)) * b.basis; return b
+func _both(f, w: Vector3):        # the two of them beside the papers, seen past his shoulder. null when there is no room for it
+	var a := Vector3(w.x, gy, w.z); var b: Vector3 = f.global_position; var u := b - a; u.y = 0.0; var d := u.length(); if d < .5 or d > 2.6: return null
+	u /= d; var r := u.cross(Vector3.UP); var hh: float = (me.h + f.h * f.scale.y) * .5 - (.20 if f.sit else 0.0); var m := a.lerp(b, .58) + Vector3(0, hh - .30, 0)
+	var out = null
+	var wide := maxf(1.0, d / 1.45)
+	for e in [[.62, 2.55], [.45, 2.3], [.85, 2.6], [.35, 2.1]]:
+		var c: Vector3 = m - u * cos(e[0]) * e[1] * wide + r * sin(e[0]) * e[1] + Vector3(0, .16, 0); if out == null and _pull(m + Vector3(0, .3, 0), c) >= .99: out = _left(c, m, 36.0, .60)
+	return out
+func _at_ease():                  # he sits at a table, or lies in his bed
+	var T: Transform3D = me.do_at; var c0 := T.origin + Vector3(0, .95 if me.doing != "sleep" else .15, 0); var best = null; var bk := .55
+	for a in [.6, -.6, 1.1, -1.1, 2.2, -2.2]:
+		var c: Vector3 = c0 + Basis(Vector3.UP, a) * T.basis.orthonormalized().z * 2.3 + Vector3(0, .45 if me.doing != "sleep" else 1.1, 0); var k := _pull(c0 + Vector3(0, .35, 0), c); if tf.nodes.values().any(func(o): return Vector2(o.global_position.x - c.x, o.global_position.z - c.z).length() < 1.35): k *= .6
+		if k > bk + .05: bk = k; best = c0.lerp(c, k * .96)
+		if bk >= .99: break
+	if best == null: return null
+	return _left(best, c0, 40.0, .60) if game.modal else Transform3D(Basis(), best).looking_at(c0, Vector3.UP)
+# ---------- a meal or a glass where he is: on a free chair, or standing at the bar
+func have(what: String, secs := 9.0) -> void:
+	if me == null or not is_instance_valid(me) or riding or me.doing != "": return
+	var q = under[3] if under.size() > 3 and under[2] else null; var at_ = null; var ch := false
+	if q != null and q.m == "saloon":
+		var used: Array = tf.seat.values() if tf._b(game.world.towns.town(tf.town), ["saloon"], hash(tf.town)) == q else []; var bd := 99.0
+		for i in tf.SEATS.size(): if not used.has(i): var p: Vector3 = q.t * Vector3(tf.SEATS[i][0], .45, tf.SEATS[i][1]); var d := p.distance_to(wp()); if d < bd: bd = d; at_ = Transform3D(Basis(Vector3.UP, q.t.basis.get_euler().y + tf.SEATS[i][2]), p); ch = true
+		if at_ == null: for c in tf.BAR: var i2: int = tf.SEATS.size() + tf.BAR.find(c); if not used.has(i2): at_ = Transform3D(Basis(Vector3.UP, q.t.basis.get_euler().y - PI / 2), q.t * Vector3(c[0], .45, c[1])); what = "drink"; break
+	elif q != null and q.m == "hotel":
+		var used := {}; for b in tf.bed.values(): if b[0] == int(q.i): used[b[1]] = 1
+		for i in tf.HOTEL.size(): if tf.HOTEL[i][3] == "d" and not used.has(i): ch = true; at_ = Transform3D(Basis(Vector3.UP, q.t.basis.get_euler().y + tf.HOTEL[i][2]), q.t * Vector3(tf.HOTEL[i][0], .45, tf.HOTEL[i][1])); break
+	ease = 1.0; me.begin_act(what, at_, secs, Callable()); me.chair = ch; me.soft = game.modal
+func cab(dt: float, v: int) -> void:      # while he drives: seen from outside he is at his place, from the cab you look with his eyes
+	var out: bool = v in [2, 3, 5] and game.mode == "drive"; if me == null or not is_instance_valid(me):
+		if not out: return
+		_body()
+	elif me_n != String(game.st.d.me.get("model", "hero")): _body()
+	if me == null: return
+	if not out or game.tr.wreck:
+		if me.visible: me.visible = false; me.no_tools()
+		return
+	if not me.visible: me.visible = true; me.was_shov = game.tr.shovel_t; me.shov = 0.05 if game.tr.shovel_t > .5 else -1.0
+	var T: Transform3D = game.tr.loco_tf(); var tn: float = game.tr.tunnel; me.shade(lerpf(.85, .12, tn), 0.0, tn > .6); var g := fmod(me.clock, 11.0); me.drive(dt, game.tr, T * (Vector3(12.0, 2.6, 2.6) if g < 6.5 else (Vector3(-2.9, 3.0, .3) if g < 8.5 else Vector3(6.0, 1.5, 7.0))))

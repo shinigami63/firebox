@@ -3,7 +3,7 @@ var g; var F; var n := 0
 func w(s): await get_tree().create_timer(s).timeout
 func shot(nm): 
 	for k in 4: await get_tree().process_frame
-	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("/tmp/H/lf%02d.jpg" % n, .9); print("shot ", n, " ", nm); n += 1
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("/tmp/A/lf%02d.jpg" % n, .9); print("shot ", n, " ", nm); n += 1
 func go(p: Vector3, look: Vector3, t := .6):
 	F.pos = F._loc(p); F.air = false; F.climb = {}; F.gy = g.world.height(p.x, p.z) + 1.4; F.gy = F.floor_at(F.pos)[0]; F.under = F.floor_at(F.pos); var d: Vector3 = look - Vector3(p.x, F.gy + 1.62, p.z); F.yaw = atan2(-d.x, -d.z) - F.base.basis.get_euler().y; F.pitch = atan2(d.y, Vector2(d.x, d.z).length()); F.ease = 1.0; F.cam_t = Transform3D(); g.world.update(1.0, p, 9999); g.hush()
 	for i in 12: F.tf.tick = 0.0; await get_tree().process_frame
@@ -11,7 +11,7 @@ func go(p: Vector3, look: Vector3, t := .6):
 func _ready():
 	seed(4); g = load("res://game/main.tscn").instantiate(); add_child(g)
 	while g.mode != "title": await get_tree().process_frame
-	g.st.path = "user://see.json"; g.start(true, true); await w(1.5); F = g.foot; g.world.set_time(8.2, true); var W: String = OS.get_environment("WHAT"); var T: Dictionary = g.world.towns.town("millbrook"); var b: Transform3D = T.base
+	g.st.path = "user://see.json"; g.start(true, true); await w(1.5); F = g.foot; g.st.d.fview = 2; g.world.set_time(8.2, true); var W: String = OS.get_environment("WHAT"); var T: Dictionary = g.world.towns.town("millbrook"); var b: Transform3D = T.base
 	for k in W.split(" "):
 		match k:
 			"gat": var G: Dictionary = g.world.towns.town("gat"); await go(G.base * Vector3(26, 0, 26), G.base * Vector3(-6, 1, 8), 3.0); await shot("gat"); await go(G.base * Vector3(-24, 0, 30), G.base * Vector3(10, 1, 62), 2.0); await shot("gat town")
