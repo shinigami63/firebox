@@ -47,8 +47,9 @@ static func ready_for(n: String) -> bool:        # load a person in the backgrou
 	if not asked.has(n): asked[n] = 1; for f in F: ResourceLoader.load_threaded_request(f)
 	for f in F: if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
 	keep[n] = F.map(func(f): return ResourceLoader.load_threaded_get(f)); return true
-static func make(n: String, clip := "idle") -> Folk:
-	var f := Folk.new(); f.who = n; var g: Node3D = load("res://people/%s.glb" % n).instantiate(); f.add_child(g)
+static func make(n: String, clip := "idle") -> Folk: return dress(Folk.new(), n, clip)
+static func dress(f: Folk, n: String, clip := "idle") -> Folk:
+	f.who = n; var g: Node3D = load("res://people/%s.glb" % n).instantiate(); f.add_child(g)
 	f.sk = g.find_children("*", "Skeleton3D", true, false)[0]; f.mesh = g.find_children("*", "MeshInstance3D", true, false)[0]
 	if not mats.has(n):
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/person2.gdshader"); m.set_shader_parameter("tex", load("res://people/%s.png" % n)); m.set_shader_parameter("map", load("res://people/%s_n.png" % n)); mats[n] = m
@@ -186,8 +187,8 @@ func _process(dt: float) -> void:
 	ap.advance(dt)
 	if sit: _seat(); sk.position.y = 0.0
 	else: _stand(dt)
-	_life(dt); _hands(dt)
-	# head and eyes follow, within what a neck can do
+	_life(dt); _hands(dt); _head(dt); _face(dt)
+func _head(dt: float) -> void:            # head and eyes follow, within what a neck can do
 	var want := Vector2.ZERO
 	if look_at_pt != null:
 		var q: Vector3 = global_transform.affine_inverse() * (look_at_pt as Vector3) - Vector3(0, h - .12, 0); var yw := atan2(q.x, q.z)
@@ -198,7 +199,7 @@ func _process(dt: float) -> void:
 		for e in [[ineck, .45], [ih, 1.0]]:
 			var pg := sk.get_bone_global_pose(sk.get_bone_parent(e[0])).basis.orthonormalized(); var now := pg * Basis(sk.get_bone_pose_rotation(e[0])); var tg := gb * Basis(Vector3.UP, look.x * e[1]) * Basis(Vector3.RIGHT, look.y * e[1] + (beat - beat2) * .22 + beat2 * .03) * gb.inverse() * sk.get_bone_global_rest(e[0]).basis.orthonormalized()
 			sk.set_bone_pose_rotation(e[0], (pg.inverse() * Basis(now.get_rotation_quaternion().slerp(tg.get_rotation_quaternion(), lw))).get_rotation_quaternion())
-	# face
+func _face(dt: float) -> void:
 	blink_t -= dt; var b := 0.0
 	if blink_t < .16: b = 1.0 - absf(blink_t - .08) / .08
 	if blink_t <= 0.0: blink_t = randf_range(1.8, 5.5)
