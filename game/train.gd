@@ -37,6 +37,7 @@ var last_beat := 0
 var beat := false
 var tunnel := 0.0
 var hidden_kinds := []
+var tsmoke: GPUParticles3D; var tsteam: GPUParticles3D      # smoke and steam that roll along the roof of a tunnel
 var smoke_dark := 0.0
 var cocks_open := 0.0
 var wreck := false          # the crash moves the vehicles, not the track
@@ -55,6 +56,7 @@ var crew_t := 0.0
 func setup(w) -> void:
 	world = w; track = w.track; con.track = track
 	smoke = _puffs(150, 4.2, 1.0); wsteam = _puffs(26, .9, .35); safe = _puffs(40, 1.5, .5)
+	tsmoke = _roll(120, 6.5); tsteam = _roll(40, 3.0)
 	for i in 2: cocks.append(_puffs(30, 1.1, .45))
 	wisp = _puffs(22, 1.0, .28); hotsmoke = _puffs(26, 1.8, .22)
 	fire_light = OmniLight3D.new(); fire_light.light_color = Color(1, .42, .12); fire_light.omni_range = 5.5; fire_light.omni_attenuation = 1.3; fire_light.light_specular = .2; add_child(fire_light)
@@ -67,6 +69,9 @@ func _puffs(n: int, life: float, sc: float) -> GPUParticles3D:
 	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0)); g.set_color(1, Color(1, 1, 1, 0)); g.add_point(.04, Color(1, 1, 1, .85)); g.add_point(.35, Color(1, 1, 1, .5)); var gt := GradientTexture1D.new(); gt.gradient = g; m.color_ramp = gt; m.anim_offset_max = 1.0; p.process_material = m
 	var q := QuadMesh.new(); q.size = Vector2(6.2, 6.2); var t := StandardMaterial3D.new(); t.albedo_texture = load("res://tex/smoke.png"); t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; t.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; t.vertex_color_use_as_albedo = true; t.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; t.billboard_keep_scale = true; t.particles_anim_h_frames = 2; t.particles_anim_v_frames = 2; t.particles_anim_loop = false; t.disable_receive_shadows = true; q.material = t; p.draw_pass_1 = q; add_child(p); return p
 
+func _roll(n: int, life: float) -> GPUParticles3D:      # it hits the lining, spreads out and hangs there
+	var p := _puffs(n, life, 1.0); var m: ParticleProcessMaterial = p.process_material; m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(.35, .05, .35); m.direction = Vector3.UP; m.spread = 62; m.initial_velocity_min = 1.0; m.initial_velocity_max = 2.4; m.gravity = Vector3(0, -.10, 0); m.damping_min = 1.5; m.damping_max = 2.4; m.scale_min = .42; m.scale_max = .66
+	var q: QuadMesh = p.draw_pass_1; var t: StandardMaterial3D = q.material.duplicate(); t.proximity_fade_enabled = true; t.proximity_fade_distance = 1.3; t.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; t.distance_fade_min_distance = .8; t.distance_fade_max_distance = 5.5; var q2: QuadMesh = q.duplicate(); q2.material = t; p.draw_pass_1 = q2; p.emitting = false; return p
 func make(kinds: Array, s: float, d: int) -> void:
 	for n in nodes: n.queue_free()
 	nodes.clear(); con.setup(kinds, s, d, SPEC)
@@ -124,7 +129,7 @@ func animate(dt: float) -> void:
 	rods(L, base, ph, con.veh[0].s * con.dir)
 	if double() and steam2:
 		rods(L2, base2, steam2.phase, con.veh[2].s * con.dir); var t2: Transform3D = nodes[2].global_transform; var b2 := int(steam2.phase / (PI / 2)); beat2 = b2 != lb2 and absf(v) > .05; lb2 = b2
-		var p2: ParticleProcessMaterial = smoke2.process_material; var e2: float = steam2.exhaust * clampf(absf(v), 0, 1); smoke2.global_position = t2 * Vector3(3.92, 4.66, 0); var j3 := Vector3.UP * lerpf(1.6, 10.0, e2) + t2.basis.x * v * .75; p2.direction = j3.normalized(); p2.initial_velocity_min = j3.length() * .85; p2.initial_velocity_max = j3.length() * 1.1; smoke2.amount_ratio = clampf(.13 + e2 * .8, 0, 1); var l2 := _lum(); p2.color = Color(.62 * l2.r, .62 * l2.g, .63 * l2.b, clampf(.30 + e2 * .5, 0, .9)); smoke2.visible = tunnel < .4
+		var p2: ParticleProcessMaterial = smoke2.process_material; var e2: float = steam2.exhaust * clampf(absf(v), 0, 1); smoke2.global_position = t2 * Vector3(3.92, 4.66, 0); var j3 := Vector3.UP * lerpf(1.6, 10.0, e2) + t2.basis.x * v * .75; p2.direction = j3.normalized(); p2.initial_velocity_min = j3.length() * .85; p2.initial_velocity_max = j3.length() * 1.1; smoke2.amount_ratio = clampf(.13 + e2 * .8, 0, 1); var l2 := _lum(); p2.color = Color(.62 * l2.r, .62 * l2.g, .63 * l2.b, clampf(.30 + e2 * .5, 0, .9)); smoke2.emitting = tunnel < .12
 	# cab instruments and levers
 	var jit := sin(Time.get_ticks_msec() * .043) * .006 * clampf(v, 0, 1)
 	L["ndl_press"].rotation.x = deg_to_rad(-135 + 270 * clampf(steam.psi / 200.0 + jit, 0, 1)); L["ndl_chest"].rotation.x = deg_to_rad(-135 + 270 * clampf(steam.chest / 200.0 + jit, 0, 1)); L["ndl_brk"].rotation.x = deg_to_rad(-135 + 270 * clampf(steam.brake_cyl * .55, 0, 1))
@@ -145,12 +150,15 @@ func animate(dt: float) -> void:
 	smoke_dark = lerpf(smoke_dark, clampf(steam.fresh / 30.0, 0, 1), dt * .8)
 	smoke.global_position = t * Vector3(3.92, 4.66, 0); var pm: ParticleProcessMaterial = smoke.process_material; var ex2 := steam.exhaust * clampf(absf(v) + steam.slip, 0, 1)
 	var jet := lerpf(1.6, 11.0, ex2) * lerpf(.75, 1.25, pulse); pm.direction = (Vector3.UP * jet + fw * .75).normalized(); var j2 := (Vector3.UP * jet + fw * .75).length(); pm.initial_velocity_min = j2 * .85; pm.initial_velocity_max = j2 * 1.1; smoke.amount_ratio = clampf(.13 + steam.draft * .25 + ex2 * (.25 + pulse * .75), 0, 1); pm.scale_max = lerpf(.8, 1.4, ex2); pm.scale_min = pm.scale_max * .6
-	var sc := Color(.93, .93, .95).lerp(Color(.13, .125, .12), clampf(smoke_dark * .85 + steam.draft * .12 + .12, 0, .9)); pm.color = Color(sc.r * lum.r, sc.g * lum.g, sc.b * lum.b, clampf(.32 + ex2 * .5 + smoke_dark * .3, 0, .92)); smoke.visible = tunnel < .4 and not has_meta("nosmoke") or (has_meta("nosmoke") and not get_meta("nosmoke") and tunnel < .4); smoke.emitting = steam.fire > 5.0
+	var sc := Color(.93, .93, .95).lerp(Color(.13, .125, .12), clampf(smoke_dark * .85 + steam.draft * .12 + .12, 0, .9)); pm.color = Color(sc.r * lum.r, sc.g * lum.g, sc.b * lum.b, clampf(.32 + ex2 * .5 + smoke_dark * .3, 0, .92)); var quiet: bool = has_meta("nosmoke") and get_meta("nosmoke"); smoke.visible = not quiet; tsmoke.visible = not quiet; smoke.emitting = steam.fire > 5.0 and tunnel < .12
+	var top := t * Vector3(3.92, 5.0, 0); var tl: float = .10 + .75 * world.lamp_at(top) if tunnel > 0.0 else 1.0; tsmoke.emitting = steam.fire > 5.0 and tunnel >= .12; tsmoke.global_position = top; tsmoke.amount_ratio = clampf(.10 + ex2 * .75 + steam.draft * .2, 0, 1)
+	var tm: ParticleProcessMaterial = tsmoke.process_material; tm.direction = (Vector3.UP * 1.6 + fw * .10).normalized(); tm.color = Color(sc.r * tl, sc.g * tl * .84, sc.b * tl * .68, clampf(.20 + ex2 * .35 + smoke_dark * .2, 0, .6))
+	tsteam.emitting = tunnel >= .12 and (steam.safety or whistle and steam.psi > 20); tsteam.global_position = t * (Vector3(-.55, 4.6, 0) if steam.safety else Vector3(-1.05, 4.7, 0)); var ts: ParticleProcessMaterial = tsteam.process_material; ts.direction = tm.direction; ts.color = Color(.95 * tl, .84 * tl, .72 * tl, .42)
 	cocks_open = move_toward(cocks_open, 1.0 if steam.chest > 12.0 and absf(v) < 2.2 and absf(steam.reverser) > .05 else 0.0, dt * 2.0)
 	for i in 2: _jet(cocks[i], t * Vector3(4.5, .45, (1.1 if i == 0 else -1.1)), (t.basis * Vector3(.5, -.1, 1.0 if i == 0 else -1.0)).normalized(), 5.0 * cocks_open + .1, cocks_open > .1, lum, fw)
 	_jet(wisp, t * Vector3(3.6, 1.6, 1.0), (t.basis * Vector3(.3, .5, 1.0)).normalized(), 1.5 + steam.leak * 14.0, steam.leak > .05 and steam.psi > 25.0, lum, fw)
 	hotsmoke.emitting = steam.hot > .35 and not wreck; if hotsmoke.emitting: hotsmoke.global_position = t * Vector3(-1.4, .75, 1.05); var hm: ParticleProcessMaterial = hotsmoke.process_material; hm.direction = (Vector3.UP * 1.4 + fw * .5).normalized(); hm.initial_velocity_min = 1.0 + v * .4; hm.initial_velocity_max = 1.6 + v * .5; hm.color = Color(.30 * lum.r, .29 * lum.g, .28 * lum.b, clampf(steam.hot, 0, .8))
-	_jet(safe, t * Vector3(-.55, 3.9, 0), Vector3.UP, 13.0, steam.safety, lum, fw); _jet(wsteam, t * Vector3(-1.05, 4.1, 0), Vector3.UP, 8.0, whistle and steam.psi > 20, lum, fw)
+	_jet(safe, t * Vector3(-.55, 3.9, 0), Vector3.UP, 13.0, steam.safety and tunnel < .12, lum, fw); _jet(wsteam, t * Vector3(-1.05, 4.1, 0), Vector3.UP, 8.0, whistle and steam.psi > 20 and tunnel < .12, lum, fw)
 	# lights
 	var ft := Time.get_ticks_msec() * .001; var fl := 1.0 + .07 * sin(ft * 5.1) + .05 * sin(ft * 8.7 + 1.3); RenderingServer.global_shader_parameter_set("g_door", smoothstep(0.0, 1.0, door_open) * fl); fire_light.global_position = t * Vector3(-3.15, 2.1, 0); fire_light.light_energy = steam.heat * smoothstep(0.0, 1.0, door_open) * 1.1 * fl; fire_light.visible = door_open > .02
 	var dk := maxf(world.night, tunnel); head.global_transform = Transform3D(Basis.looking_at(t.basis.x - Vector3(0, .035, 0), Vector3.UP), t * Vector3(4.95, 3.84, 0)); head.light_energy = dk * 7.0; head.visible = dk > .03
@@ -165,7 +173,7 @@ func rods(P: Dictionary, B: Dictionary, ph: float, roll: float) -> void:
 		var ex := cos(th) * .15; var ey := sin(th) * .15; P["ecc" + sd].position = B["ecc" + sd] + Vector3(ex, ey, 0); P["ecc" + sd].rotation.z = atan2(.42 - ey, 1.5 - ex)
 
 func _lum() -> Color:
-	var s: DirectionalLight3D = world.sun; var a: Color = world.env.fog_light_color * .75; var c := a + s.light_color * clampf(s.light_energy, 0, 2) * .42; return Color(minf(c.r, 1.1), minf(c.g, 1.1), minf(c.b, 1.1))
+	var s: DirectionalLight3D = world.sun; var a: Color = world.env.fog_light_color * .75; var c := a + s.light_color * clampf(s.light_energy, 0, 2) * .42; c = c.lerp(Color(.16, .11, .07), tunnel); return Color(minf(c.r, 1.1), minf(c.g, 1.1), minf(c.b, 1.1))
 func _jet(p: GPUParticles3D, at: Vector3, d: Vector3, sp: float, on: bool, lum: Color, fw: Vector3) -> void:
 	p.emitting = on; p.global_position = at; var m: ParticleProcessMaterial = p.process_material; var v := d * sp + fw * .8; m.direction = v.normalized(); m.initial_velocity_min = v.length() * .8; m.initial_velocity_max = v.length() * 1.1; m.color = Color(lum.r * .97, lum.g * .97, lum.b, .6)
 func shovel() -> bool:

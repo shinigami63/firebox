@@ -47,6 +47,14 @@ environment/defaults/default_clear_color=Color(0.055, 0.05, 0.045, 1)
 
 [shader_globals]
 
+g_m0={
+"type": "vec4",
+"value": Vector4(1e7, 1e7, 1e7, 0)
+}
+g_m1={
+"type": "vec4",
+"value": Vector4(1e7, 1e7, 1e7, 0)
+}
 g_room={
 "type": "vec4",
 "value": Vector4(0.6, 0.55, 0.45, 1)

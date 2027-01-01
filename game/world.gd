@@ -1,4 +1,5 @@
 extends Node3D
+const Bore = preload("res://game/bore.gd")
 const Track = preload("res://game/track.gd")
 const Kit = preload("res://game/kit.gd")
 const Solid = preload("res://game/solid.gd")
@@ -140,23 +141,21 @@ func built(L: Dictionary) -> void:        # a line you paid for: rails, ground, 
 		t.sbase = b; t.sline = [L.id, float(q.s)]; t.erase("nope")
 		for k in range(-7, 8): for m in 2: var w := b * Vector3(k * 9.0, 0, 6.0 + m * 9.0); land._bucket(land.pads, [w.x, w.z, 9.0, b.origin.y], w.x - 20, w.z - 20, w.x + 20, w.z + 20)
 		towns.redo(q.id)
-	_carve_home(P, land.lines[L.id].tunnels + land.lines[L.id].bridges); for q in land.lines[L.id].tunnels: _mouth(land.frame(L.id, q[0]), 1.0); _mouth(land.frame(L.id, q[1]), -1.0)
-	land.refresh(x0 - 90, z0 - 90, x1 + 90, z1 + 90); compose(L.id, L.route, L.js, int(L.dir), L.id, L.stops)
+	_carve_home(P, land.lines[L.id].tunnels, land.lines[L.id].bridges); for q in land.lines[L.id].tunnels: _mouth(land.frame(L.id, q[0]), 1.0); _mouth(land.frame(L.id, q[1]), -1.0)
+	bores.clear(); land.refresh(x0 - 90, z0 - 90, x1 + 90, z1 + 90); compose(L.id, L.route, L.js, int(L.dir), L.id, L.stops)
 var mouths: Array = []
 var mouth_n := 2
 func _mouth(t: Transform3D, d: float) -> void:       # the hole where a tunnel goes into the hillside
-	if absf(t.origin.x) > 2047.0 or absf(t.origin.z) > 2047.0 or mouth_n > 5: return
+	if absf(t.origin.x) > 2047.0 or absf(t.origin.z) > 2047.0 or mouth_n > 11: return
 	mouths[mouth_n] = Vector4(t.origin.x, t.origin.y, t.origin.z, atan2(t.basis.x.z * d, t.basis.x.x * d)); mouth_n += 1; for q in tport: q.set_shader_parameter("portal", mouths)
 	for c in chunks: if absf(t.origin.x - c.position.x) < 160 and absf(t.origin.z - c.position.z) < 160: c.set_meta("portal", 1); c.material_override = tport[maxi(0, grids.find(c.mesh))]
-func _carve_home(P: PackedFloat32Array, tn := []) -> void:     # the home valley is one fixed piece of ground, so cut the new line into it directly
-	var any := false; var lo := Vector2i(N, N); var hi := Vector2i(0, 0); var n0 := home_pads.size()
+func _carve_home(P: PackedFloat32Array, tn := [], br := []) -> void:     # the home valley is one fixed piece of ground, so cut the new line into it directly
+	var any := false; var n0 := home_pads.size()
 	for i in range(0, P.size() / 3, 4):
 		var x := P[i * 3]; var z := P[i * 3 + 2]; if absf(x) > 2046.0 or absf(z) > 2046.0: continue
-		if tn.any(func(t): return i * 2.0 > t[0] + 1.0 and i * 2.0 < t[1] - 1.0): continue
+		if (tn + br).any(func(t): return i * 2.0 > t[0] + 1.0 and i * 2.0 < t[1] - 1.0): continue
 		any = true; var y := P[i * 3 + 1] - .55; home_pads.append([x, z, 6.0 + absf(height(x, z) - y) * 1.5, y])
-		for j in range(maxi(0, int((z + HALF - 26.0) / 4.0)), mini(N - 1, int((z + HALF + 26.0) / 4.0) + 1) + 1): for k in range(maxi(0, int((x + HALF - 26.0) / 4.0)), mini(N - 1, int((x + HALF + 26.0) / 4.0) + 1) + 1):
-			var d := Vector2(k * 4.0 - HALF - x, j * 4.0 - HALF - z).length(); if d > 26.0: continue
-			var o := j * N + k; var h := hts[o]; var lim := maxf(0.0, d - 6.0) * .7; hts[o] = clampf(h, y - lim, y + lim); lo = Vector2i(mini(lo.x, k), mini(lo.y, j)); hi = Vector2i(maxi(hi.x, k), maxi(hi.y, j))
+	if any or tn.size() > 0: land.dig(P, tn, br, hts, N)
 	if not any: return
 	tex_h.update(Image.create_from_data(N, N, false, Image.FORMAT_RF, hts.to_byte_array()))
 	var all := home_pads; home_pads = all.slice(n0)
@@ -192,6 +191,13 @@ func _country() -> void:
 	for q in st: q.base = towns.T[q.id].base; q.f = 1; q.route = "main"
 	var tn := [info.tunnel]; var br := [info.bridge]; for w in W: (tn if w[0] == "tunnels" else br).append([w[1], w[2]])
 	routes = {"main": {id = "main", track = track, stations = st, tunnels = tn, bridges = br, tunnel = info.tunnel, bridge = info.bridge, off = off}}
+	for w in W:      # the long lines run into the valley through tunnels: dig their way out into the open, and cut the holes
+		if w[0] != "tunnels": continue
+		for e in [[w[1], -1.0], [w[2], 1.0]]:
+			var o: Vector3 = at_track(e[0]).origin; if absf(o.x) > 2040.0 or absf(o.z) > 2040.0: continue
+			var k := 0.0; while k < 900.0: var f := at_track(e[0] + e[1] * k).origin; k += 10.0; if k > 60.0 and height(f.x, f.z) < f.y + .2: break
+			var s0: float = (e[0] - 160.0 if e[1] > 0 else e[0] - k); var Q := PackedFloat32Array(); var m := int((160.0 + k) / 2.0); for q in m + 1: var f := at_track(s0 + q * 2.0).origin; Q.append_array([f.x, f.y, f.z])
+			_carve_home(Q, [[0.0, 160.0] if e[1] > 0 else [k, k + 160.0]]); _mouth(at_track(e[0]), 1.0 if e[1] < 0 else -1.0)
 	# the desert line leaves the main line south of Orchard End, so its trains start from Millbrook
 	compose("east", "main", 7664.0, -1, "east", J.east); use("main")
 	load("res://game/state.gd").kind_of = KO
@@ -220,7 +226,7 @@ func _grid(cells: int, cell: float) -> ArrayMesh:
 
 func _terrain() -> void:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/terrain.gdshader"); m.set_shader_parameter("hmap", tex_h); m.set_shader_parameter("nmap", load("res://world/normal.png")); m.set_shader_parameter("splat", splat); m.set_shader_parameter("tex", load("res://tex/terrain_arr.jpg")); m.set_shader_parameter("ngrass", load("res://tex/n_grass.png")); m.set_shader_parameter("nrock", load("res://tex/n_rock.png"))
-	var a := track.frame(info.tunnel[0]); var b := track.frame(info.tunnel[1]); mouths = [Vector4(a.origin.x, a.origin.y, a.origin.z, atan2(a.basis.x.z, a.basis.x.x)), Vector4(b.origin.x, b.origin.y, b.origin.z, atan2(-b.basis.x.z, -b.basis.x.x))]; for q in 4: mouths.append(Vector4(1e7, 1e7, 1e7, 0))
+	var a := track.frame(info.tunnel[0]); var b := track.frame(info.tunnel[1]); mouths = [Vector4(a.origin.x, a.origin.y, a.origin.z, atan2(a.basis.x.z, a.basis.x.x)), Vector4(b.origin.x, b.origin.y, b.origin.z, atan2(-b.basis.x.z, -b.basis.x.x))]; for q in 10: mouths.append(Vector4(1e7, 1e7, 1e7, 0))
 	m.set_shader_parameter("portal", mouths)
 	for c in [[64, 4.0], [32, 8.0], [16, 16.0], [8, 32.0]]: grids.append(_grid(c[0], c[1]))
 	for i in 4: var tm: ShaderMaterial = m.duplicate(); tm.set_shader_parameter("cell", [4.0, 8.0, 16.0, 32.0][i]); tmat.append(tm); var tp: ShaderMaterial = tm.duplicate(); tp.shader = load("res://shaders/terrain_portal.gdshader"); tport.append(tp)
@@ -385,7 +391,7 @@ func _props() -> void:
 			for n in c.find_children("*", "GeometryInstance3D", true, false): n.visibility_range_end = 700.0
 			Solid.add("yard", c.transform, -6.2, -1.45, 6.2, 1.45, -.5, 4.0)
 			j += 2 if kind != "coach" else 3
-	_place("portal", _level(at_track(info.tunnel[0]))); _place("portal", _level(at_track(info.tunnel[1], Vector3.ZERO, true))); _tunnel()
+	_tunnel()
 	var bo: Array = JSON.parse_string(FileAccess.get_file_as_string("res://world/bridge.json")); _place("bridge", Transform3D(Basis(), Vector3(bo[0], bo[1], bo[2])), .2)
 	# telegraph line and fences
 	for f in [["pole", 48.0, 6.2, 420.0], ["fence", 4.0, 12.5, 150.0]]:
@@ -418,21 +424,9 @@ func _wires(xs: Array) -> void:
 	if not any: return
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/wire.gdshader"); mi.material_override = m; mi.visibility_range_end = 330.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
-var tun_mat: ShaderMaterial
 var works: Node3D
 func _tunnel() -> void:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var a: float = info.tunnel[0] + 1.0; var b: float = info.tunnel[1] - 1.0; var k := int((b - a) / 4.0); var seg := 16; var prof := []
-	prof.append(Vector2(2.72, -.75)); for i in seg + 1: prof.append(Vector2(cos(PI * i / seg) * 2.72, 3.1 + sin(PI * i / seg) * 2.86))
-	prof.append(Vector2(-2.72, -.75))
-	for i in k + 1:
-		var t := track.frame(a + (b - a) * i / k, 1, 1.0); var v := 0.0
-		for j in prof.size():
-			if j > 0: v += prof[j].distance_to(prof[j - 1])
-			var c := Vector2(0, 2.4); var n: Vector2 = (c - prof[j]).normalized(); st.set_normal(t.basis * Vector3(0, n.y, n.x)); st.set_uv(Vector2(i * 4.0 * .22, v * .22)); st.add_vertex(t * Vector3(0, prof[j].y, prof[j].x))
-	var m := prof.size()
-	for i in k: for j in m - 1: for q in [0, 1, m, 1, m + 1, m]: st.add_index(i * m + j + q)
-	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); var mt := ShaderMaterial.new(); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode cull_disabled, ambient_light_disabled; uniform sampler2DArray tex : source_color, filter_linear_mipmap, repeat_enable; varying float ed; uniform vec2 rng; void vertex(){ ed = min(UV.x - 0.0, rng.y - UV.x) / 0.22; } void fragment(){ vec3 c = texture(tex, vec3(UV, 2.0)).rgb; ALBEDO = c * 0.55; ROUGHNESS = 0.75; EMISSION = c * (0.004 + 0.32 * exp(-ed * 0.16)); }"; mt.shader = sh; mt.set_shader_parameter("tex", load("res://tex/mat_arr.jpg")); mt.set_shader_parameter("rng", Vector2(0, k * 4.0 * .22)); mi.material_override = mt; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
-	tun_mat = mt
+	for m in Bore.build(func(s): return track.frame(s, 1, 1.0), info.tunnel[0] + 1.0, info.tunnel[1] - 1.0, info.tunnel, "MILLBROOK TUNNEL  1874"): add_child(m)
 
 func in_tunnel(s: float) -> float:
 	var r := clampf(minf(s - info.tunnel[0], info.tunnel[1] - s) / 14.0, 0.0, 1.0)
@@ -456,7 +450,7 @@ func set_time(h: float, force := false) -> void:
 	# the visible sky changes smoothly every frame; only its reflection on metal is refreshed now and then
 	RenderingServer.global_shader_parameter_set("g_sky", Vector4(f, lerpf(a[5], b[5], f) * (1.0 - rain * .35), night, az / TAU)); RenderingServer.global_shader_parameter_set("g_over", rain)
 	if force or absf(hour - sky_h) > .08: sky_h = hour; sky_mat.set_shader_parameter("stamp", hour)
-	var fc := {"day": Color(.50, .57, .68), "over": Color(.62, .60, .60), "gold": Color(.78, .55, .40), "dusk": Color(.42, .36, .42)}; var c: Color = fc[a[1]].lerp(fc[b[1]], f); c = c.lerp(Color(.55, .58, .62), rain).lerp(Color(.035, .05, .085), night); env.fog_light_color = c; env.fog_light_energy = lerpf(lerpf(a[5], b[5], f), 1.0, smoothstep(.15, .95, night)); env.fog_density = lerpf(.00040, .0016, rain); env.tonemap_exposure = lerpf(1.0, 1.25, night)
+	var fc := {"day": Color(.50, .57, .68), "over": Color(.62, .60, .60), "gold": Color(.78, .55, .40), "dusk": Color(.42, .36, .42)}; var c: Color = fc[a[1]].lerp(fc[b[1]], f); c = c.lerp(Color(.55, .58, .62), rain).lerp(Color(.035, .05, .085), night); env.fog_light_color = c; env.fog_light_energy = lerpf(lerpf(a[5], b[5], f), 1.0, smoothstep(.15, .95, night)); fogd = lerpf(.00040, .0016, rain); env.tonemap_exposure = lerpf(1.0, 1.25, night)
 	RenderingServer.global_shader_parameter_set("g_night", clampf(night * 1.15, 0, 1)); RenderingServer.global_shader_parameter_set("g_wet", rain); var su := sc * (se * .62); var am := c.lerp(Color(.42, .52, .68), .35 * (1.0 - night)) * lerpf(.62, 2.0, pow(night, .7)) * env.fog_light_energy; RenderingServer.global_shader_parameter_set("g_sun", su); RenderingServer.global_shader_parameter_set("g_amb", am); var gl := am * lerpf(1.62, 2.7, pow(night, .6)); gl.a = 1.0; env.ambient_light_color = gl; env.ambient_light_energy = 1.0; RenderingServer.global_shader_parameter_set("g_sund", to_sun)
 	var dl := lerpf(1.0, .05, night) * lerpf(.45, 1.0, clampf(se / 2.4, 0, 1)); RenderingServer.global_shader_parameter_set("g_room", Vector4(.66 * dl + .60 * (1.0 - dl), .60 * dl + .39 * (1.0 - dl), .50 * dl + .20 * (1.0 - dl), 1.0))
 	var se2 := season(); RenderingServer.global_shader_parameter_set("g_autumn", 1.0 if se2 == 2 else 0.0); RenderingServer.global_shader_parameter_set("g_snow", .85 if se2 == 3 else 0.0)
@@ -465,7 +459,39 @@ func set_quality(q: int) -> void:
 	quality = q; sun.directional_shadow_max_distance = [45.0, 68.0, 150.0][q]; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; env.glow_enabled = q > 1; grass.visible = q > 0; _grass_q(); tick = 0.0
 	again = true; last_cam = Vector3(9e9, 0, 0)
 
+# ---------- inside a tunnel: which one is near, how deep the eye is in it, and its lamps
+var cave := 0.0; var bores: Array = []; var bore: Dictionary = {}; var bore_t := 0.0; var fogd := .0004; var bulbs: Array = []; var blaze := 0.0
+func _bores() -> void:
+	bores.clear(); var add := func(fr: Callable, t: Array):
+		var P := PackedVector3Array(); var n := maxi(2, int((t[1] - t[0]) / 6.0)); for i in n + 1: P.append(fr.call(lerpf(t[0], t[1], float(i) / n)).origin)
+		var a: Transform3D = fr.call(t[0]); var b: Transform3D = fr.call(t[1]); var L := PackedVector3Array(); var s: float = Bore.first_lamp(t[1] - t[0]); while s < t[1] - t[0]: L.append(fr.call(t[0] + s) * Vector3(0, 2.55, Bore.RW - .45)); s += Bore.STEP
+		bores.append({p = P, lamps = L, m0 = Vector4(a.origin.x, a.origin.y, a.origin.z, atan2(a.basis.x.z, a.basis.x.x)), m1 = Vector4(b.origin.x, b.origin.y, b.origin.z, atan2(-b.basis.x.z, -b.basis.x.x))})
+	if routes.has("main"): var M: Track = routes.main.track; add.call(func(s): return M.frame(s, 1, 1.0), routes.main.tunnel)
+	if land: for id in land.lines: for t in land.lines[id].tunnels: add.call(func(s): return land.frame(id, s), t)
+func _in(m: Vector4, p: Vector3) -> float: return (p.x - m.x) * cos(m.w) + (p.z - m.z) * sin(m.w)      # metres behind the mouth
+func _cave(dt: float, cam: Vector3) -> void:
+	bore_t -= dt
+	if bore_t < 0.0:
+		bore_t = .35; if bores.is_empty(): _bores()
+		var best := 900.0; var was := bore; bore = {}
+		for b in bores:
+			for i in range(0, b.p.size(), 8): var d: float = b.p[i].distance_to(cam); if d < best: best = d; bore = b
+		if bore != was: RenderingServer.global_shader_parameter_set("g_m0", bore.get("m0", Vector4(1e7, 1e7, 1e7, 0))); RenderingServer.global_shader_parameter_set("g_m1", bore.get("m1", Vector4(1e7, 1e7, 1e7, 0)))
+	var want := 0.0
+	if not bore.is_empty():
+		var q := INF; var at := Vector3.ZERO; for p in bore.p: var d: float = p.distance_squared_to(cam); if d < q: q = d; at = p
+		if q < 40.0 and cam.y > at.y - 1.5 and cam.y < at.y + 6.3: want = clampf(minf(_in(bore.m0, cam), _in(bore.m1, cam)) / 9.0, 0.0, 1.0)
+	cave = want if absf(want - cave) < .3 else move_toward(cave, want, dt * 3.0)
+	env.fog_density = fogd * (1.0 - cave); env.fog_height_density = .012 * (1.0 - cave)
+	if bulbs.is_empty(): for i in 2: var l := OmniLight3D.new(); l.light_color = Color(1, .62, .30); l.omni_range = 11.0; l.omni_attenuation = 1.1; l.light_energy = 0.0; l.light_specular = .4; l.visible = false; add_child(l); bulbs.append(l)
+	var near := []; if cave > 0.0: for p in bore.lamps: near.append([p.distance_squared_to(cam), p])
+	near.sort_custom(func(a, b): return a[0] < b[0]); for i in 2: bulbs[i].visible = near.size() > i; if near.size() > i: bulbs[i].position = near[i][1]; bulbs[i].light_energy = 1.5 * cave
+func lamp_at(p: Vector3) -> float:        # how brightly the lamps of the tunnel light this place
+	if bore.is_empty(): return 0.0
+	var d := 1e9; for q in bore.lamps: d = minf(d, q.distance_squared_to(p))
+	return 1.0 / (1.0 + d * .05)
 func update(dt: float, cam: Vector3, budget := 2) -> void:
+	_cave(dt, cam)
 	pending = false
 	cam_pos = cam; RenderingServer.global_shader_parameter_set("g_cam", cam); var sp: float = grass.get_meta("sp"); var o := Vector2(roundf(cam.x / sp) * sp, roundf(cam.z / sp) * sp); grass.position = Vector3(o.x, 0, o.y); grass_mat.set_shader_parameter("origin", Vector2.ZERO)
 	for g in signals:

@@ -129,9 +129,9 @@ static func graded(f: Dictionary, x: float, z: float, h: float) -> float:      #
 	var k := clampf((u - f.s0) / 8.0, 0.0, f.p.size() - 1.001); var i := int(k); var st: float = lerpf(f.p[i], f.p[i + 1], k - i); var y := lerpf(f.y0, st, smoothstep(yard_w(u), f.zs - 8.0, v)); var sl := .35 + d * .5
 	return lerpf(clampf(h, y - sl, y + sl), h, smoothstep(45.0, 70.0, d))
 # rivers and railway beds, cut into a grid of heights (n x n points, first at x0,z0)
-func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, c: float, n: int, S: Dictionary) -> void:
+func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, c: float, n: int, S: Dictionary, wet := true) -> void:
 	var x1 := x0 + c * (n - 1); var z1 := z0 + c * (n - 1); var ka := ck(x0, z0); var kb := ck(x1, z1); var seen := {}; var wide := c > 40.0
-	for kj in range(ka.y, kb.y + 1): for ki in range(ka.x, kb.x + 1):
+	if wet: for kj in range(ka.y, kb.y + 1): for ki in range(ka.x, kb.x + 1):
 		for q in rivers.get(Vector2i(ki, kj), []):
 			var hw: float = q[4] * .5; var R := hw + 26.0; if c > 20.0: R = maxf(R, c * .8); hw = maxf(hw, c * .45)
 			var ia := maxi(0, int(ceilf((minf(q[0], q[2]) - R - x0) / c))); var ib := mini(n - 1, int(floorf((maxf(q[0], q[2]) + R - x0) / c))); var ja := maxi(0, int(ceilf((minf(q[1], q[3]) - R - z0) / c))); var jb := mini(n - 1, int(floorf((maxf(q[1], q[3]) + R - z0) / c)))
@@ -140,23 +140,34 @@ func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, 
 				var d := _seg(x0 + i * c, z0 + j * c, q[0], q[1], q[2], q[3]); if d.x > R: continue
 				var y := lerpf(q[5], q[6], d.y); var o := j * n + i; var bed := y - 2.6 + maxf(0.0, d.x - hw * .72) * .40; if bed < h[o]: h[o] = lerpf(bed, h[o], smoothstep(R - 9.0, R, d.x))
 	if wide and c > 100.0: return
-	var bd := PackedFloat32Array(); var by := PackedFloat32Array(); var bw := PackedFloat32Array(); var any := false
+	var bd := PackedFloat32Array(); var by := PackedFloat32Array(); var bw := PackedFloat32Array(); var any := false; var cd := PackedFloat32Array(); var cy := PackedFloat32Array(); var cl := PackedFloat32Array(); var hill := false
 	for kj in range(ka.y, kb.y + 1): for ki in range(ka.x, kb.x + 1):
 		for q in S.rails.get(Vector2i(ki, kj), []):
 			if seen.has(q): continue
-			seen[q] = 1; var L: Dictionary = S.lines[q[0]]; var P: PackedFloat32Array = L.P; var a: int = q[1]; var b := mini(a + 8, L.n - 1); var ax := P[a * 3]; var az := P[a * 3 + 2]; var ay := P[a * 3 + 1]; var bx := P[b * 3]; var bz := P[b * 3 + 2]; var yb := P[b * 3 + 1]; var s := a * 2.0; var skip := false
-			for t in L.tunnels: if s > t[0] - 2.0 and s + 16.0 < t[1] + 2.0: skip = true
+			seen[q] = 1; var L: Dictionary = S.lines[q[0]]; var P: PackedFloat32Array = L.P; var a: int = q[1]; var b := mini(a + 8, L.n - 1); var s := a * 2.0; var se := b * 2.0; var parts := []; var at := s; var skip := false      # the piece of line, cut exactly where a tunnel begins or ends
+			for t in L.tunnels:
+				if t[1] <= s or t[0] >= se: continue
+				if t[0] > at: parts.append([at, t[0], INF, INF])
+				parts.append([maxf(at, t[0]), minf(se, t[1]), t[0], t[1]]); at = minf(se, t[1])
+			if at < se: parts.append([at, se, INF, INF])
 			for t in L.bridges: if s > t[0] - 2.0 and s + 16.0 < t[1] + 2.0: skip = true
-			if skip: continue
-			var wd: float = L.w[a]; var R := 7.0 * wd + 58.0
-			var ia := maxi(0, int(ceilf((minf(ax, bx) - R - x0) / c))); var ib := mini(n - 1, int(floorf((maxf(ax, bx) + R - x0) / c))); var ja := maxi(0, int(ceilf((minf(az, bz) - R - z0) / c))); var jb := mini(n - 1, int(floorf((maxf(az, bz) + R - z0) / c)))
-			if ia > ib or ja > jb: continue
-			if not any: any = true; bd.resize(n * n); bd.fill(1e9); by.resize(n * n); bw.resize(n * n)
-			for j in range(ja, jb + 1): for i in range(ia, ib + 1):
-				var d := _seg(x0 + i * c, z0 + j * c, ax, az, bx, bz); var o := j * n + i
-				if d.x < bd[o]: bd[o] = d.x; by[o] = lerpf(ay, yb, d.y) - .75; bw[o] = lerpf(wd, L.w[b], d.y)
+			for k in parts:
+				var tn: bool = k[2] != INF; if skip and not tn: continue
+				var A := _pt(L, k[0]); var B := _pt(L, k[1]); var wd: float = L.w[a]; var R := 36.0 if tn else 7.0 * wd + 58.0
+				var ia := maxi(0, int(ceilf((minf(A.x, B.x) - R - x0) / c))); var ib := mini(n - 1, int(floorf((maxf(A.x, B.x) + R - x0) / c))); var ja := maxi(0, int(ceilf((minf(A.z, B.z) - R - z0) / c))); var jb := mini(n - 1, int(floorf((maxf(A.z, B.z) + R - z0) / c)))
+				if ia > ib or ja > jb: continue
+				if not any: any = true; bd.resize(n * n); bd.fill(1e9); by.resize(n * n); bw.resize(n * n)
+				if tn and not hill: hill = true; cd.resize(n * n); cd.fill(1e9); cy.resize(n * n); cl.resize(n * n)
+				for j in range(ja, jb + 1): for i in range(ia, ib + 1):
+					var d := _seg(x0 + i * c, z0 + j * c, A.x, A.z, B.x, B.z); var o := j * n + i
+					if tn:
+						if d.x < cd[o]: cd[o] = d.x; cy[o] = lerpf(A.y, B.y, d.y); var u: float = lerpf(k[0], k[1], d.y); cl[o] = minf(u - k[2], k[3] - u)
+					elif d.x < bd[o]: bd[o] = d.x; by[o] = lerpf(A.y, B.y, d.y) - .75; bw[o] = lerpf(wd, L.w[b], d.y)
 	if any:
 		for o in n * n:
+			if hill and cd[o] < bd[o]:      # over a tunnel: always enough ground above the lining, rising gently behind the top of the portal
+				var lat := maxf(0.0, cd[o] - 9.5); if cd[o] < 36.0: h[o] = clampf(h[o], cy[o] + 9.0 - lat * .6, cy[o] + 9.2 + maxf(0.0, cl[o] - 3.0) * .9 + lat * .62)
+				continue
 			var d := bd[o]; if d > 90.0: continue
 			var w0 := 7.0 * bw[o]; var y := by[o]
 			if d <= w0: h[o] = y; yard[o] = 255 if d < 3.6 else (int(lerpf(105.0, 215.0, clampf((bw[o] - 1.0) / 2.0, 0.0, 1.0) * clampf(1.6 - d / 16.0, 0.0, 1.0))))
@@ -170,7 +181,7 @@ func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, 
 			if got.has(f.id): continue
 			got[f.id] = 1
 			for j in n: for i in n:
-				var o := j * n + i; if any and bd[o] <= 7.0 * bw[o]: continue
+				var o := j * n + i; if any and bd[o] <= 7.0 * bw[o] or hill and cd[o] < minf(bd[o], 14.0): continue
 				h[o] = graded(f, x0 + i * c, z0 + j * c, h[o])
 	var pw := PackedFloat32Array(); var py := PackedFloat32Array(); var pd := PackedFloat32Array(); var done_ := {}
 	for kj in range(ka.y, kb.y + 1): for ki in range(ka.x, kb.x + 1):
@@ -183,6 +194,20 @@ func _carve(h: PackedFloat32Array, yard: PackedByteArray, x0: float, z0: float, 
 				var d: float = Towns.pad_d(q, x0 + i * c, z0 + j * c); if d > 10.0: continue
 				var o := j * n + i; var w := pow(d + .3, -4.0); pw[o] += w; py[o] += w * q[3]; pd[o] = minf(pd[o], d); if d < 1.2: yard[o] = maxi(yard[o], 150 if q.size() > 5 else 155)
 	for o in pw.size(): if pd[o] < 10.0: h[o] = lerpf(py[o] / pw[o], h[o], smoothstep(1.0, 10.0, pd[o]))
+
+func dig(P: PackedFloat32Array, tunnels: Array, bridges: Array, hts: PackedFloat32Array, N: int) -> void:      # cut a railway into the one fixed piece of ground of the home valley, the same way as everywhere else
+	var L := {P = P, n = P.size() / 3, tunnels = tunnels, bridges = bridges, w = PackedFloat32Array()}; L.w.resize(L.n); L.w.fill(1.0); var R := {}; var B := {}
+	for i in range(0, L.n - 1, 8):
+		var x := P[i * 3]; var z := P[i * 3 + 2]; if absf(x) > 2160.0 or absf(z) > 2160.0: continue
+		var a := ck(x - 110, z - 110); var b := ck(x + 110, z + 110); for j in range(a.y, b.y + 1): for k in range(a.x, b.x + 1): var c := Vector2i(k, j); if not R.has(c): R[c] = []
+		for j in range(a.y, b.y + 1): for k in range(a.x, b.x + 1): R[Vector2i(k, j)].append(["cut", i])
+		for dz in [-90, 0, 90]: for dx in [-90, 0, 90]: var bx := int(floorf((x + dx + 2048.0) / 128.0)); var bz := int(floorf((z + dz + 2048.0) / 128.0)); if bx >= 0 and bz >= 0 and bx < 32 and bz < 32: B[Vector2i(bx, bz)] = 1
+	var S := {rails = R, lines = {"cut": L}, pads = {}, flats = {}}
+	for b in B:
+		var h := PackedFloat32Array(); h.resize(33 * 33); var y := PackedByteArray(); y.resize(33 * 33); for j in 33: for i in 33: h[j * 33 + i] = hts[mini(b.y * 32 + j, N - 1) * N + mini(b.x * 32 + i, N - 1)]
+		_carve(h, y, b.x * 128.0 - 2048.0, b.y * 128.0 - 2048.0, 4.0, 33, S, false)
+		for j in 32: for i in 32: hts[(b.y * 32 + j) * N + b.x * 32 + i] = h[j * 33 + i]
+	himg = null; gkey = Vector2i(99999, 0)
 
 # ---------- pieces of ground (made in a thread)
 func _index(n: int) -> PackedInt32Array:

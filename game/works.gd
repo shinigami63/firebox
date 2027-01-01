@@ -1,6 +1,7 @@
 extends Node3D
 # Tunnels and timber trestles on every line outside the old valley works, built as you come near.
 const Kit = preload("res://game/kit.gd")
+const Bore = preload("res://game/bore.gd")
 var world
 var live := {}
 var tick := 0.0
@@ -24,21 +25,13 @@ func drop(id: String) -> void:
 	for k in live.keys(): if k[0] == id: live.erase(k)
 func _show(st: SurfaceTool, far: float) -> MeshInstance3D: var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = Kit.outer; m.visibility_range_end = far; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; add_child(m); return m
 func _tube(id: String, a: float, b: float, w: Array) -> Array:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var k := maxi(2, int((b - a) / 5.0)); var seg := 14; var prof := [Vector2(2.72, -.75)]; for i in seg + 1: prof.append(Vector2(cos(PI * i / seg) * 2.72, 3.1 + sin(PI * i / seg) * 2.86))
-	prof.append(Vector2(-2.72, -.75)); st.set_color(Color(.55, 14.5 / 32.0, 0)); var a1: float = a + (1.0 if a == w[0] else 0.0); var b1: float = b - (1.0 if b == w[1] else 0.0)
-	for i in k + 1:
-		var t: Transform3D = world.land.frame(id, a1 + (b1 - a1) * i / k)
-		var v := 0.0
-		for j in prof.size():
-			var q: Vector2 = prof[j]; if j > 0: v += q.distance_to(prof[j - 1])
-			var n: Vector2 = (Vector2(0, 2.4) - q).normalized(); st.set_normal(t.basis * Vector3(0, n.y, n.x)); st.set_uv(Vector2((a1 + (b1 - a1) * i / k - w[0]) * .22, v * .22)); st.add_vertex(t * Vector3(0, q.y, q.x))
-	var m := prof.size(); for i in k: for j in m - 1: var o := i * m + j; for q in [o, o + m, o + 1, o + 1, o + m, o + m + 1]: st.add_index(q)
-	var out := [_show(st, 900.0)]; var mt: ShaderMaterial = world.tun_mat.duplicate(); mt.set_shader_parameter("rng", Vector2(0, (w[1] - w[0]) * .22)); out[0].material_override = mt; out[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for e in [[a == w[0], a, 1.0], [b == w[1], b, -1.0]]:
-		if not e[0]: continue
-		var t: Transform3D = world._level(world.land.frame(id, e[1])); if e[2] < 0: t.basis = Basis(-t.basis.x, Vector3.UP, -t.basis.z)
-		var p := Kit.model("portal"); p.transform = t; add_child(p); out.append(p); for g in p.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = 1100.0
+	var L: Dictionary = world.land.lines[id]; var nm: String = Bore_name(id, w); var out: Array = Bore.build(func(s): return world.land.frame(id, s), a + (1.0 if a == w[0] else 0.0), b - (1.0 if b == w[1] else 0.0), w, nm); for m in out: add_child(m)
 	return out
+func Bore_name(id: String, w: Array) -> String:      # your own carry your name, the old ones the place they lead to
+	var L: Dictionary = world.land.lines[id]; var yr: int = 1871 + absi(hash(id + str(int(w[0])))) % 11
+	if not id in ["south", "north", "east"]: return "%s TUNNEL" % String(world.get_meta("me", "HARLAN")).to_upper()
+	var nn := ""; var best := 1e9; for q in L.stops: var d: float = absf(float(q.s) - (w[0] + w[1]) * .5); if d < best: best = d; nn = String(q.get("name", "")) if q.has("name") else String(world.towns.T.get(q.id, {}).get("name", ""))
+	return ("%s TUNNEL  %d" % [nn.to_upper(), yr]).strip_edges()
 func _box(st: SurfaceTool, a: Vector3, b: Vector3, w: float, h: float, up := Vector3.UP) -> void:       # a beam from a to b
 	var x := (b - a).normalized(); var z := x.cross(up).normalized() if absf(x.dot(up)) < .98 else x.cross(Vector3.RIGHT).normalized(); var y := z.cross(x)
 	for f in [[y, z, h, w], [-y, -z, h, w], [z, -y, w, h], [-z, y, w, h]]:

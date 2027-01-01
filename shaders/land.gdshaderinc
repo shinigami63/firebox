@@ -7,7 +7,7 @@ varying vec3 wp; varying vec3 wn;
 void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
 void fragment(){
 #ifdef PORTAL
-	for(int i = 0; i < 4; i++){ vec3 d = wp - portal[i].xyz; vec2 f = vec2(cos(portal[i].w), sin(portal[i].w)); float al = dot(d.xz, f); float la = abs(dot(d.xz, vec2(-f.y, f.x))); if(al > -1.5 && al < 14.0 && la < 8.8 && d.y > -1.2 && d.y < 9.4) discard; }
+	for(int i = 0; i < 4; i++){ vec3 d = wp - portal[i].xyz; vec2 f = vec2(cos(portal[i].w), sin(portal[i].w)); float al = dot(d.xz, f); float la = abs(dot(d.xz, vec2(-f.y, f.x))); if(al > -6.5 && al < 14.0 && la < 9.0 && d.y > -0.66 && d.y < 9.0) discard; }
 #endif
 	vec3 N = normalize(wn); float forest = COLOR.r, yard = COLOR.g, rock = COLOR.b, desert = COLOR.a, plains = UV.x, mount = UV.y;
 	float dist = length(CAMERA_POSITION_WORLD - wp); float far = smoothstep(60.0, 420.0, dist); float vfar = smoothstep(700.0, 1500.0, dist);
@@ -22,6 +22,7 @@ void fragment(){
 	if(forest > 0.02){ vec3 f = texture(tex, vec3(wp.xz * 0.19, 1.0)).rgb;  c = mix(c, mix(f, grass * 0.55, 0.45) * (1.0 - 0.45 * far), smoothstep(0.1, 0.7, forest) * 0.9); if(vfar > 0.01) c = mix(c, vec3(0.030, 0.052, 0.024) * (0.55 + 2.6 * texture(tex, vec3(wp.xz * 0.021, 1.0)).g), smoothstep(0.15, 0.6, forest) * vfar * 0.95); }
 	float yd = yard * mix(0.75, 1.0, smoothstep(0.10, 0.20, mac)); if(yd > 0.02){ vec3 g = texture(tex, vec3(wp.xz * 0.35, 3.0)).rgb * 0.75; vec3 e = dot(mix(d1, g * 1.33, 0.55), vec3(0.34)) * vec3(1.78, 1.34, 0.92); c = mix(c, mix(e, g, smoothstep(0.62, 0.95, yard)), smoothstep(0.16, 0.6, yd + (a.g - 0.12) * 1.2)); }
 	float rk = smoothstep(0.25, 0.7, rock + (a.r - 0.1) * 0.8);
+	vec3 ng = normalize(cross(dFdy(wp), dFdx(wp))); ng *= sign(ng.y + 0.0001); rk = max(rk, smoothstep(0.34, 0.52, 1.0 - ng.y + (a.r - 0.1) * 0.6));      // cut so steep that no grass holds
 	if(rk > 0.01){ vec2 ru = abs(N.x) > abs(N.z) ? wp.zy : wp.xy; vec3 r1 = texture(tex, vec3(ru * 0.085, 2.0)).rgb; vec3 r2 = texture(tex, vec3(ru * 0.016, 2.0)).rgb; vec3 r3 = texture(tex, vec3(ru * 0.0047, 2.0)).rgb; float cr = pow(r2.g / 0.14, 1.5) * pow(r3.g / 0.14, 1.2);
 		vec3 rc = mix(r1, vec3(0.15, 0.135, 0.12), far * 0.7) * mix(0.8 + r2 * 1.6, vec3(cr), 0.35 + 0.5 * far); float st = 0.78 + 0.34 * sin(wp.y * 0.55 + mac * 18.0) * sin(wp.y * 0.21 + 1.3); rc = mix(rc, vec3(dot(rc, vec3(0.34))) * vec3(2.5, 1.12, 0.62) * st * 1.1, ds);
 		c = mix(c, rc, rk); vec3 rn = mix(texture(nrock, ru * 0.085).xyz, texture(nrock, ru * 0.016).xyz, 0.3 + 0.6 * far) * 2.0 - 1.0; dn = mix(dn, rn, rk); ns = mix(ns, 1.1, rk); rough = mix(rough, 0.82, rk); }
