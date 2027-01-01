@@ -380,10 +380,10 @@ func _behind(eyes: Transform3D, dt: float, snap: bool) -> Transform3D:
 	eye_p = Vector3(p.x, lerpf(eye_p.y, p.y, 1.0 - exp(-dt * 9.0)), p.z); var pit := clampf(pitch, -1.0, .62); var b := Basis(Vector3.UP, base.basis.get_euler().y + yaw) * Basis(Vector3.RIGHT, pit - (.10 if not close else .04)); var head := eye_p + Vector3(0, hh - (.16 if close else .10), 0)
 	var side := (.40 if close else .30) if not riding else (.5 if close else 0.0); var back := (1.15 if close else 2.75) if not riding else (2.9 if close else 5.0); if room: back = minf(back, 2.1)
 	_cam_near(head); var s := 0.0
-	for i in 4:      # out to the side first, as far as the wall allows
-		var q := side * (i + 1) / 4.0; if not _clear(head + b.x * (q + .14)): break
+	for i in 2:      # out to the side first, as far as the wall allows
+		var q := side * (i + 1) / 2.0; if not _clear(head + b.x * (q + .14)): break
 		s = q
-	var o := head + b.x * s; var far_ := back; var n := int(ceil(back / .16))
+	var o := head + b.x * s; var far_ := back; var n := int(ceil(back / .25))
 	for i in n: if not _clear(o + b.z * (back * (i + 1) / n + .16)): far_ = maxf(0.0, back * i / n - .04); break
 	dist = far_ if snap or dist > 50.0 or far_ < dist else lerpf(dist, far_, 1.0 - exp(-dt * 3.2)); var t := Transform3D(b, o + b.z * dist)
 	if dist < .45: t = Transform3D(eyes.basis, eyes.origin.lerp(t.origin, dist / .45 * .5))

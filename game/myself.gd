@@ -93,8 +93,11 @@ func _walk_feet(dt: float) -> void:
 		var w: Vector3 = F.pos; var y: float = F.yaw; var up := 0.0
 		if F.up:
 			var q: float = F.q; var e := q * q * (3.0 - 2.0 * q); w = F.from.lerp(F.to, e); var hi: float = F.to.y - F.from.y; w.y = F.from.y + hi * (smoothstep(.05, .55, q) if hi > 0.0 else smoothstep(.45, .97, q)); up = pow(sin(pow(q, .82) * PI), 1.0) * (lerpf(.045, .05, k) if moving else .05) + run * .24 * sin(pow(q, .72) * PI) * (1.0 - .35 * q) + (.06 * sin(q * PI) if absf(hi) > .08 else 0.0); y = lerp_angle(F.fy, ty, smoothstep(0.0, .8, q)); F.yaw = y if q >= 1.0 else F.yaw
-		elif absf(angle_difference(y, rotation.y)) > .8: F.yaw = lerp_angle(y, ty, minf(1.0, dt * 6.0)); y = F.yaw
-		var ry := angle_difference(rotation.y, y); var o2: Vector3 = Basis(Vector3.UP, y) * roll(F.pitch, i); var a: Vector3 = Basis(Vector3.UP, -rotation.y) * (w + o2 + Vector3(0, up, 0) - P); loc[i] = a; lyaw[i] = ry; lpit[i] = F.pitch; lknee[i] = ry * .6 + s * .03
+		elif absf(angle_difference(y, rotation.y)) > .8:      # turned further than an ankle goes: he pivots on the ball of the foot
+			F.yaw = lerp_angle(y, ty, minf(1.0, dt * 6.0)); var bl := Vector3(0, 0, .125 * LL / .86); F.pos += Basis(Vector3.UP, y) * bl - Basis(Vector3.UP, F.yaw) * bl; w = F.pos; y = F.yaw
+		var ry := angle_difference(rotation.y, y); var o2: Vector3 = Basis(Vector3.UP, y) * roll(F.pitch, i); var a: Vector3 = Basis(Vector3.UP, -rotation.y) * (w + o2 + Vector3(0, up, 0) - P); if not F.up and Vector2(a.x - s * lg[i].x, a.z).length() > LL * .78:      # out of reach: lift it now
+			F.up = true; F.q = .12; F.from = F.pos; F.fy = F.yaw; F.to = _floor(home(i))
+		loc[i] = a; lyaw[i] = ry; lpit[i] = F.pitch; lknee[i] = ry * .6 + s * .03
 func _air_feet(dt: float) -> void:       # off the ground: one knee up, the other leg trailing, then both reach for the ground
 	air_t += dt; last_p = global_position; var f := clampf(-vy / 3.2, 0.0, 1.0); var k := minf(1.0, dt * (11.0 if air_t < .25 else 8.0)); var go := clampf(sp / 2.5, .15, 1.0)
 	for i in 2:
@@ -105,10 +108,9 @@ func land() -> void:
 		var w: Vector3 = global_position + Basis(Vector3.UP, rotation.y) * Vector3(loc[i].x, 0, loc[i].z); fe[i].pos = _floor(w); fe[i].yaw = rotation.y + lyaw[i]; fe[i].up = false; fe[i].pitch = lpit[i] * .5
 	last_p = global_position; if sp > .6: ph = .06; moving = true
 func _climb_feet(dt: float) -> void:     # hands on the edge, one knee up on it, and the other leg after
-	var t: float = climb.t; var hgt: float = climb.h; last_p = global_position; var inv := global_transform.affine_inverse(); var ed: Vector3 = inv * climb.edge; var top: Vector3 = inv * (climb.edge + climb.n * .20); var k := minf(1.0, dt * 13.0)
-	var a := Vector3(.11, ak, -.05).lerp(Vector3(.12, top.y + ak + .02, top.z + .02), smoothstep(.10, .48, t)); a.y += sin(clampf((t - .10) / .38, 0, 1) * PI) * .14
-	var b := Vector3(-.11, minf(ak, ak), -.10).lerp(Vector3(-.10, top.y + ak, top.z - .02), smoothstep(.55, .98, t)); b.y += sin(clampf((t - .55) / .43, 0, 1) * PI) * .16
-	if t < .55: b.y = maxf(-.02, inv.origin.y * 0.0 + (inv * Vector3(global_position.x, climb.y0, global_position.z)).y) + ak + .05 * smoothstep(.2, .5, t)
+	var t: float = climb.t; var hgt: float = climb.h; last_p = global_position; var inv := global_transform.affine_inverse(); var ed: Vector3 = inv * climb.edge; var top: Vector3 = inv * (climb.edge + climb.n * .20); var k := minf(1.0, dt * 24.0)
+	var low: float = (inv * Vector3(global_position.x, climb.y0, global_position.z)).y + ak; var z0: float = minf(ed.z - .26, -.02); var a := Vector3(.12, lerpf(low, top.y + ak + .07 * (1.0 - smoothstep(.40, .5, t)), smoothstep(.04, .30, t)), lerpf(z0, top.z + .04, smoothstep(.22, .44, t)))
+	var b := Vector3(-.11, lerpf(low, top.y + ak + .10 * (1.0 - smoothstep(.86, 1.0, t)), smoothstep(.38, .66, t)), lerpf(z0 - .04, top.z - .0, smoothstep(.62, .92, t)))
 	loc[0] = loc[0].lerp(a, k); loc[1] = loc[1].lerp(b, k); lpit[0] = lerpf(lpit[0], 0.0, k); lpit[1] = lerpf(lpit[1], -.7 * (1.0 - smoothstep(.7, 1.0, t)), k); lyaw[0] = lerpf(lyaw[0], .1, k); lyaw[1] = lerpf(lyaw[1], -.1, k); lknee[0] = .12; lknee[1] = -.05
 func _leg(i: int, HP: Transform3D) -> void:
 	var A: Dictionary = lg[i]; var S: Vector3 = HP * A.o; var to: Vector3 = loc[i] - S; var d := clampf(to.length(), absf(A.l1 - A.l2) + .03, (A.l1 + A.l2) * .9992); var n := to.normalized(); var ky: float = lknee[i]; var po := Vector3(sin(ky), .0, cos(ky)); if n.y > -.5: po = Vector3(sin(ky), .55, cos(ky) * .8).normalized()
