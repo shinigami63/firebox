@@ -1,0 +1,13 @@
+# 1798783068
+plat | test_body | platform climb | 
+street | test_body | street porch | 
+hall | test_body | hall talk | 
+sal | test_body | saloon hotel | 
+horse | test_body | horse | 
+cab | test_body | cab page | 
+horsew | test_body | horse | nora
+strips | test_me | idle climb steps eat drink wash sleep sit turn runstop | hero
+nora | test_me | walk run runstop idle climb jump eat sleep | nora
+samuel | test_me | walk run start back eat wash | samuel
+lady | test_me | walk brisk run turn sit drink | lady
+stan | test_me | walk front behind run runfront arc | stan
