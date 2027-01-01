@@ -46,7 +46,7 @@ void fragment(){
 	c = mix(c, vec3(0.60, 0.65, 0.73), sn); r = mix(r, 0.9, sn);
 	r = mix(r, r * 0.45, g_wet * 0.8 * step(0.0, upn));
 	if(bump > 0.0 && VERTEX.z > -22.0){ vec3 dpx = dFdx(VERTEX), dpy = dFdy(VERTEX); float hx = dFdx(bump), hy = dFdy(bump); vec3 r1 = cross(dpy, NORMAL), r2 = cross(NORMAL, dpx); float det = dot(dpx, r1); vec3 gr = sign(det) * (hx * r1 + hy * r2); float k = (id == 5 || id == 15 ? 0.012 : 0.035) * clamp(1.0 - length(VERTEX) / 22.0, 0.0, 1.0); NORMAL = normalize(abs(det) * NORMAL - k * gr); }
-	ALBEDO = c * mix(0.62, 1.0, ao); ROUGHNESS = r; AO = ao * amb * mix(0.66, 1.0, upn * 0.5 + 0.5); AO_LIGHT_AFFECT = 0.25 * step(0.9, amb); SPECULAR = (id == 0 || id == 4 || id == 1 ? 0.2 : 0.5) * mix(0.25, 1.0, amb);
+	ALBEDO = c * mix(0.62, 1.0, ao); ROUGHNESS = r; AO = ao * amb * mix(0.66, 1.0, upn * 0.5 + 0.5); AO_LIGHT_AFFECT = 0.25 * step(0.9, amb); SPECULAR = (id == 0 || id == 4 || id == 1 ? 0.2 : (id > 23 ? 0.12 : 0.5)) * mix(0.25, 1.0, amb);
 	vec3 e = vec3(0.0);
 	if(id == 6){ e = vec3(1.0, 0.55, 0.2) * lit * g_night * 1.6; METALLIC = 0.0; }
 	if(id == 19){ e = vec3(1.0, 0.66, 0.32) * (0.25 + 3.2 * g_night); }
