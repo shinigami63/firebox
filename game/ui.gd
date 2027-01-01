@@ -158,6 +158,7 @@ func _jobs() -> void:
 		a.add_child(lab(("Too heavy for this engine right now. You will need the helper engine." if hard else game.st.why(j.g, j.to)), 19, D.EMBER if hard else Color(D.CREAM, .5)))
 		if solo == "clerk" and not no and not j.get("contract", false): var hg := btn("Asked" if j.get("asked", false) else "Ask for more", func(): game.haggle(j), false, not j.get("asked", false)); hg.add_theme_font_size_override("font_size", 19); hg.custom_minimum_size = Vector2(118, 58); h.add_child(hg)
 		var b := btn(money(j.pay), func(): game.accept(j), true, not no); b.custom_minimum_size = Vector2(130, 74); b.add_theme_font_size_override("font_size", 28); h.add_child(b)
+	if game.foot.on: body.add_child(game.home.slim("A bunk in the crew room", "For the crews, at every station. Hard, but out of the rain. You wake at %s." % game.home.wake(game.home.night()), "$0.15", func(): game.home.bunk(), d.cash >= .15))
 	var w := hb(10); body.add_child(w); w.add_child(btn("Wait for new jobs (6 hours)", func(): game.wait_jobs())); if d.own: w.add_child(btn("Fill coal and water  " + money(game.fill_cost()), func(): game.fill_up(), false, game.fill_cost() > 1))
 func _trains() -> void:
 	var d: Dictionary = game.st.d; if not d.own: body.add_child(wrapl(lab("You need your own company first. Then you can buy more engines and put other drivers on them.", 22, D.DIM))); return

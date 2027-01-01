@@ -46,7 +46,7 @@ func begin_life() -> void:
 	else: life.D = d.life; life.mend()
 func fresh() -> void:
 	d = {v = 1, cash = 600.0, loan = 2400.0, credit = 3900.0, day = 1, hour = 7.6, at = "millbrook", rep = 10.0, parts = {"boiler": .80, "pipes": .64, "valves": .68, "bearings": .72, "wheels": .82, "brakes": .80}, oil = .7, own = true, insured = false, tom_back = 0, loadkm = 0.0, coal = 2400.0, water = 8500.0, sand = 1.0, ups = [], coaches = 0, cars = {"third": 0, "second": 0, "first": 0}, fares = {"third": 1.0, "second": 1.0, "first": 1.0}, trust = 50.0, fireman = false, livery = 0, market = {}, trips = 0, km = 0.0, earned = 0.0, tut = 0, said = {}, log = [], job = null, jobs = [], contract = null, offer = null, met = {}, last_done = "", fleet = [], crew = [], looking = [], looked = 0, couple = -1, news = [], hist = [], quality = 1, stats = {best = 0.0}}
-	d.merge({life = {}, me = {f = "Jack", l = "Harlan", s = "m", b = 1.0 - 21.0 * 4.8, model = "hero", rest = .9, hp = 1.0, mood = .7, sp = "", kids = [], home = "", ate = 1, away = 0, son = true}, bag = {}, houses = {}, staff = [], book = [], horse = null, father = null, lines = [], stakes = [], biz = {}, stock = {}}, true)
+	d.merge({life = {}, me = {f = "Jack", l = "Harlan", s = "m", b = 1.0 - 21.0 * 4.8, model = "hero", rest = .9, hp = 1.0, mood = .7, sp = "", kids = [], home = "", ate = 1, away = 0, son = true, food = .78, clean = .7, starve = 0.0, coat = false, sk = {}}, grub = [["bread", 1, 1], ["apple", 2, 1]], cot = {}, bag = {}, houses = {}, staff = [], book = [], horse = null, father = null, lines = [], stakes = [], biz = {}, stock = {}}, true)
 	for g in GOODS: d.market[g] = {"millbrook": 1.0, "pinegate": 1.0, "highcrag": 1.0} if not GOODS[g].from.is_empty() else {}
 func has_save() -> bool: return FileAccess.file_exists(path)
 func load_() -> bool:
@@ -196,8 +196,7 @@ func _lives() -> void:                   # one day for everybody, and for your o
 	if d.horse != null and not d.horse.own:
 		if d.cash >= 2.0: money(-2.0, "Horse hire")
 		else: d.horse = null; note("The stable took the hired horse back.")
-	if int(m.ate) < int(d.day) - 1: m.hp = maxf(.15, m.hp - .10); m.mood = maxf(0, m.mood - .08)
-	else: m.hp = minf(1.0, m.hp + .02)
+	if d.get("cot") is Dictionary and d.cot.get("mine", false) and not d.cot.get("own", false) and int(d.day) % 7 == 0: charge(.5, "Rent for the cottage")
 	for id in life.D.p: var p: Dictionary = life.D.p[id]; if p.met and p.sp != "me" and not "me" in p.par: p.u = lerpf(p.u, 0.0, .008)
 	if m.sp != "" and P(m.sp).is_empty(): d.book.append([int(d.day), "lost", "You lost the one you married.", ""]); m.sp = ""; m.mood = .1
 	if m.sp != "":

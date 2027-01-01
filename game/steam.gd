@@ -34,6 +34,7 @@ var condition: float:
 		for k in parts: a += parts[k]; lo = minf(lo, parts[k])
 		return a / 6.0 * .75 + lo * .25
 var care := 1.0
+var thrift := 1.0           # a good fireman burns less for the same steam
 func wear(k: String, a: float) -> void: parts[k] = clampf(parts[k] - a * care, .03, 1.0)
 func wear_all(a: float) -> void: for k in parts: wear(k, a)
 func brake_power() -> float: return brake_k * lerpf(.42, 1.0, parts.brakes)
@@ -94,7 +95,7 @@ func step(dt: float, v: float, wet: float, frozen := 0.0) -> void:
 	var depth := clampf(fire / 190.0, 0.0, 1.0) * (1.0 - clampf((fire + fresh - 330.0) / 160.0, 0.0, 0.7))
 	burn = 0.25 * grate * big * depth * draft / 1.15 * (0.55 + 0.45 * heat)
 	if plug_blown: burn = 0.0; fire = maxf(0.0, fire - 14.0 * dt)
-	fire = maxf(0.0, fire - burn * dt)
+	fire = maxf(0.0, fire - burn * thrift * dt)
 	var tgt := clampf(depth * (0.45 + 0.6 * draft) - fresh * 0.0022 - door * 0.10, 0.0, 1.0)
 	heat = move_toward(heat, tgt, dt * 0.035)
 	# --- boiler: coal heat to steam, pressure from the energy balance
