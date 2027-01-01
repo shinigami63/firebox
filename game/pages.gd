@@ -237,8 +237,8 @@ func hotel(nm: String) -> void:
 	if game.foot.pos.length() > 700.0: offer("The mail coach back to your train", "%s, %d km." % [game.station(st().d.at).name, int(game.foot.pos.length() / 1000.0)], "$2", func(): if pay(2.0, "Mail coach"): coach())
 	var id: String = game.foot.tf.host_of(game.foot.here(), game.foot.under[3]); if game.foot.tf.nodes.has(id): offer("Talk to %s" % (life().full(P(id)) if P(id).met else "the keeper"), "Behind the desk, and never far from it.", "Talk", func(): game.foot.with = id; game.foot.ease = 0.0; meet(id))
 func room(nm: String) -> void: var p: Dictionary = game.home.place("hotel", {name = nm}); await game.home.rest(p, game.home.night())
-func dine(nm: String) -> void: await game.needs.act("eat", Transform3D(Basis(), game.foot.wp()), 2.5, func(): game._pass(.8); game.needs.fill(.9, .09, .05)); game.sound.ui("cutlery2", -10.0); hotel(nm)
-func bath(nm: String) -> void: await game.needs.act("wash", Transform3D(Basis(), game.foot.wp()), 2.5, func(): game._pass(.5); me().clean = 1.0; game.needs.up("mood", .08); game.needs.up("rest", .03)); hotel(nm)
+func dine(nm: String) -> void: await game.needs.act("eat", Transform3D(Basis(), game.foot.wp()), 2.5, func(): game._pass(.8); game.needs.fill(.9, .09, .05)); game.sound.ui("cutlery2", -10.0); game.needs.then(func(): hotel(nm))
+func bath(nm: String) -> void: await game.needs.act("wash", Transform3D(Basis(), game.foot.wp()), 2.5, func(): game._pass(.5); me().clean = 1.0; game.needs.up("mood", .08); game.needs.up("rest", .03)); game.needs.then(func(): hotel(nm))
 func coach() -> void: ui.close(); game._fade(func(): game._pass(game.foot.pos.length() / 9000.0); game.foot._tie_up() if game.foot.horse else null; game.foot.pos = Vector2(game.foot.cab_point().x, 6.0); game.foot.gy = game.foot.floor_at(game.foot.pos)[0]; game.world.update(1.0, game.foot.wp(), 9999))
 func house(t: String, q: Dictionary) -> void:
 	if q.is_empty(): shut(); return

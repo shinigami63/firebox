@@ -86,7 +86,7 @@ func hours(h: float) -> void:
 	var want: float = .62 + float(at.get("comfort", 0)) * .025 + (.08 if at.get("kind", "") in ["cot", "house"] else 0.0) + (.14 if at.get("kind", "") == "saloon" else 0.0) + (.06 if m.get("sp", "") != "" and int(m.get("away", 0)) == 0 else 0.0) - (.30 if f < .12 else 0.0) - (.18 if m.rest < .15 else 0.0) - (.20 if ill() else 0.0) - (.10 if m.clean < .15 else 0.0)
 	m.mood = clampf(lerpf(m.mood, clampf(want, 0.0, 1.0), 1.0 - exp(-h * .04)), 0.0, 1.0)
 	if not asleep: _warn(m, c)
-	if m.hp < .06 and game.mode == "foot" and not game.modal and not asleep: collapse()
+	if m.hp < .06 and game.mode == "foot" and not game.modal and not asleep and game.foot.with == "" and not game.fade.visible: collapse()
 func _warn(m: Dictionary, c: bool) -> void:
 	var S := {"food": 4 if m.starve > 20.0 else (3 if m.food <= 0.0 else (2 if m.food < .13 else (1 if m.food < .30 else 0))), "rest": 2 if m.rest < .12 else (1 if m.rest < .28 else 0), "hp": 2 if m.hp < .18 else (1 if m.hp < .35 else 0), "mood": 1 if m.mood < .24 else 0, "clean": 1 if m.clean < .10 else 0, "cold": 1 if c else 0}
 	const T := {"food": ["You're getting hungry", "You're hungry. You tire faster and your arms are slow", "You haven't eaten all day. Get something inside you", "You feel faint. Without food you'll fall ill"], "rest": ["You're getting tired", "You can hardly keep your eyes open. Find a bed"], "hp": ["You're ill. Eat, sleep and see a doctor", "You're very ill. Get to a doctor today"], "mood": ["Your spirits are low. Company, music or a good meal would help"], "clean": ["You're black with soot. A wash would do you good"], "cold": ["You're cold. A coat or a fire would help"]}
@@ -157,3 +157,5 @@ func act(kind: String, at: Transform3D, secs: float, cb := Callable()) -> void: 
 		game.ui.close(); var fin := [false]; var t0 := Time.get_ticks_msec(); b.act(kind, at, secs, func(): fin[0] = true)
 		while not fin[0] and Time.get_ticks_msec() - t0 < int(secs * 1000.0) + 3000 and is_instance_valid(game): await game.get_tree().process_frame
 	if cb.is_valid(): game.ui.close(); await game._fade(cb)
+func then(cb: Callable) -> void:         # back to the page you came from, unless you are already busy with something or somebody else
+	if game.mode in ["foot", "drive"] and not game.modal and game.foot.with == "": cb.call()

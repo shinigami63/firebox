@@ -137,7 +137,7 @@ func stove(p: Dictionary) -> void:
 func cook(p: Dictionary, r: Array) -> void:
 	if not n.can_cook(has_what(p), d().grub, r): return
 	await n.act("eat", body_at("table", p), 2.4, func(): game._pass(.15 if r[1].has("coffee") or r[1].has("oats") else .5); n.cook(has_what(p), d().grub, r); game._keep())
-	game.sound.ui("cutlery0", -10.0); cur_off(); ui.toast("%s. %s" % [r[0], n.word("food")]); if p.has("back"): p.back.call()
+	game.sound.ui("cutlery0", -10.0); cur_off(); ui.toast("%s. %s" % [r[0], n.word("food")]); if p.has("back"): n.then(p.back)
 # ---------- table, cupboard, washstand, trunk
 func table(p: Dictionary) -> void:
 	head(p, "Table", "From the cupboard and from your bag"); var any := false
@@ -160,7 +160,7 @@ func slim(t: String, w: String, b: String, cb: Callable, on := true, first := fa
 func munch(L: Array, k: String, then: Callable) -> void:
 	if n.val("food") > .97 and k != "flask": ui.toast("You couldn't eat another bite"); return
 	if n.body() != null and at_home(): await n.act("drink" if k == "flask" else "eat", body_at("table"), 2.0)
-	if n.eat(L, k): game.sound.ui("cutlery%d" % (randi() % 3) if game.mode != "drive" else "clack3", -14.0); then.call(); ui.toast("%s. %s" % [N.FOOD[k][0], n.word("food")])
+	if n.eat(L, k): game.sound.ui("cutlery%d" % (randi() % 3) if game.mode != "drive" else "clack3", -14.0); then.call() if game.modal else n.then(then); ui.toast("%s. %s" % [N.FOOD[k][0], n.word("food")])
 func larder(p: Dictionary) -> void:
 	head(p, "Cupboard", "Food keeps longer here than in a bag"); var L := has_what(p); var B: Array = d().grub
 	var x := foods("In the cupboard", L, "Take", func(k): _move(p, L, B, k), null); var y := foods("In your bag", B, "Put away", func(k): _move(p, B, L, k), null)
@@ -169,7 +169,7 @@ func _move(p: Dictionary, a: Array, b: Array, k: String) -> void:
 	var dd: int = n.take(a, k); if dd >= 0: n.add(b, k, 1, dd)
 	larder(p)
 func wash(p: Dictionary) -> void:
-	await n.act("wash", body_at("wash", p), 2.2, func(): game._pass(.2); n.me().clean = 1.0; n.up("mood", .03)); ui.toast("Clean hands, clean face"); if p.has("back"): p.back.call()
+	await n.act("wash", body_at("wash", p), 2.2, func(): game._pass(.2); n.me().clean = 1.0; n.up("mood", .03)); ui.toast("Clean hands, clean face"); if p.has("back"): n.then(p.back)
 func trunk(p: Dictionary) -> void:
 	head(p, "His trunk", "And what the place still wants"); var c := cot(); pg.text("Old timetables, a watch that stopped in 1879, letters he never showed you." if not c.own else "Old timetables, a watch that stopped in 1879, and now the deed to the house.", D.CREAM)
 	for k in UP: if c.up.has(k): var h: HBoxContainer = ui.hb(12); pg.body.add_child(h); var l: Label = ui.lab(UP[k][0], 24, D.CREAM, ui.F7); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(ui.lab("Yours", 22, D.GREEN, ui.F7))
@@ -227,7 +227,7 @@ func you() -> void:
 	elif n.val("mood") < .3: hint = "Talk to somebody, hear the piano, eat well, go home."
 	elif n.val("clean") < .2: hint = "There's a washstand at home."
 	if hint != "": v.add_child(ui.wrapl(ui.lab(hint, 20, D.BRASS)))
-	if n.val("hp") < .6 and game.mode == "foot" and game.foot.here() != "": pg.offer("Send for the doctor", "He comes within the hour.", "$3", func(): if pg.pay(3.0, "The doctor"): await n.act("sit", Transform3D(Basis(), game.foot.wp()), 1.0, func(): game._pass(1.0); n.doctor()); pg.notebook("you"), d().cash >= 3.0)
+	if n.val("hp") < .6 and game.mode == "foot" and game.foot.here() != "": pg.offer("Send for the doctor", "He comes within the hour.", "$3", func(): if pg.pay(3.0, "The doctor"): await n.act("sit", Transform3D(Basis(), game.foot.wp()), 1.0, func(): game._pass(1.0); n.doctor()); n.then(func(): pg.notebook("you")), d().cash >= 3.0)
 	pg.head("What you have learned"); var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 8); pg.body.add_child(g)
 	for k in N.SK:
 		var r: PanelContainer = ui.row(); r.add_theme_stylebox_override("panel", ui.box(Color(.17, .15, .13), 12, 1, D.LINE, 10)); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(r); var a: VBoxContainer = ui.vb(3); r.add_child(a); var t: HBoxContainer = ui.hb(8); a.add_child(t); var l: Label = ui.lab(N.SK[k], 22, D.CREAM, ui.F7); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.add_child(l); t.add_child(ui.lab(str(n.lv(k)), 24, D.BRASS, ui.F7))
