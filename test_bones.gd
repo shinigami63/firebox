@@ -1,12 +1,14 @@
-extends Node
+extends Node3D
 func _ready():
-	seed(4); var g = load("res://game/main.tscn").instantiate(); add_child(g)
-	while g.mode != "title": await get_tree().process_frame
-	g.st.path = "user://bones.json"; g.start(true, true); await get_tree().create_timer(1.5).timeout; var F = g.foot; var T: Dictionary = g.world.towns.town("millbrook"); g.world.set_time(9.0); F.pos = Vector2(-20, T.zs); F.gy = F.floor_at(F.pos)[0]; g.world.update(1.0, F.wp(), 9999); for i in 40: F.tf.tick = 0.0; await get_tree().process_frame
-	for mode in ["street walk", "hall"]:
-		if mode == "hall": F.pos = Vector2(-7, 10.4); F.gy = F.floor_at(F.pos)[0]
-		var a := 0; var b := 0; var c := 0; var n := 0
-		for i in 150:
-			F.stick = Vector2(0, -.7); await get_tree().process_frame; var t0 := Time.get_ticks_usec(); F.me.tick(.03); var t1 := Time.get_ticks_usec(); F._behind(Transform3D(), .03, false); var t2 := Time.get_ticks_usec(); F.floor_at(F.pos); var t3 := Time.get_ticks_usec(); a += t1 - t0; b += t2 - t1; c += t3 - t2; n += 1
-		print(mode, " body ", a / n, " us, camera ", b / n, " us, floor_at ", c / n, " us, nb ", F.nb.size(), " dist ", F.dist)
+	var h := Horse.make("bay"); add_child(h); h.set_process(false); var ms: Mesh = h.mesh.mesh; var sk: Skin = h.mesh.skin
+	for s in ms.get_surface_count():
+		var a := ms.surface_get_arrays(s); var V: PackedVector3Array = a[0]; var U: PackedVector2Array = a[4]; var B = a[10]; var W = a[11]; var k: int = B.size() / V.size(); var lo := Vector3(9, 9, 9); var hi := -lo; var rl := {}; var iron := 0
+		for i in V.size():
+			var tack: bool = U[i].y > .5 and U[i].x > .125; if not tack: continue
+			var v := V[i]
+			if v.x > .28 and v.y < 1.0 and v.z > -1.4 and v.z < -.4: lo = lo.min(v); hi = hi.max(v); iron += 1
+			if v.y > 1.5 and v.z > -.75 and v.z < .3 and absf(v.x) < .30:
+				var bb := ""; for q in k: if W[i * k + q] > .05: bb += "%s %.2f  " % [sk.get_bind_name(B[i * k + q]) if sk.get_bind_name(B[i * k + q]) != &"" else h.sk.get_bone_name(sk.get_bind_bone(B[i * k + q])), W[i * k + q]]
+				var key := "%.1f %s" % [v.z, bb]; if not rl.has(key): rl[key] = v
+		print("surface ", s, " low tack ", iron, " ", lo, " ", hi); var ks := rl.keys(); ks.sort(); for q in ks.slice(0, 40): print("   ", q, " ", rl[q])
 	print("DONE"); get_tree().quit()

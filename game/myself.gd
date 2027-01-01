@@ -36,7 +36,7 @@ func _bones() -> void:
 	for e in [".L", ".R"]:
 		var b1: int = B["leg1" + e]; var b2: int = B["leg2" + e]; var b3: int = B["foot" + e]; var g1 := sk.get_bone_global_rest(b1); var g2 := sk.get_bone_global_rest(b2); var g3 := sk.get_bone_global_rest(b3); var d1 := (g2.origin - g1.origin).normalized(); var d2 := (g3.origin - g2.origin).normalized()
 		lg.append({b1 = b1, b2 = b2, b3 = b3, o = hipr.affine_inverse() * g1.origin, l1 = g1.origin.distance_to(g2.origin), l2 = g2.origin.distance_to(g3.origin), k1 = _fr(d1, Vector3.BACK).inverse() * g1.basis.orthonormalized(), k2 = _fr(d2, Vector3.BACK).inverse() * g2.basis.orthonormalized(), r3 = g3.basis.orthonormalized(), x = absf(g1.origin.x)})
-	LL = lg[0].l1 + lg[0].l2; ci = ap.get_animation("talk"); cw = ap.get_animation("walk")
+	LL = lg[0].l1 + lg[0].l2; skirt = 1.0 if who in SKIRTS else 0.0; ci = ap.get_animation("talk"); cw = ap.get_animation("walk")
 	for q in [[ci, tk_i], [cw, tk_w]]:
 		for t in q[0].get_track_count(): if q[0].track_get_type(t) == Animation.TYPE_ROTATION_3D: var b := sk.find_bone(String(q[0].track_get_path(t)).get_slice(":", 1)); if b >= 0: q[1][b] = t
 	for i in 2: fe[i] = {pos = Vector3.ZERO, yaw = 0.0, up = false, q = 0.0, from = Vector3.ZERO, fy = 0.0, to = Vector3.ZERO, pitch = 0.0, t = 0.0}
@@ -61,7 +61,7 @@ func _walk_feet(dt: float) -> void:
 	var P := global_position; var dv := P - last_p; dv.y = 0.0; var fast := last_p == Vector3.INF or dv.length() > maxf(.9, dt * 14.0) or absf(P.y - last_p.y) > 1.6
 	if fast: stand_here(); dv = Vector3.ZERO
 	last_p = P; var d1 := maxf(dt, .001); vs = vs.lerp(dv / d1, 1.0 - exp(-dt * 16.0)); sp = vs.length(); var was := moving; moving = sp > (.10 if moving else .16) and not air
-	run = lerpf(run, smoothstep(2.15, 2.9, sp) if not air else run, minf(1.0, dt * 9.0)); var S := lerpf(.46 + .66 * sp - .06 * sp * sp, 1.05 + .43 * sp, run) * LL / .86; S = maxf(S, .40); var D := lerpf(lerpf(.66, .59, clampf(sp / 2.0, 0, 1)), .37, run); var dir := vs / maxf(sp, .001); var back := dir.dot(fwd()) < -.35; if back: S *= .8
+	run = lerpf(run, smoothstep(2.15, 2.9, sp) if not air else run, minf(1.0, dt * 9.0)); var S := lerpf(.46 + .66 * sp - .06 * sp * sp, 1.05 + .43 * sp, run) * LL / .86; S = maxf(S * (1.0 - .16 * skirt * run), .40); var D := lerpf(lerpf(.66, .59, clampf(sp / 2.0, 0, 1)), .37, run); var dir := vs / maxf(sp, .001); var back := dir.dot(fwd()) < -.35; if back: S *= .8
 	var k := clampf(sp / 1.25, .25, 1.0)
 	if moving and not was:       # the foot that is further behind goes first
 		var i := 0 if (fe[0].pos - fe[1].pos).dot(dir) < 0.0 else 1; if fe[0].up: i = 0
@@ -72,7 +72,7 @@ func _walk_feet(dt: float) -> void:
 	for i in 2:
 		var F: Dictionary = fe[i]; var s := 1.0 if i == 0 else -1.0; var p := fposmod(ph + .5 * i, 1.0); var tp := 0.0; var ty: float = rotation.y + s * lerpf(.10, .02, run)
 		if moving:
-			tp = toe(p, D, run, k); if back: tp *= -.5 if p < D else .6
+			tp = toe(p, D, run, k * (1.0 - .35 * skirt * run)); if back: tp *= -.5 if p < D else .6
 			if p < D and F.up and F.q > .55: F.up = false; F.pos = F.to; F.yaw = ty
 			elif p < D and F.up:
 				F.q = minf(1.0, F.q + dt * 5.0); if F.q > .97: F.up = false; F.pos = F.to
@@ -92,7 +92,7 @@ func _walk_feet(dt: float) -> void:
 		F.pitch = lerpf(F.pitch, tp, 1.0 - exp(-dt * 38.0))
 		var w: Vector3 = F.pos; var y: float = F.yaw; var up := 0.0
 		if F.up:
-			var q: float = F.q; var e := q * q * (3.0 - 2.0 * q); w = F.from.lerp(F.to, e); var hi: float = F.to.y - F.from.y; w.y = F.from.y + hi * (smoothstep(.05, .55, q) if hi > 0.0 else smoothstep(.45, .97, q)); up = pow(sin(pow(q, .82) * PI), 1.0) * (lerpf(.045, .05, k) if moving else .05) + run * .24 * sin(pow(q, .72) * PI) * (1.0 - .35 * q) + (.06 * sin(q * PI) if absf(hi) > .08 else 0.0); y = lerp_angle(F.fy, ty, smoothstep(0.0, .8, q)); F.yaw = y if q >= 1.0 else F.yaw
+			var q: float = F.q; var e := q * q * (3.0 - 2.0 * q); w = F.from.lerp(F.to, e); var hi: float = F.to.y - F.from.y; w.y = F.from.y + hi * (smoothstep(.05, .55, q) if hi > 0.0 else smoothstep(.45, .97, q)); up = pow(sin(pow(q, .82) * PI), 1.0) * (lerpf(.045, .05, k) if moving else .05) + run * lerpf(.24, .075, skirt) * sin(pow(q, .72) * PI) * (1.0 - .35 * q) + (.06 * sin(q * PI) if absf(hi) > .08 else 0.0); y = lerp_angle(F.fy, ty, smoothstep(0.0, .8, q)); F.yaw = y if q >= 1.0 else F.yaw
 		elif absf(angle_difference(y, rotation.y)) > .8:      # turned further than an ankle goes: he pivots on the ball of the foot
 			F.yaw = lerp_angle(y, ty, minf(1.0, dt * 6.0)); var bl := Vector3(0, 0, .125 * LL / .86); F.pos += Basis(Vector3.UP, y) * bl - Basis(Vector3.UP, F.yaw) * bl; w = F.pos; y = F.yaw
 		var ry := angle_difference(rotation.y, y); var o2: Vector3 = Basis(Vector3.UP, y) * roll(F.pitch, i); var a: Vector3 = Basis(Vector3.UP, -rotation.y) * (w + o2 + Vector3(0, up, 0) - P); if not F.up and Vector2(a.x - s * lg[i].x, a.z).length() > LL * .78:      # out of reach: lift it now
@@ -176,11 +176,13 @@ func _after(_dt: float) -> void:
 	if has_meta("own"): remove_meta("own"); look_at_pt = null
 	if doing == "sleep": shape("blink", smoothstep(.3, 1.6, do_t) * (1.0 - smoothstep(do_s - .7, do_s - .1, do_t)))
 	elif doing in ["eat", "drink"] and nod > 0.0: shape("open", maxf(vis[0], nod))
+const SKIRTS := ["nora", "rose", "grace", "lady", "widow", "lin", "clerk", "girl", "girl2"]
+var skirt := 0.0                 # a long skirt: shorter steps, and the heels stay low
 var auto := false                 # moves by itself (on a page). In the world foot.gd and main.gd call tick, after they have put him where he is
 func _process(dt: float) -> void: if auto and is_visible_in_tree(): tick(dt)
 # ---------- on a horse: p and the feet are points in the frame of the horse
-const SEAT := Vector3(0, 1.705, -.93)
-func stirrup(i: int) -> Vector3: var s := 1.0 if i == 0 else -1.0; var far_ := .39; var d := LL * .945; return Vector3(s * far_, SEAT.y - .01 - sqrt(d * d - pow(far_ - lg[i].x, 2.0) - .0225), SEAT.z + .15)
+const SEAT := Vector3(0, 1.685, -.93)
+func stirrup(i: int) -> Vector3: var s := 1.0 if i == 0 else -1.0; var far_ := .355; var d := LL * .935; return Vector3(s * far_, SEAT.y - .01 - sqrt(d * d - pow(far_ - lg[i].x, 2.0) - .0036), SEAT.z + .06)
 func ride(dt: float, hrs, from: Vector3) -> void:       # from = where he stands on the ground before he gets up, or after he has got off
 	if B.is_empty() or not is_instance_valid(hrs): return
 	mode = "ride"; climb = {}; air = false; rider = hrs; if getting != 0: mount_t = clampf(mount_t + dt / 1.35 * getting, 0.0, 1.0)
@@ -189,6 +191,7 @@ func ride(dt: float, hrs, from: Vector3) -> void:       # from = where he stands
 	var HT: Transform3D = hrs.global_transform; var D: Transform3D = hrs.sk.get_bone_global_pose(hrs.B.spine) * hrs.sk.get_bone_global_rest(hrs.B.spine).affine_inverse(); var g: int = hrs.gait(); var post := 0.0
 	if g == 2: post = maxf(0.0, sin(hrs.ph * TAU)) * .055
 	elif g == 3: post = .045 + .02 * sin(hrs.ph * TAU + 1.4)
+	hrs.idle = fmod(hrs.idle, 16.0); hrs.mesh.set_instance_shader_parameter("stir", stirrup(0).y - ak - .01 - .668)      # he does not graze with somebody on his back, and the stirrups are buckled to the length of the leg
 	ride_up = lerpf(ride_up, post, 1.0 - exp(-dt * 20.0)); ride_go = lerpf(ride_go, [0.0, .03, .10, .34][g], 1.0 - exp(-dt * 4.0)); var seat: Vector3 = D * SEAT + Vector3(0, ride_up, 0)
 	var s := mount_side; var near := 0 if s > 0.0 else 1; var P0: Vector3 = HT.affine_inverse() * from; var P1 := Vector3(s * .66, 0, -1.02); P1.y = P0.y; var P2 := Vector3(s * .40, stirrup(near).y - ak + .01, -.98); var P3: Vector3 = seat - Vector3(0, hipy, 0); var root := P3
 	if t < 1.0: root = P0.lerp(P1, smoothstep(.0, .22, t)).lerp(P2, smoothstep(.26, .60, t)).lerp(P3, smoothstep(.60, .97, t))
@@ -203,7 +206,7 @@ func ride(dt: float, hrs, from: Vector3) -> void:       # from = where he stands
 				var a := smoothstep(.30, .56, t); var c := smoothstep(.56, .78, t); var e := smoothstep(.76, .97, t); var lift_ := Vector3(s * .34, root.y + .30, -1.35); var over := Vector3(0, 1.86, -1.62); var off := Vector3(-s * .46, 1.25, -1.05); q = gr.lerp(lift_, a).lerp(over, c); q = q.lerp(off, smoothstep(.72, .86, t)).lerp(st, e)
 		want[i] = inv * q
 	pose = "work"; bow = ride_go + (.34 * sin(clampf((t - .2) / .6, 0, 1) * PI) if t < 1.0 else 0.0); cur = "idle"
-	var hand: float = sin(hrs.ph * TAU) * [0.0, .012, .006, .03][g]; var hy_: float = hipy + .21 - ride_go * .10; grip = [Vector3(.075, hy_ + .01, .33 + hand + ride_go * .12), Vector3(-.065, hy_, .31 + hand + ride_go * .12)]
+	var nk: Transform3D = hrs.sk.get_bone_global_pose(hrs.B.neck1) * hrs.sk.get_bone_global_rest(hrs.B.neck1).affine_inverse(); var rein: Vector3 = nk * Vector3(0, 1.755, -.735); rein = rein.lerp(Vector3(0, 1.79, -.66), .35); rein.y = clampf(rein.y, 1.74, 1.95); var rl: Vector3 = inv * rein; grip = [rl + Vector3(.050, .012, 0), rl + Vector3(-.045, 0, -.01)]
 	if t < .92: var horn: Vector3 = inv * Vector3(0, 1.74, -.70); var can: Vector3 = inv * Vector3(0, 1.70, -1.12); var on := smoothstep(.06, .22, t); var hl := horn if s > 0.0 else can; var hr := can if s > 0.0 else horn; grip = [Vector3(.24, hipy - .05, .05).lerp(hl, on), Vector3(-.24, hipy - .05, .05).lerp(hr, on)]
 	tick(dt)
 var ride_up := 0.0; var ride_go := 0.0; var mount_yaw := 0.0
@@ -238,14 +241,15 @@ static func act(what: String, at = null, secs := 3.0, done := Callable()) -> voi
 	me.begin_act(what, at, secs, done)
 func begin_act(what: String, at, secs: float, done: Callable) -> void:
 	if doing != "": _end_act(true)
-	no_tools(); doing = what; do_cut = at is Transform3D and global_position.distance_to(at.origin) > 1.3; do_t = 0.0; do_s = maxf(secs, .8); do_cb = done; do_at = at if at is Transform3D else null; do_from = global_transform; grip = [null, null]; sit = false; look_at_pt = null
+	no_tools(); doing = what; do_cut = at is Transform3D and global_position.distance_to(at.origin) > 1.3; do_t = 0.0; do_s = maxf(secs, .8); do_cb = done; chair = false; soft = false; do_at = at if at is Transform3D else null; do_from = global_transform; grip = [null, null]; sit = false; look_at_pt = null
 	var X := Transform3D(); match what:
 		"eat": things = [_thing("fork"), null]; pose = "work"; top = .775
 		"drink": things = [_thing("mug"), null]; pose = "work"
 		"wash", "sleep": pose = "work"
 		"sit": pose = "lap"; top = .62
 	if things.size(): sk.add_child(things[0]); things[0].transform = X; things[0].visible = false; tool = [null, things[0]]
-func seated() -> bool: return doing in ["eat", "sit"] and do_at != null
+var chair := false; var soft := false      # a drink on a chair; stops as soon as he is wanted elsewhere
+func seated() -> bool: return (doing in ["eat", "sit"] or doing == "drink" and chair) and do_at != null
 func _end_act(cut := false) -> void:
 	for t in things: if t != null and is_instance_valid(t): t.queue_free()
 	things = []; tool = [null, null]; grip = [null, null]; bow = 0.0; pose = "side"; elbow = Vector3(.8, -.45, -.4); doing = ""; nod = 0.0; want = []; mode = "foot"; global_transform = do_from; stand_here(); var cb := do_cb; do_cb = Callable(); if cb.is_valid() and not cut: cb.call()
@@ -262,16 +266,16 @@ func _doing(dt: float) -> void:
 	match doing:
 		"eat":      # from the plate to the mouth, and chew
 			var hi: float = .775 if do_at != null else 1.02; var c := fposmod(t - .7, 3.4) / 3.4; var up := smoothstep(.12, .34, c) * (1.0 - smoothstep(.46, .66, c)) if t > .7 and t < do_s - .8 else 0.0; var mo := _mouth(); var pl := Vector3(-.10, hi + .10, .42 if do_at != null else .34); pl += Vector3(sin(t * 5.0) * .012, .012 * sin(t * 7.0), 0) * (1.0 - up)
-			grip = [Vector3(.16, hi + .05, .34), pl.lerp(mo + Vector3(-.045, -.055, .135), up)]; bow = .10 + .10 * sin(up * PI * .5); tool[1] = things[0]; things[0].visible = on > .6; tool_d[1] = Vector3(.25, -.35, .9).normalized().slerp(Vector3(.55, .25, -.80).normalized(), up); nod = .42 * smoothstep(.75, 1.0, up) + (.10 + .08 * sin(t * 9.0)) * (1.0 if c > .5 and c < .98 and t > 1.5 else 0.0); shape("wide", 0.0); look_at_pt = global_transform * Vector3(0, hi - .15 + .5 * up, .95)
+			grip = [Vector3(.16, hi + .05, .34), pl.lerp(mo + Vector3(-.060, -.105, .090), up)]; bow = .10 + .10 * sin(up * PI * .5); tool[1] = things[0]; things[0].visible = on > .6; tool_d[1] = Vector3(.25, -.35, .9).normalized().slerp(Vector3(.35, .28, -.88).normalized(), up); nod = .42 * smoothstep(.75, 1.0, up) + (.10 + .08 * sin(t * 9.0)) * (1.0 if c > .5 and c < .98 and t > 1.5 else 0.0); shape("wide", 0.0); look_at_pt = global_transform * Vector3(0, hi - .15 + .5 * up, .95)
 		"drink":
-			var c := fposmod(t - .6, 3.0) / 3.0; var up := smoothstep(.10, .34, c) * (1.0 - smoothstep(.64, .86, c)) if t > .6 and t < do_s - .5 else 0.0; var mo := _mouth(); grip = [null, Vector3(-.16, 1.06 if do_at == null or not sit else .9, .33).lerp(mo + Vector3(-.055, -.055, .085), up)]
+			var c := fposmod(t - .6, 3.0) / 3.0; var up := smoothstep(.10, .34, c) * (1.0 - smoothstep(.64, .86, c)) if t > .6 and t < do_s - .5 else 0.0; var mo := _mouth(); grip = [Vector3(.16, .82, .34) if chair else null, Vector3(-.16, 1.06 if not chair else .86, .33).lerp(mo + Vector3(-.045, -.115, .060), up)]
 			things[0].visible = on > .5; tool_d[1] = Vector3.UP.slerp(Vector3(.1, .55, -.85).normalized(), smoothstep(.75, 1.0, up) * .75); nod = .16 * smoothstep(.8, 1.0, up); look_at_pt = global_transform * Vector3(0, h - .15 + 1.0 * up, 2.4)
 		"wash":     # water from the bowl, both hands over the face
 			var c := fposmod(t - .5, 2.6) / 2.6; var up := smoothstep(.18, .40, c) * (1.0 - smoothstep(.72, .92, c)) if t > .5 and t < do_s - .6 else 0.0; var mo := _mouth(); var rub := sin(t * 11.0) * .022 * up; bow = .42 * on; grip = []
-			for sd in [1.0, -1.0]: grip.append(Vector3(sd * .085 + .02 * sin(t * 8.0) * (1.0 - up), .90, .46).lerp(mo + Vector3(sd * .052, .045 + rub * sd, .085), up))
+			for sd in [1.0, -1.0]: grip.append(Vector3(sd * .085 + .02 * sin(t * 8.0) * (1.0 - up), .90, .46).lerp(mo + Vector3(sd * .062, -.055 + rub * sd, .070), up))
 			shape("blink", up); look_at_pt = global_transform * Vector3(0, .8, .8)
 		"sleep": want = [Vector3(x + .05, ak * .6, .02), Vector3(-x - .04, ak * .6, .0), hipy, .0, .30, -.25]; wk = 30.0; grip = [Vector3(.10, hipy + .12, .15), Vector3(-.27, hipy - .06, .07)]; look_at_pt = null
-func _mouth() -> Vector3: var q := sk.get_bone_global_pose(ih); return q.origin + q.basis.orthonormalized() * (sk.get_bone_global_rest(ih).basis.orthonormalized().inverse() * Vector3(0, .015 * h / 1.75, .085))
+func _mouth() -> Vector3: var q := sk.get_bone_global_pose(ih); return q.origin + q.basis.orthonormalized() * (sk.get_bone_global_rest(ih).basis.orthonormalized().inverse() * Vector3(0, -.030 * h / 1.75, .095))
 static var made := {}
 static func _thing(k: String) -> MeshInstance3D:
 	if not made.has(k):
@@ -291,7 +295,7 @@ class Page extends SubViewportContainer:
 	func make(size_: Vector2i, n: String) -> void:
 		custom_minimum_size = Vector2(size_); stretch = true; mouse_filter = Control.MOUSE_FILTER_STOP; v = SubViewport.new(); v.size = size_; v.own_world_3d = true; v.transparent_bg = true; v.msaa_3d = Viewport.MSAA_2X; v.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE; add_child(v)
 		var e := WorldEnvironment.new(); var en := Environment.new(); en.background_mode = Environment.BG_COLOR; en.background_color = Color(0, 0, 0, 0); en.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; en.ambient_light_color = Color(.9, .86, .8); en.ambient_light_energy = .35; en.tonemap_mode = Environment.TONE_MAPPER_FILMIC; e.environment = en; v.add_child(e)
-		for q in [[Vector3(-.5, -.6, -.9), 2.6, Color(1, .93, .82)], [Vector3(.9, -.25, .5), 1.1, Color(.70, .80, 1)]]: var l := DirectionalLight3D.new(); l.light_color = q[2]; l.light_energy = q[1]; l.shadow_enabled = false; v.add_child(l); l.look_at_from_position(Vector3.ZERO, q[0], Vector3.UP)
+		for q in [[Vector3(-.5, -.6, -.9), 1.7, Color(1, .93, .82)], [Vector3(.9, -.25, .5), .8, Color(.70, .80, 1)]]: var l := DirectionalLight3D.new(); l.light_color = q[2]; l.light_energy = q[1]; l.shadow_enabled = false; v.add_child(l); l.look_at_from_position(Vector3.ZERO, q[0], Vector3.UP)
 		table = Node3D.new(); v.add_child(table); f = load("res://game/myself.gd").of(n); table.add_child(f); f.auto = true; f.mode = "still"; var x: float = f.lg[0].x; f.want = [Vector3(x, f.ak, .04), Vector3(-x, f.ak, -.03), f.hipy - .006, 0.0, .10, 0.0]; f.wk = 40.0; f.set_amb(1.0); var hh: float = f.h
 		var c := Camera3D.new(); c.fov = 24.0; c.near = .1; c.far = 20.0; v.add_child(c); var asp: float = float(size_.x) / maxf(1.0, size_.y); var d := (hh * .5 + .10) / tan(deg_to_rad(12.0)) * maxf(1.0, .52 / maxf(asp, .1)); c.look_at_from_position(Vector3(0, hh * .56, d), Vector3(0, hh * .5, 0), Vector3.UP); c.current = true
 	func _gui_input(e: InputEvent) -> void:
