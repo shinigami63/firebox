@@ -237,7 +237,12 @@ func shade(a: float, room: float, hide_sun := false) -> void:      # the light w
 	lit = [a, room]; mesh.set_instance_shader_parameter("amb", a); mesh.set_instance_shader_parameter("room", room); mesh.layers = 2 if hide_sun else 1
 # ---------- things he does for a while
 static func act(what: String, at = null, secs := 3.0, done := Callable()) -> void:
-	if me == null or not is_instance_valid(me) or not me.is_inside_tree(): if done.is_valid(): done.call(); return
+	if me == null or not is_instance_valid(me) or not me.is_inside_tree():
+		if done.is_valid(): done.call()
+		return
+	if not me.walks or me.mode == "ride":      # not on foot: the time passes, and that is all
+		var tm: SceneTreeTimer = me.get_tree().create_timer(secs); if done.is_valid(): tm.timeout.connect(done)
+		return
 	me.begin_act(what, at, secs, done)
 func begin_act(what: String, at, secs: float, done: Callable) -> void:
 	if doing != "": _end_act(true)
@@ -248,7 +253,7 @@ func begin_act(what: String, at, secs: float, done: Callable) -> void:
 		"wash", "sleep": pose = "work"
 		"sit": pose = "lap"; top = .62
 	if things.size(): sk.add_child(things[0]); things[0].transform = X; things[0].visible = false; tool = [null, things[0]]
-var chair := false; var soft := false      # a drink on a chair; stops as soon as he is wanted elsewhere
+var walks := false; var chair := false; var soft := false      # a drink on a chair; stops as soon as he is wanted elsewhere
 func seated() -> bool: return (doing in ["eat", "sit"] or doing == "drink" and chair) and do_at != null
 func _end_act(cut := false) -> void:
 	for t in things: if t != null and is_instance_valid(t): t.queue_free()

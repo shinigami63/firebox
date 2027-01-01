@@ -56,9 +56,9 @@ func begin(from_cab := true) -> void:
 	var c := cab_point()
 	if from_cab: pos = Vector2(c.x, 2.75); yaw = PI; pitch = -.02; if pos.x < -8.0: yaw = PI + .9
 	if from_cab and pos.x > 0.0: yaw = PI - 1.0
-	riding = false; air = false; climb = {}; push = 0.0; hop = 0.0; coast = Vector2.ZERO; gy = base.origin.y + .57; gy = floor_at(pos)[0]; me.off(); me.position = Vector3(wp().x, gy, wp().z); me.rotation = Vector3(0, base.basis.get_euler().y + yaw + PI, 0); me.stand_here(); nb_t = Vector3.INF; cam_t = Transform3D() if view() != 2 else cam_t; _horse(); stakes(); _place_mech(); RenderingServer.global_shader_parameter_set("g_roomd", -base.basis.z.normalized())
+	riding = false; air = false; climb = {}; push = 0.0; hop = 0.0; coast = Vector2.ZERO; gy = base.origin.y + .57; gy = floor_at(pos)[0]; me.off(); me.position = Vector3(wp().x, gy, wp().z); me.rotation = Vector3(0, base.basis.get_euler().y + yaw + PI, 0); me.stand_here(); me.walks = true; nb_t = Vector3.INF; cam_t = Transform3D() if view() != 2 else cam_t; _horse(); stakes(); _place_mech(); RenderingServer.global_shader_parameter_set("g_roomd", -base.basis.z.normalized())
 func end() -> void:
-	if me != null and is_instance_valid(me): me.cut(); me.off(); me.visible = false
+	if me != null and is_instance_valid(me): me.cut(); me.off(); me.visible = false; me.walks = false
 	on = false; layer.visible = false; with = ""
 	if hold: hold.queue_free(); hold = null
 	folk.clear(); lamp.clear(); street.clear(); tf.clear()
@@ -334,7 +334,7 @@ func facing() -> Vector2:
 func _body() -> void:
 	var n: String = String(game.st.d.me.get("model", "hero")); if me != null and is_instance_valid(me) and me_n == n: return
 	if me != null and is_instance_valid(me): me.cut(); me.queue_free()
-	me = Myself.of(n); me_n = n; game.add_child(me); Myself.me = me; me.ground = _floor_w; me.visible = false; me.position = Vector3(wp().x, gy, wp().z); me.rotation.y = base.basis.get_euler().y + yaw + PI
+	me = Myself.of(n); me_n = n; game.add_child(me); Myself.me = me; me.walks = on; me.ground = _floor_w; me.visible = false; me.position = Vector3(wp().x, gy, wp().z); me.rotation.y = base.basis.get_euler().y + yaw + PI
 func _floor_w(p: Vector3) -> float: return floor_at(_loc(p))[0]
 func _up_again() -> void: if me != null and is_instance_valid(me) and me.doing != "" and me.soft and not game.modal: me.cut(); cam_t = Transform3D()      # the meal is over when you get up
 func _up_from() -> void:          # he was standing beside the horse
@@ -355,7 +355,7 @@ func _dress(dt: float, inside: bool) -> void:
 		if me.doing != "": me.cut()
 		me.ride(dt, horse, from); return
 	if me.getting < 0:
-		var at_ := Vector3(wp().x, gy, wp().z); if horse != null and me.mount_t > 0.02 and me.visible: me.ride(dt, horse, at_); return
+		var at_ := Vector3(wp().x, gy, wp().z); if horse != null and me.mount_t > 0.02 and me.visible and horse.global_position.distance_to(at_) < 4.0: me.ride(dt, horse, at_); return
 		me.off(); me.global_position = at_
 	if me.mode == "ride" or me.mode == "cab": me.off()
 	var w := wp(); if me.doing != "": me.tick(dt); return
@@ -387,7 +387,8 @@ func _behind(eyes: Transform3D, dt: float, snap: bool) -> Transform3D:
 		s = q
 	var o := head + b.x * s; var far_ := back; var n := int(ceil(back / .25))
 	for i in n: if not _clear(o + b.z * (back * (i + 1) / n + .16)): far_ = maxf(0.0, back * i / n - .04); break
-	dist = far_ if snap or dist > 50.0 or far_ < dist else lerpf(dist, far_, 1.0 - exp(-dt * 3.2)); var t := Transform3D(b, o + b.z * dist)
+	var near_ := far_; for i in 5: if near_ > .8 and not _thin(o + b.z * near_): near_ -= .30
+	dist = near_ if snap or dist > 50.0 else minf(far_, lerpf(dist, near_, 1.0 - exp(-dt * (10.0 if near_ < dist else 3.2)))); var t := Transform3D(b, o + b.z * dist)
 	if dist < .45: t = Transform3D(eyes.basis, eyes.origin.lerp(t.origin, dist / .45 * .5))
 	return t
 var nb := []; var nb_t := Vector3.INF
@@ -421,15 +422,20 @@ func _clear(p: Vector3) -> bool:        # may the camera be here
 		elif a.z > d[1] + .25: if a.y > d[2] + 2.45 and a.y < d[2] + 3.9: return false
 		elif a.y < 6.5 and q.m != "windpump": return false
 	for e in Solid.C.get(Vector2i(int(floorf(p.x / 8.0)), int(floorf(p.z / 8.0))), []):
-		if not e[8] or p.y > e[7] + .1 or p.y < e[6] - .1: continue
+		if not e[8] or p.y > e[7] + .1 or p.y < e[6] - .1 or e[4] < .32 and e[5] < .32: continue
 		var dx: float = p.x - e[0]; var dz: float = p.z - e[1]; if absf(dx * e[2] + dz * e[3]) < e[4] + .12 and absf(-dx * e[3] + dz * e[2]) < e[5] + .12: return false
-	if Solid.trunk(p.x, p.z, .16): return false
+	return true
+func _thin(p: Vector3) -> bool:         # posts, trees, people: the camera may look past them, but not stand in them
+	for e in Solid.C.get(Vector2i(int(floorf(p.x / 8.0)), int(floorf(p.z / 8.0))), []):
+		if e[8] and e[4] < .32 and e[5] < .32 and p.y < e[7] + .1 and absf(p.x - e[0]) < .45 and absf(p.z - e[1]) < .45: return false
+	var l := _loc(p); if absf(l.x) < 65.0 and l.y > 2.0 and l.y < 8.9 and p.y < base.origin.y + 3.4: for i in 9: if l.distance_to(Vector2(-22.0 + i * 4.0, 4.15)) < .36: return false
+	if Solid.trunk(p.x, p.z, .30): return false
 	if horse != null and not riding: var hl: Vector3 = horse.to_local(p); if absf(hl.x) < .55 and hl.z > -2.3 and hl.z < .9 and hl.y < 2.0: return false
 	for f in tf.nodes.values() + tf.walkers + folk.values(): if f.visible and String(with) == "": var g: Vector3 = f.global_position; if absf(g.x - p.x) < .42 and absf(g.z - p.z) < .42 and p.y < g.y + f.h + .15: return false
 	return true
 func _pull(a: Vector3, b: Vector3) -> float:      # how much of the way from a to b is free
 	var n := maxi(4, int(a.distance_to(b) / .2)); _cam_near(a); for i in n: if not _clear(a.lerp(b, float(i + 1) / n)): return float(i) / n
-	return 1.0
+	return 1.0 if _thin(b) else .8
 func _left(c: Vector3, at_: Vector3, fov: float, k := .62) -> Transform3D:      # look so that this point lies in the free left part of the picture
 	var asp := get_viewport().get_visible_rect().size.aspect(); var b := Transform3D(Basis(), c).looking_at(at_, Vector3.UP); b.basis = Basis(Vector3.UP, -atan(tan(deg_to_rad(fov * .5)) * asp * k)) * b.basis; return b
 func _both(f, w: Vector3):        # the two of them beside the papers, seen past his shoulder. null when there is no room for it
