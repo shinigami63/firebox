@@ -1,0 +1,6 @@
+# 1798784712
+strips | test_me | walk run climb sleep wash steps | hero
+nora | test_me | walk climb sleep | nora
+horse | test_body | horse | 
+horsew | test_body | horse | nora
+cab | test_body | cab | 
