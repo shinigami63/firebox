@@ -4,7 +4,8 @@ var c2: Camera3D
 func eye(from: Vector3, to: Vector3): c2.look_at_from_position(from, to); c2.current = true
 func hold(s: float, on := true):       # keeps an extra camera in charge
 	var t := 0.0
-	while t < s: if on: c2.current = true
+	while t < s:
+		if on: c2.current = true
 		await get_tree().process_frame; t += get_process_delta_time()
 func _ready():
 	seed(4); g = load("res://game/main.tscn").instantiate(); add_child(g); c2 = Camera3D.new(); c2.fov = 60; add_child(c2)
