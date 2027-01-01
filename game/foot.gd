@@ -28,6 +28,8 @@ var layer: CanvasLayer
 var with := ""                   # who we are talking to
 var stick := Vector2.ZERO
 var step := 0.0
+var walked := 0.0
+var rode := 0.0
 var vel := 0.0
 var lamp: Array = []
 var street: Array = []
@@ -149,9 +151,9 @@ func _fall(dt: float) -> void:           # gravity
 	elif h < gy - .5 and h > gy - 6.0: air = true; vy = 0.0
 	else: gy = lerpf(gy, h, minf(1.0, dt * 11.0))
 func _ride(dt: float) -> void:
-	var run := clampf(-stick.y, -.35, 1.0); var want: float = (run * 2.0 if run < .45 else lerpf(2.0, 10.5, (run - .45) / .55)) if absf(run) > .08 else 0.0; hs = move_toward(hs, want, dt * (3.2 if want > hs else 6.0)); var tw := -stick.x * (1.5 if absf(hs) < 2.6 else 1.0) * (1.0 if absf(hs) > .15 or absf(stick.x) > .35 else 0.0)
+	var run := clampf(-stick.y, -.35, 1.0); var want: float = (run * 2.0 if run < .45 else lerpf(2.0, 10.5 * (1.0 + .015 * (game.needs.lv("ride") - 1)), (run - .45) / .55)) if absf(run) > .08 else 0.0; hs = move_toward(hs, want, dt * (3.2 if want > hs else 6.0)); var tw := -stick.x * (1.5 if absf(hs) < 2.6 else 1.0) * (1.0 if absf(hs) > .15 or absf(stick.x) > .35 else 0.0)
 	hy += tw * dt; yaw += tw * dt; horse.turn = tw; var fw := Vector2(-sin(hy), -cos(hy)); var drop: float = gy - floor_at(pos + fw * 2.4)[0] if absf(hs) > .3 else 0.0       # downhill he shortens his step, uphill he works harder
-	slope = lerpf(slope, clampf(drop / 2.4, -1.0, 1.0), minf(1.0, dt * 5.0)); var most: float = lerpf(10.5, 1.5, smoothstep(.16, .70, slope)) if slope > 0.0 else lerpf(10.5, 2.4, smoothstep(.18, .75, -slope)); if hs > most: hs = move_toward(hs, most, dt * 9.0)
+	slope = lerpf(slope, clampf(drop / 2.4, -1.0, 1.0), minf(1.0, dt * 5.0)); var top: float = 10.5 * (1.0 + .015 * (game.needs.lv("ride") - 1)); var most: float = lerpf(top, 1.5, smoothstep(.16, .70, slope)) if slope > 0.0 else lerpf(top, 2.4, smoothstep(.18, .75, -slope)); if hs > most: hs = move_toward(hs, most, dt * 9.0)
 	var d := fw * hs * dt
 	if absf(hs) > .02:
 		if _try(pos + d + d.normalized() * 1.1, true) and _try(pos + d): pos += d
@@ -161,7 +163,8 @@ func _ride(dt: float) -> void:
 				var e := fw.rotated(a) * signf(hs); if _try(pos + e * 1.3, true) and _try(pos + e * .3): way = a; break
 			if way != 0.0: hy -= way * minf(1.0, dt * 5.0); yaw -= way * minf(1.0, dt * 5.0); hs = move_toward(hs, signf(hs) * 2.2, dt * 14.0); var e2 := fw.rotated(way) * hs * dt; if _try(pos + e2): pos += e2
 			else: hs = 0.0
-	gy = lerpf(gy, floor_at(pos)[0], minf(1.0, dt * 9.0)); horse.speed = hs; horse.position = wp(); horse.position.y = gy; horse.rotation.y = base.basis.get_euler().y + hy + PI
+	gy = lerpf(gy, floor_at(pos)[0], minf(1.0, dt * 9.0)); rode += absf(hs) * dt; if rode > 200.0: rode = 0.0; game.needs.learn("ride", .30)
+	horse.speed = hs; horse.position = wp(); horse.position.y = gy; horse.rotation.y = base.basis.get_euler().y + hy + PI
 func cab_point() -> Vector2:     # where the cab steps are, along the platform
 	var p: Vector3 = base.affine_inverse() * (game.tr.loco_tf() * Vector3(-4.4, 0, 0)); return Vector2(clampf(p.x, -62.0, 62.0), 2.3)
 func _people() -> void:
@@ -188,6 +191,7 @@ func free_at(p: Vector2) -> bool:
 	return true
 func update(dt: float) -> void:
 	if not on: return
+	game.home.tick(dt)
 	var me := wp(); me.y = gy; tf.update(dt, me); var n: float = game.world.night; var inside: bool = indoors()
 	for l in lamp: l.light_energy = lerpf(.25, 1.3, n)
 	for l in street: l.light_energy = 1.9 * n; l.visible = n > .05
@@ -195,11 +199,11 @@ func update(dt: float) -> void:
 		var lk: Vector2 = pad.look; pad.look = Vector2.ZERO; yaw -= lk.x * .0040; pitch = clampf(pitch - lk.y * .0036, -1.0, .9)
 		if riding: _ride(dt)
 		else:
-			var want := stick.length() * (4.6 if stick.length() > .92 and not inside else 2.3); vel = move_toward(vel, want, dt * 9.0)
+			var want := stick.length() * (4.6 if stick.length() > .92 and not inside else 2.3); want *= game.needs.pace(); vel = move_toward(vel, want, dt * 9.0)
 			if stick.length() > .05:
 				var d := Vector2(stick.x, stick.y).normalized().rotated(-yaw) * vel * dt
 				if climb.is_empty(): _walk(d, dt)
-				step += vel * dt
+				step += vel * dt; walked += vel * dt; if walked > 250.0: walked = 0.0; game.needs.learn("strong", .12)
 				if step > .78 and not air and climb.is_empty(): step = 0.0; game.sound.foot("wood" if inside or on_wood() else ("stone" if absf(pos.x) < 65.0 and pos.y > 2.2 and pos.y < 8.3 else "grass"))
 			else: push = 0.0
 			if climb.is_empty(): _fall(dt)
@@ -243,6 +247,9 @@ func _near() -> void:
 		var f: Folk = tf.nodes[id]; var v := _loc(f.position) - pos; var d := v.length(); var P = game.st.life.D.p.get(id)
 		if P != null and not riding and d < bd and absf(f.position.y - gy) < 1.2 and fw.dot(v / maxf(d, .01)) > .5: bd = d; act = "Talk to %s" % (P.f if P.met else ("her" if P.s == "f" else "him")); act_id = id
 	if under.size() > 3 and under[3] != null and under[2] and under[3].m == "hotel" and at_desk(under[3]): act = "Ask at the desk" if game.world.hour > 5.7 and game.world.hour < 23.6 else "Ring the bell"; act_id = "in_hotel"
+	if under.size() > 3 and under[3] != null and under[2] and under[3].m == "cottage":
+		var e: Vector3 = under[3].t.basis.inverse() * (base.basis * Vector3(-sin(yaw), 0, -cos(yaw))); var s: Array = game.home.near(under[3].t.affine_inverse() * wp(), Vector2(e.x, e.z).normalized()); if s.size(): act = s[0]; act_id = s[1]
+		return
 	var c := cab_point(); if act == "" and pos.distance_to(c) < 2.4 and game.st.d.job != null and not riding: act = "Climb aboard"; act_id = "cab"
 	if riding:
 		if absf(hs) < .6: act = "Get off"; act_id = "horse"
@@ -282,6 +289,7 @@ func do_act() -> void:
 		if riding: dismount()
 		else: mount()
 		return
+	if act_id.begins_with("home_"): stick = Vector2.ZERO; pad.stick_id = -1; game.home.use(act_id.substr(5)); return
 	if act_id.begins_with("in_") or act_id.begins_with("at_"): stick = Vector2.ZERO; pad.stick_id = -1; game.pages.place(act_id.substr(3)); return
 	if tf.nodes.has(act_id): var w_: Folk = tf.nodes[act_id]; w_.set_meta("way", w_.walk_to.duplicate()); w_.set_meta("yaw", w_.rotation.y); with = act_id; ease = 0.0; pad.stick_id = -1; stick = Vector2.ZERO; game.pages.meet(act_id); return
 	talk(act_id)

@@ -47,3 +47,17 @@ static func icon(c: CanvasItem, n: String, p: Vector2, r: float, col: Color) -> 
 		"map": line.call([[-.8, -.5], [-.27, -.75], [.27, -.45], [.8, -.7], [.8, .5], [.27, .75], [-.27, .45], [-.8, .7], [-.8, -.5]]); line.call([[-.27, -.75], [-.27, .45]]); line.call([[.27, -.45], [.27, .75]])
 		"stake": fill.call([[-.12, -.8], [.12, -.8], [.12, .4], [0, .85], [-.12, .4]]); fill.call([[.12, -.8], [.8, -.55], [.12, -.3]])
 		"close": line.call([[-.5, -.5], [.5, .5]]); line.call([[.5, -.5], [-.5, .5]])
+		"food": fill.call([[-.62, -.85], [-.50, -.85], [-.50, -.35], [-.42, -.35], [-.42, -.85], [-.30, -.85], [-.30, -.35], [-.22, -.35], [-.22, -.85], [-.10, -.85], [-.10, -.22], [-.26, .02], [-.26, .85], [-.46, .85], [-.46, .02], [-.62, -.22]]); fill.call([[.22, -.85], [.44, -.72], [.58, -.30], [.52, .10], [.42, .16], [.42, .85], [.22, .85]])
+		"moon": fill.call([[.18, -.85], [-.20, -.74], [-.52, -.46], [-.68, -.06], [-.60, .36], [-.34, .68], [.06, .84], [.46, .74], [.74, .46], [.36, .46], [.02, .30], [-.18, .00], [-.20, -.36], [-.06, -.66]])
+		"heart": fill.call([[0, .80], [-.48, .36], [-.78, -.04], [-.82, -.38], [-.62, -.66], [-.32, -.70], [-.10, -.56], [0, -.36], [.10, -.56], [.32, -.70], [.62, -.66], [.82, -.38], [.78, -.04], [.48, .36]])
+		"smile": c.draw_arc(p, r * .78, 0, TAU, 32, col, w, true); c.draw_circle(p + Vector2(-.28, -.20) * r, r * .11, col, true, -1, true); c.draw_circle(p + Vector2(.28, -.20) * r, r * .11, col, true, -1, true); c.draw_arc(p + Vector2(0, .05) * r, r * .40, PI * .12, PI * .88, 14, col, w, true)
+		"home": fill.call([[0, -.82], [.88, -.06], [.62, -.06], [.62, .76], [.18, .76], [.18, .20], [-.18, .20], [-.18, .76], [-.62, .76], [-.62, -.06], [-.88, -.06]])
+		"tin": fill.call([[-.80, -.20], [.80, -.20], [.80, .66], [-.80, .66]]); line.call([[-.34, -.24], [-.34, -.62], [.34, -.62], [.34, -.24]]); c.draw_rect(Rect2(p + Vector2(-.14, .02) * r, Vector2(.28, .22) * r), INK)
+static func need(v: float) -> Color: return Color(.90, .30, .20) if v < .13 else (EMBER if v < .28 else (BRASS if v < .48 else GREEN))
+const NEEDS := [["food", "food"], ["rest", "moon"], ["hp", "heart"], ["mood", "smile"]]
+static func vitals(c: CanvasItem, q: Rect2, n, r: float, t: float) -> void:      # the four of them in a small panel: each a ring that empties, with its sign inside
+	var s := StyleBoxFlat.new(); s.bg_color = PANEL; s.set_corner_radius_all(14); s.border_color = LINE; s.set_border_width_all(1); c.draw_style_box(s, q)
+	for i in 4:
+		var v: float = n.val(NEEDS[i][0]); var p := Vector2(q.position.x + q.size.x * (i + .5) / 4.0, q.get_center().y); var k := need(v); if v < .28: k.a = .80 + .20 * sin(t * (6.0 if v < .13 else 3.0))
+		c.draw_arc(p, r, 0, TAU, 36, Color(1, 1, 1, .13), 4.0, true); if v > .01: c.draw_arc(p, r, -PI / 2, -PI / 2 + TAU * v, 36, k, 4.0, true)
+		icon(c, NEEDS[i][1], p, r * .52, CREAM if v >= .28 else k)

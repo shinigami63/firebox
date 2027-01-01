@@ -34,7 +34,11 @@ func layout() -> void:
 	rects["shovel"] = [Vector2(m + 112 + 92 + 82, H - 92), 56.0]; rects["injector"] = [Vector2(m + 112 + 92 + 72, H - 216), 42.0]; rects["blower"] = [Vector2(m + 112 + 92 + 72, H - 324), 42.0]
 	rects["pause"] = [Vector2(W - m - 30, 46), 32.0]; rects["phone"] = [Vector2(W - m - 108, 46), 32.0]; rects["view"] = [Vector2(W - m - 186, 46), 32.0]
 	if game.action != "": rects["action"] = [Vector2(W * .5, H - 218), 0.0]
+func vit_rect() -> Rect2: return Rect2(size.x - 46 - 262, 200 if game.st.d.job != null and game.st.d.job.g == "people" else (154 if game.st.d.job != null else 130), 262, 42)
+func tin_rect() -> Rect2: var r := vit_rect(); return Rect2(r.position.x, r.end.y + 6, 262, 42)
+func hungry() -> bool: return game.needs.val("food") < .30 and game.needs.kinds(game.st.d.grub, false).size() > 0
 func _hit(p: Vector2) -> String:
+	if vit_rect().has_point(p) or (hungry() and tin_rect().has_point(p)): return "tin"
 	if show_ctl: for k in lever: if lever[k].grow_individual(14, 26, 8, 30).has_point(p): return k
 	if game.action != "" and Rect2(size.x * .5 - 170, size.y - 252, 340, 68).has_point(p): return "action"
 	for k in rects:
@@ -148,6 +152,8 @@ func _paint() -> void:
 		var sp := Vector2(66, 108); panel(Rect2(46, 86, 226, 44), Color(.24, .06, .04, .93)); draw_rect(Rect2(sp.x, sp.y - 15, 4, 30), D.CREAM); draw_rect(Rect2(sp.x - 2, sp.y - 14, 24, 8), D.RED); txt(Vector2(sp.x + 34, sp.y + 7), "Stop signal  %d m" % int(sig_d), 20, D.CREAM)
 	if game.st.d.job != null and game.st.d.job.g == "people":
 		var cp := Rect2(W - 46 - 262, 154, 262, 40); panel(cp); var cf: float = game.comfort; txt(Vector2(cp.position.x + 14, cp.position.y + 27), "Comfort %d%%" % int(cf), 20, D.GREEN if cf > 85 else (D.BRASS if cf > 62 else D.RED)); txt(Vector2(cp.end.x - 14, cp.position.y + 27), "%d aboard" % int(game.st.d.job.pax.n), 19, D.DIM, 2, F5)
+	D.vitals(self, vit_rect(), game.needs, 15.0, glow)
+	if hungry(): var tn := tin_rect(); panel(tn, Color(.20, .175, .15, .95), 12); D.icon(self, "tin", tn.position + Vector2(28, 21), 11, D.BRASS); txt(tn.get_center() + Vector2(16, 7), "Open the lunch tin", 19, D.CREAM, 1)
 	# route strip
 	var rs := Rect2(536, 18, W - 536 - 306, 62); panel(rs); var a := rs.position.x + 40; var b := rs.end.x - 40; var ry := rs.position.y + 40; var lo := s; var hi := s; var j = game.st.d.job      # only the part of the line this trip is about
 	var L: Array = world.info.stations; if j != null: var q: Dictionary = game.station(j.to); lo = minf(lo, q.s); hi = maxf(hi, q.s); q = game.station(j.from); lo = minf(lo, q.s); hi = maxf(hi, q.s)

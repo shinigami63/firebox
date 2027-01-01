@@ -6,16 +6,17 @@ const Solid = preload("res://game/solid.gd")
 const Yards = preload("res://game/yards.gd")
 const Labour = preload("res://game/labour.gd")
 # half width, half depth (front faces +z), floor height, how far a porch reaches out in front
-const B := {"saloon": [5.6, 6.1, .45, 2.6], "store": [4.6, 5.6, .45, 2.4], "stable": [6.1, 8.1, .1, 0], "church": [4.1, 7.1, .4, 0], "hotel": [6.6, 5.6, .45, 2.8], "smithy": [4.4, 4.1, .1, 0], "barn": [5.2, 7.2, .1, 0], "shed": [4.2, 11.6, .0, 0], "warehouse": [11.2, 5.6, .9, 2.6], "elevator": [4.4, 4.4, .2, 0], "windpump": [1.6, 1.6, 0, 0], "farm": [4.8, 3.6, .4, 2.2], "house0": [4.2, 3.2, .15, 2.0], "house1": [4.7, 3.4, .15, 0], "house2": [3.7, 3.0, .15, 2.0], "house3": [5.7, 3.7, .15, 0], "sawmill": [12.35, 5.4, .14, 0], "mine": [10.0, 8.0, .2, 0], "factory": [14.0, 9.0, .2, 0]}
+const B := {"saloon": [5.6, 6.1, .45, 2.6], "store": [4.6, 5.6, .45, 2.4], "stable": [6.1, 8.1, .1, 0], "church": [4.1, 7.1, .4, 0], "hotel": [6.6, 5.6, .45, 2.8], "smithy": [4.4, 4.1, .1, 0], "barn": [5.2, 7.2, .1, 0], "shed": [4.2, 11.6, .0, 0], "warehouse": [11.2, 5.6, .9, 2.6], "elevator": [4.4, 4.4, .2, 0], "windpump": [1.6, 1.6, 0, 0], "farm": [4.8, 3.6, .4, 2.2], "house0": [4.2, 3.2, .15, 2.0], "house1": [4.7, 3.4, .15, 0], "house2": [3.7, 3.0, .15, 2.0], "house3": [5.7, 3.7, .15, 0], "cottage": [3.25, 2.85, .3, 1.6], "sawmill": [12.35, 5.4, .14, 0], "mine": [10.0, 8.0, .2, 0], "factory": [14.0, 9.0, .2, 0]}
 const PAD := {"sawmill": [24.0, 13.4], "mine": [21.0, 14.5]}      # stacks and heaps around these need level ground too
 # parts of the works that stand outside their walls: log piles, stacks of boards, the engine house
-const PARTS := {"elevator": [[4.2, -2.55, 5.3, 2.55], [10.2, -2.55, 10.8, 2.55], [4.2, -2.55, 10.7, 2.55, .21]], "warehouse": [[-10.4, 5.75, -8.6, 6.75], [8.75, 5.75, 10.4, 6.75], [4.2, 5.85, 5.0, 6.7], [-5.25, 5.75, -3.3, 6.45], [-1.2, 8.1, 1.2, 8.42, .60], [-1.2, 8.1, 1.2, 8.75, .34]]}
+const PARTS := {"cottage": [[-2.75, 2.92, -1.45, 3.28, .77], [2.58, 2.92, 3.12, 3.44]], "elevator": [[4.2, -2.55, 5.3, 2.55], [10.2, -2.55, 10.8, 2.55], [4.2, -2.55, 10.7, 2.55, .21]], "warehouse": [[-10.4, 5.75, -8.6, 6.75], [8.75, 5.75, 10.4, 6.75], [4.2, 5.85, 5.0, 6.7], [-5.25, 5.75, -3.3, 6.45], [-1.2, 8.1, 1.2, 8.42, .60], [-1.2, 8.1, 1.2, 8.75, .34]]}
 static func parts(key, m: String, t: Transform3D) -> void: for k in PARTS.get(m, []): Solid.add(key, t, k[0], k[1], k[2], k[3], -.5, k[4] if k.size() > 4 else 2.6, k.size() < 5)      # a fifth number: a floor of that height to step on
 const RAILS := {"saloon": .84, "hotel": .72, "farm": 1.30}      # the opening in the porch railing, to each side of the door
 # rooms you can walk into: [x0, z0, x1, z1], the door [x0, x1], and what stands in the way
 const ROOM := {
 	"saloon": {r = [-5.2, -5.7, 5.2, 5.85], door = [-.85, .85], block = [[-5.2, -5.4, -2.75, .5], [.75, 2.65, 2.05, 3.95], [2.95, .55, 4.25, 1.85], [.85, -1.55, 2.15, -.25], [2.95, -3.85, 4.25, -2.55], [-1.05, -5.05, -.15, -4.15], [3.3, -5.7, 5.2, -4.8]]},
 	"hotel": {r = [-6.335, -2.4, 6.335, 5.35], door = [-.62, .62], block = [[-6.4, -2.4, -1.33, -1.22], [-.20, -2.4, 2.55, -.60], [2.55, -2.4, 6.34, -1.55], [3.34, 1.0, 4.96, 1.88], [2.20, -.62, 3.04, .40], [5.20, -.62, 6.04, .40], [3.78, -.32, 4.52, .42], [-4.96, 2.76, -4.48, 4.88], [-5.21, 3.35, -4.23, 4.29], [-2.99, 2.76, -2.51, 4.88], [-3.24, 3.35, -2.26, 4.29], [-4.19, -.34, -3.71, 1.84], [-5.04, .51, -2.86, .99], [-4.52, .18, -3.38, 1.32], [-6.4, 1.70, -5.80, 3.10], [5.10, 3.02, 6.4, 4.18], [5.75, 4.70, 6.4, 5.4], [-6.4, 4.70, -5.75, 5.4], [1.42, 4.82, 1.82, 5.4], [-.98, 4.62, -.76, 5.4], [.76, 4.62, .98, 5.4]]},
+	"cottage": {r = [-3.035, -2.635, 3.035, 2.6], door = [-.38, .38], block = [[-3.04, -2.64, -1.95, -.60], [-2.95, -.50, -2.05, .02], [-3.04, 1.28, -2.5, 2.05], [.78, -2.64, 1.72, -1.78], [1.76, -2.5, 2.1, -2.18], [2.1, -2.64, 3.04, -2.2], [1.6, .12, 2.64, .88], [1.85, -.40, 2.29, .12], [1.9, .92, 2.36, 1.42], [-.92, -2.64, .32, -2.25], [-1.85, -2.64, -1.0, -2.3], [1.98, 1.55, 2.95, 2.5]]},
 	"store": {r = [-3.72, -5.2, 3.72, 5.35], door = [-.5, .5], block = [[-2.5, -4.1, 2.5, -3.1], [-2.4, .7, -1.2, 1.8], [1.1, 1.0, 2.7, 2.0], [1.4, -.8, 2.1, 0.0], [-2.1, -1.2, -1.4, -.5]]},
 	"warehouse": {r = [-10.75, -5.3, 10.75, 5.35], door = [-1.25, 1.25], block = [[-10.4, -5.1, -6.4, -3.1], [-10.3, 3.6, -7.1, 4.75], [9.2, -5.0, 10.6, -1.8], [7.3, 2.75, 9.9, 3.65], [4.95, -4.3, 6.25, -3.1], [1.1, -5.1, 2.5, -4.7], [-7.35, -.15, -7.05, .15], [-3.75, -.15, -3.45, .15], [3.45, -.15, 3.75, .15], [7.05, -.15, 7.35, .15]]},
 	"stable": {r = [-2.55, -7.7, 2.55, 7.9], door = [-1.9, 1.9], back = [-1.9, 1.9], block = []},
@@ -82,7 +83,8 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 		flat = {id = id, o = base.origin, ux = Vector2(base.basis.x.x, base.basis.x.z).normalized(), x0 = xa - 26.0, x1 = xb + 36.0, z0 = 2.0, z1 = zs + 24.0, s0 = xa - 60.0, p = P, y0 = y0, zs = zs}; flats.append(flat)
 	var lie := func(x: float, z: float) -> float: var gg: float = ground.call(x, z); return gg if flat.is_empty() else load("res://game/land.gd").graded(flat, x, z, gg)
 	var out := []; var i := 0
-	for q in L + L2:
+	var L3 := [["cottage", 91.0, 29.0, PI, B.cottage]] if id == "millbrook" else []      # your father's, between the platform and the engine shed. Last in the list, so that the numbers of all the others stay as they are
+	for q in L + L2 + L3:
 		var t := base * Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[1], 0, q[2])); var hw: float = q[4][0]; var hd: float = q[4][1]; var ys := []
 		for c in [[0, 0], [hw, hd], [-hw, hd], [hw, -hd], [-hw, -hd]]: var w := t * Vector3(c[0], 0, c[1]); ys.append(lie.call(w.x, w.z))
 		ys.sort(); if ys[4] - ys[0] > (16.0 if PAD.has(q[0]) else 9.0) and q[0] != "shed": continue        # too steep to build
@@ -153,6 +155,7 @@ func _build(id: String, v: Dictionary, q: Dictionary) -> void:
 		_pic(m, Vector3(-5.215, 2.4, -2.4), Vector2(3.0, 1.35), 0, PI / 2); var gl: MeshInstance3D = m.get_child(m.get_child_count() - 1); gl.material_override = mirror; gl.name = "mirror"; gl.visibility_range_end = 34.0
 	if q.m == "store" and m.find_child("swing1", true, false): hinged = hinged.filter(func(s): return is_instance_valid(s[1])); hinged.append([q, m.find_child("swing1", true, false), null, 0.0, 0.0, 0.0, id])
 	if q.m == "hotel": _lobby(m, q, id, ins, h)
+	if q.m == "cottage" and world.get_parent().get("home") != null: world.get_parent().home.build(m, q, ins)
 	if q.m == "store": _pic(m, Vector3(3.62, 2.35, 4.6), Vector2(.62, .8), 3, -PI / 2)
 	if q.m == "windpump": var fan := m.find_child("fan", true, false); var tw := fan.create_tween().set_loops(); tw.tween_property(fan, "rotation:z", TAU, 5.0).from(0.0)
 static var pmat: Array = []
@@ -252,21 +255,23 @@ func _extras(id: String, v: Dictionary) -> void:
 	var fs := Street.footing(t, B, func(q): return stands(id, q), world, BACK); add_child(fs); v.nodes.append(fs)
 	for q in t.b: if q.m == "stable": for k in 2:      # somebody's horses in the stalls
 		var ho := Horse.make(["bay", "grey", "chestnut", "black"][(hash(id) + k * 3) % 4] if Horse.COATS.has("bay") else Horse.COATS.keys()[k], false); add_child(ho); v.nodes.append(ho); var sd := 1.0 if k else -1.0; ho.transform = q.t * Transform3D(Basis(Vector3.UP, -sd * PI / 2), Vector3(sd * 3.62, .1, [.72, -2.93][k])); ho.idle = k * 11.0; ho.mesh.visibility_range_end = 40.0
+	if id == "millbrook": var pth := Street.ribbon(world, [t.base * Vector3(75.5, 0, 6.5), t.base * Vector3(82, 0, 13.0), t.base * Vector3(89.0, 0, 18.5), t.base * Vector3(91, 0, 23.6)], .95); add_child(pth); v.nodes.append(pth)      # trodden by one man going to work and coming home
 	if t.rail or t.has("sbase"): var sp := Street.steps(t.get("sbase", t.base)); add_child(sp); v.nodes.append(sp)
 # ---------- the saloon's swing doors: pushed open by whoever walks through, then they swing to and fro until they hang still
 var swings: Array = []       # [building, left leaf, right leaf, angle, speed, side it was pushed from, town]
 # ordinary doors on hinges open into the room before whoever comes up to them, wait until he is through, and fall shut behind him
-const HUNG := {"store": [5.42, 1.15, 1.6, 1.5], "hotel": [5.42, 1.25, 1.75, 1.52]}      # where the door is, from how near it opens outside and inside, how far it turns
+const HUNG := {"store": [5.42, 1.15, 1.6, 1.5], "hotel": [5.42, 1.25, 1.75, 1.52], "cottage": [2.72, 1.2, 1.35, 1.60]}      # where the door is, from how near it opens outside and inside, how far it turns
+var shut_out := false        # the cottage belongs to somebody else now
 var hinged: Array = []       # [building, left leaf, right leaf (or null), angle, speed, how long it still waits, town]
 var clocks: Array = []       # [hour hand, minute hand]
 func _hung(dt: float, who: Array) -> void:
 	for s in hinged:
 		if not is_instance_valid(s[1]): continue
-		var me: Vector3 = s[0].t.affine_inverse() * who[0] if who.size() else Vector3(99, 0, 99); var lit: float = 1.0 if absf(me.x) < 6.5 and absf(me.z) < 5.42 else 0.0; if s[1].get_meta("lit", -1.0) != lit: s[1].set_meta("lit", lit); for d in [s[1], s[2]]: if d: d.set_instance_shader_parameter("room", lit)      # the light of the room is on the side you see
+		var me: Vector3 = s[0].t.affine_inverse() * who[0] if who.size() else Vector3(99, 0, 99); var lit: float = 1.0 if absf(me.x) < B[s[0].m][0] - .1 and absf(me.z) < HUNG[s[0].m][0] else 0.0; if s[1].get_meta("lit", -1.0) != lit: s[1].set_meta("lit", lit); for d in [s[1], s[2]]: if d: d.set_instance_shader_parameter("room", lit)      # the light of the room is on the side you see
 		var H: Array = HUNG[s[0].m]; var inv: Transform3D = s[0].t.affine_inverse(); var at: Vector3 = s[0].t * Vector3(0, 1.5, H[0])
 		if s[0].m == "store":      # after eight it stays shut and dark
 			var dark: bool = shut(s[0]); if s[1].get_meta("dark", null) != dark: s[1].set_meta("dark", dark); var n = s[0].get("node"); var ins = n.find_child("inside", true, false) if n != null and is_instance_valid(n) else null; if ins: ins.set_instance_shader_parameter("room", .10 if dark else 1.0)
-		for p in [] if shut(s[0]) and in_q != s[0] else who: var l: Vector3 = inv * p; if absf(l.x) < 1.05 and l.z - H[0] < H[1] and H[0] - l.z < H[2] and absf(l.y - .45) < 1.6: s[5] = .7; break
+		for p in ([] if shut(s[0]) and in_q != s[0] or shut_out and s[0].m == "cottage" else who): var l: Vector3 = inv * p; if absf(l.x) < 1.05 and l.z - H[0] < H[1] and H[0] - l.z < H[2] and absf(l.y - .45) < 1.6: s[5] = .7; break
 		var want: float = H[3] if s[5] > 0.0 else 0.0; s[5] -= dt; if s[3] == 0.0 and want == 0.0: continue
 		if want > 0.0 and s[3] < .02 and s[4] <= 0.0: world.get_parent().sound.one("hinge0", at, -7.0); s[4] = .6
 		var k: float = 90.0 if want > 0.0 else 15.0; s[4] += ((want - s[3]) * k - s[4] * 2.0 * sqrt(k) * (.95 if want > 0.0 else .72)) * dt; s[3] = minf(s[3] + s[4] * dt, H[3] + .04)
@@ -315,7 +320,7 @@ func feel(p: Vector3) -> Array:
 			if absf(l.x) < d[0] + .28 and absf(l.z) < d[1] + .28:
 				if not ROOM.has(q.m): return [gy, (q.m != "windpump" or absf(l.x) < 1.2), false, q]
 				if shut(q) and in_q != q: return [top, true, false, q]
-				var R: Dictionary = ROOM[q.m]; if l.z > R.r[3] - .3: return [top, not (l.x > R.door[0] and l.x < R.door[1]), false, q]
+				var R: Dictionary = ROOM[q.m]; if l.z > R.r[3] - .3: return [top, (shut_out and q.m == "cottage") or not (l.x > R.door[0] and l.x < R.door[1]), false, q]
 				if R.has("back") and l.z < R.r[1] + .3: return [top, not (l.x > R.back[0] and l.x < R.back[1]), l.z > R.r[1], q]      # open at the back too
 				if l.x < R.r[0] + .25 or l.x > R.r[2] - .25 or l.z < R.r[1] + .25: return [top, true, true, q]
 				for k in R.block: if l.x > k[0] - .22 and l.x < k[2] + .22 and l.z > k[1] - .22 and l.z < k[3] + .22: return [top, true, true, q]

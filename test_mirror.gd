@@ -13,7 +13,7 @@ func _ready():
 		for i in 6:
 			await get_tree().process_frame
 			for f in tf.nodes.values() + tf.walkers: f.visible = false
-		await RenderingServer.frame_post_draw; var im := v.get_texture().get_image(); im.resize(1024, 512, Image.INTERPOLATE_LANCZOS); im.save_jpg("/tmp/A/barroom.jpg", .9); im.save_jpg("/tmp/A/lf00.jpg", .9)
+		await RenderingServer.frame_post_draw; var im := v.get_texture().get_image(); im.resize(1024, 512, Image.INTERPOLATE_LANCZOS); im.save_jpg("/tmp/A/barroom.jpg", .9); im.save_jpg("/tmp/H/lf00.jpg", .9)
 	else:
 		for e in [[Vector3(0, 0, -2.4), Vector3(-5.2, 2.2, -2.4)], [Vector3(1.5, 0, 2.0), Vector3(-5.2, 2.0, -2.4)], [Vector3(-1.7, 0, -3.6), Vector3(-5.2, 2.2, -1.6)], [Vector3(-.5, 0, 5.0), Vector3(-4.6, 1.3, -2.0)]]:
 			await go(q.t * e[0], q.t * e[1], .3); await shot("mirror")
