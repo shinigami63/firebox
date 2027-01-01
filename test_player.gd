@@ -100,6 +100,9 @@ func places(id: String, hour: float, done: Dictionary) -> void:
 		if g.world.towns.nearest(q.t.origin, 330.0) != id: tell("WHERE", "%s of %s counts as '%s'" % [q.m, id, g.world.towns.nearest(q.t.origin, 330.0)])
 		if not F.DOOR.has(q.m) and not g.world.towns.ROOM.has(q.m): continue
 		var key: String = q.m + str(int(g.st.d.cash > 1000.0)) + str(int(hour > 18.0 or hour < 6.0)); if int(done.get(key, 0)) >= 2: continue
+		if q.m == "cottage":      # your own home: every thing in it that can be used
+			for s in g.home.SPOT: g.world.update(1.0, q.t.origin, 9999); g.st.d.cot.fire = g.home.now() + 5.0; var p: Vector3 = g.home.SPOT[s][5]; await to(q.t * Vector3(clampf(p.x, -1.5, 1.4), .3, clampf(p.z, -1.3, 1.2)), q.t * p); await crawl(func(): g.home.use(s), "home " + s, 2, 8); await out("home " + s)
+			continue
 		var a := await reach(q); if a == "": tell("CANT", "find the button at %s %d in %s (%s)" % [q.m, int(q.i), id, F.act_id]); continue
 		done[key] = int(done.get(key, 0)) + 1; reached[q.m] = 1; await crawl(func(): if F.act_id == a or await reach(q) != "": await do_(), "%s in %s" % [q.m, id])
 func folk(id: String, done: Dictionary) -> void:

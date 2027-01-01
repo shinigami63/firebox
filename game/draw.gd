@@ -58,6 +58,6 @@ const NEEDS := [["food", "food"], ["rest", "moon"], ["hp", "heart"], ["mood", "s
 static func vitals(c: CanvasItem, q: Rect2, n, r: float, t: float) -> void:      # the four of them in a small panel: each a ring that empties, with its sign inside
 	var s := StyleBoxFlat.new(); s.bg_color = PANEL; s.set_corner_radius_all(14); s.border_color = LINE; s.set_border_width_all(1); c.draw_style_box(s, q)
 	for i in 4:
-		var v: float = n.val(NEEDS[i][0]); var p := Vector2(q.position.x + q.size.x * (i + .5) / 4.0, q.get_center().y); var k := need(v); if v < .28: k.a = .62 + .38 * sin(t * (6.0 if v < .13 else 3.0))
+		var v: float = n.val(NEEDS[i][0]); var p := Vector2(q.position.x + q.size.x * (i + .5) / 4.0, q.get_center().y); var k := need(v); if v < .28: k.a = .80 + .20 * sin(t * (6.0 if v < .13 else 3.0))
 		c.draw_arc(p, r, 0, TAU, 36, Color(1, 1, 1, .13), 4.0, true); if v > .01: c.draw_arc(p, r, -PI / 2, -PI / 2 + TAU * v, 36, k, 4.0, true)
 		icon(c, NEEDS[i][1], p, r * .52, CREAM if v >= .28 else k)

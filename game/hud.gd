@@ -151,7 +151,7 @@ func _paint() -> void:
 		var sp := Vector2(66, 108); panel(Rect2(46, 86, 226, 44), Color(.24, .06, .04, .93)); draw_rect(Rect2(sp.x, sp.y - 15, 4, 30), D.CREAM); draw_rect(Rect2(sp.x - 2, sp.y - 14, 24, 8), D.RED); txt(Vector2(sp.x + 34, sp.y + 7), "Stop signal  %d m" % int(sig_d), 20, D.CREAM)
 	if game.st.d.job != null and game.st.d.job.g == "people":
 		var cp := Rect2(W - 46 - 262, 154, 262, 40); panel(cp); var cf: float = game.comfort; txt(Vector2(cp.position.x + 14, cp.position.y + 27), "Comfort %d%%" % int(cf), 20, D.GREEN if cf > 85 else (D.BRASS if cf > 62 else D.RED)); txt(Vector2(cp.end.x - 14, cp.position.y + 27), "%d aboard" % int(game.st.d.job.pax.n), 19, D.DIM, 2, F5)
-	D.vitals(self, vit_rect(), game.needs, 14.0, glow)
+	D.vitals(self, vit_rect(), game.needs, 15.0, glow)
 	if hungry(): var tn := tin_rect(); panel(tn, Color(.20, .175, .15, .95), 12); D.icon(self, "tin", tn.position + Vector2(28, 21), 11, D.BRASS); txt(tn.get_center() + Vector2(16, 7), "Open the lunch tin", 19, D.CREAM, 1)
 	# route strip
 	var rs := Rect2(536, 18, W - 536 - 306, 62); panel(rs); var a := rs.position.x + 40; var b := rs.end.x - 40; var ry := rs.position.y + 40; var lo := s; var hi := s; var j = game.st.d.job      # only the part of the line this trip is about
