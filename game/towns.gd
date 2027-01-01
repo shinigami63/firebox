@@ -101,7 +101,7 @@ func plan(id: String, nm: String, kind: String, size: int, base: Transform3D, ra
 		q.t.origin.y = clampf(q.t.origin.y, lo, maxf(lo, sy + .3))
 	T[id] = {id = id, name = nm, kind = kind, size = size, base = base, b = out, rail = rail, street = S, mid = base * Vector3(0, 0, zs * .6), x0 = ends[0], x1 = ends[1], zs = zs}
 	for j in S.size(): home_pads.append([S[j].x, S[j].z, (5.5 if j > 1 and j < n_main - 3 else 3.2) if j < n_main else 2.9, S[j].y])      # the lane from the station is narrow, houses stand close beside it
-	for q in out: if q.x < 0 or not on_line(q, out): var B_: Array = B[q.m] if not PAD.has(q.m) else PAD[q.m] + [0.0, 0.0]; home_pads.append([q.t.origin.x, q.t.origin.z, maxf(q.r, Vector2(B_[0], B_[1]).length()), q.t.origin.y - .06, B_[0] + .8, B_[1] + .8 + B_[3] * .5, q.t.basis.x.x, q.t.basis.x.z, B_[3] * .5])
+	for q in out: if q.x < 0 or not on_line(q, out): var B_: Array = B[q.m] if not PAD.has(q.m) else PAD[q.m] + [0.0, 0.0]; home_pads.append([q.t.origin.x, q.t.origin.z, maxf(q.r, Vector2(B_[0], B_[1]).length()), q.t.origin.y - (.2 if q.m == "smithy" else .06), B_[0] + .8, B_[1] + .8 + B_[3] * .5, q.t.basis.x.x, q.t.basis.x.z, B_[3] * .5])
 # ---------- putting up what is near
 func update(dt: float, cam: Vector3, fast := false) -> void:
 	tick -= dt

@@ -37,7 +37,7 @@ func _ready():
 	for tn in ["millbrook", "port", "cen"]:
 		var T: Dictionary = Ts.town(tn); var hs: Array = T.b.filter(func(z): return z.m == "hotel" and z.x < 0); var q: Dictionary = hs[0]; var w: Vector3 = q.t * Vector3(0, 0, 3.6); g.world.update(1.0, w, 9999); F.pos = F._loc(w); F.gy = w.y + .45; F.tf.clear(); var line := ""; var worst := 0; var gone := 0; var hop := 0.0
 		for hh in [5.9, 7.2, 8.7, 10.0, 12.6, 15.5, 18.6, 19.9, 21.0, 22.5, 23.8, 3.0]:
-			g.world.set_time(hh); for i in 260: F.tf.tick = minf(F.tf.tick, .05); await f(1); if i % 10 == 0: OS.delay_msec(6)
+			g.world.set_time(hh); for i in 420: F.tf.tick = minf(F.tf.tick, .05); await f(1); if i % 10 == 0: OS.delay_msec(6)
 			var seen := {}; var here := 0; var host := false; var h_id: String = F.tf.host_of(tn, q)
 			for id in F.tf.nodes:
 				var a: Folk = F.tf.nodes[id]; var l: Vector3 = q.t.affine_inverse() * a.position; if absf(l.x) > 6.4 or l.z > 5.4 or l.z < -2.4: continue
