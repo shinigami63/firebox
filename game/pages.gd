@@ -163,8 +163,8 @@ func place(k: String) -> void:
 		"church": church(t)
 		_: market(t, nm if nm != "" else k.capitalize())
 func saloon(nm: String) -> void:
-	open("saloon", nm, "Open until late"); offer("A hot meal", "Stew, bread and a drink. You'll feel it tomorrow if you skip it.", "$0.60", func(): if pay(.6, "Meal"): me().ate = int(st().d.day); me().rest = minf(1.0, me().rest + .06); game._pass(.6); say_as("barkeep", one("bar_")); saloon(nm))
-	offer("Buy a round and listen", "People talk when their hands are full.", "$1.50", func(): if pay(1.5, "A round of drinks"): game._pass(.8); rumour())
+	open("saloon", nm, "Open until late"); offer("A hot meal", "Stew, bread and a drink. You'll feel it tomorrow if you skip it.", "$0.60", func(): if pay(.6, "Meal"): me().ate = int(st().d.day); me().rest = minf(1.0, me().rest + .06); game._pass(.6); say_as("barkeep", one("bar_")); saloon(nm); game.foot.have("eat"))
+	offer("Buy a round and listen", "People talk when their hands are full.", "$1.50", func(): if pay(1.5, "A round of drinks"): game._pass(.8); rumour(); game.foot.have("drink"))
 	own_row(game.foot.here(), bld("saloon"), func(): saloon(nm)); head("Cards tonight"); for s in [2.0, 10.0, 50.0]: offer("Sit in for %s" % cash(s), ["Farmhands and small coins.", "People who count cards badly.", "Quiet men with clean hands."][[2.0, 10.0, 50.0].find(s)], "Play", func(): cards(s), st().d.cash >= s, false)
 func rumour() -> void:
 	var t: String = game.foot.here(); var L := []

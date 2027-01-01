@@ -37,7 +37,8 @@ func _ready():
 	for wn in who.split(","):
 		var m = Myself.of(wn); add_child(m); m.ground = func(p): return fh.call(p); print("== ", wn)
 		for k in what.split(" "):
-			fh = func(_p): return 0.0; m.position = Vector3.ZERO; m.rotation.y = 0.0; m.stand_here(); for i in 20: m.tick(1.0 / 30)
+			fh = func(_p): return 0.0
+			m.position = Vector3.ZERO; m.rotation.y = 0.0; m.stand_here(); for i in 20: m.tick(1.0 / 30)
 			await scene(m, k)
 		m.queue_free()
 	print("DONE"); get_tree().quit()
@@ -71,13 +72,15 @@ func scene(m, k: String) -> void:
 				if t > .1 and not m.air and s.v == 0.0: s.v = 3.7; m.air = true; m.air_t = 0.0
 				if m.air: s.v -= 9.8 * dt; m.position.y += s.v * dt; m.vy = s.v; if m.position.y <= 0.0: m.position.y = 0.0; m.land(), Vector3.RIGHT, 4.8, 1.05, 1.0)
 		"climb":
-			var hh := 1.15; var b := box(Vector3(0, hh * .5, 1.45), Vector3(3, hh, 2.2)); fh = func(p): return hh if p.z > .35 else 0.0; var c := {t = 0.0}; await strip(m, k, 1.4, 16, func(t, dt):
+			var hh := 1.15; var b := box(Vector3(0, hh * .5, 1.45), Vector3(3, hh, 2.2)); fh = func(p): return hh if p.z > .35 else 0.0
+			var c := {t = 0.0}; await strip(m, k, 1.4, 16, func(t, dt):
 				var q: float = clampf(t / 1.0, 0.0, 1.0); m.climb = {t = q, h = hh, edge = Vector3(0, hh, .35), n = Vector3(0, 0, 1), y0 = 0.0} if q < 1.0 and t >= 0.0 else {}
 				m.position = Vector3(0, lerpf(0.0, hh, smoothstep(.12, .80, q)), lerpf(0.0, .75, smoothstep(.38, 1.0, q)))
 				if q >= 1.0 and c.t == 0.0: c.t = 1.0; m.stand_here(), Vector3.RIGHT, 5.2, 1.3); b.queue_free()
 		"steps":
 			var L := []; for i in 6: L.append(box(Vector3(0, .093 * (i + 1), .6 + .30 * i + 1.0), Vector3(2.4, .186 * (i + 1), 2.3 - .0)))
-			fh = func(p): return clampf(ceilf((p.z - .45) / .30), 0, 6) * .186; m.position = Vector3(0, 0, -1.2); m.stand_here(); await strip(m, k, 2.6, 16, func(_t, dt): m.position.z += 1.3 * dt; m.position.y = lerpf(m.position.y, fh.call(m.position), minf(1.0, dt * 11.0)), Vector3.RIGHT, 5.0, .95); for b in L: b.queue_free()
+			fh = func(p): return clampf(ceilf((p.z - .45) / .30), 0, 6) * .186
+			m.position = Vector3(0, 0, -1.2); m.stand_here(); await strip(m, k, 2.6, 16, func(_t, dt): m.position.z += 1.3 * dt; m.position.y = lerpf(m.position.y, fh.call(m.position), minf(1.0, dt * 11.0)), Vector3.RIGHT, 5.0, .95); for b in L: b.queue_free()
 		"eat", "sit":
 			var ch := box(Vector3(0, .22, -.14), Vector3(.42, .44, .42)); var tb := box(Vector3(0, .74, .62), Vector3(.9, .04, .6)) if k == "eat" else null; m.position = Vector3(.3, 0, -.5); m.stand_here(); m.begin_act(k, Transform3D(), 7.0, Callable()); await strip(m, k, 7.4, 16, func(_t, _d): pass, Vector3(1, 0, .55), 3.6, .85); ch.queue_free(); if tb: tb.queue_free()
 		"drink", "wash": m.begin_act(k, null, 5.0, Callable()); await strip(m, k, 5.2, 16, func(_t, _d): pass, Vector3(1, 0, .6), 4.0, 1.0)

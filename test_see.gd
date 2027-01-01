@@ -11,7 +11,7 @@ func go(p: Vector3, look: Vector3, t := .6):
 func _ready():
 	seed(4); g = load("res://game/main.tscn").instantiate(); add_child(g)
 	while g.mode != "title": await get_tree().process_frame
-	g.st.path = "user://see.json"; g.start(true, true); await w(1.5); F = g.foot; g.world.set_time(8.2, true); var W: String = OS.get_environment("WHAT"); var T: Dictionary = g.world.towns.town("millbrook"); var b: Transform3D = T.base
+	g.st.path = "user://see.json"; g.start(true, true); await w(1.5); F = g.foot; g.st.d.fview = 2; g.world.set_time(8.2, true); var W: String = OS.get_environment("WHAT"); var T: Dictionary = g.world.towns.town("millbrook"); var b: Transform3D = T.base
 	for k in W.split(" "):
 		match k:
 			"gat": var G: Dictionary = g.world.towns.town("gat"); await go(G.base * Vector3(26, 0, 26), G.base * Vector3(-6, 1, 8), 3.0); await shot("gat"); await go(G.base * Vector3(-24, 0, 30), G.base * Vector3(10, 1, 62), 2.0); await shot("gat town")

@@ -691,7 +691,7 @@ func _process(dt: float) -> void:
 	var c0 := Time.get_ticks_usec(); dt = minf(dt, .1); tr.animate(dt); if tr.shovel_t > 0: tr.shovel_t -= dt
 	var c1 := Time.get_ticks_usec()
 	hud.show_ctl = view != 5
-	foot.update(dt); traffic.show_all(dt)
+	foot.update(dt); traffic.show_all(dt); if mode != "foot": foot.cab(dt, view)
 	for g in world.signals: g.red = traffic.red(g.s, g.sd)
 	var c2 := Time.get_ticks_usec()
 	if mode == "foot": foot.camera(cam, dt); RenderingServer.global_shader_parameter_set("g_clear", 0.0)

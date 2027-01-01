@@ -5,7 +5,7 @@ func w(s): await get_tree().create_timer(s).timeout
 func _ready():
 	seed(4); g = load("res://game/main.tscn").instantiate(); add_child(g)
 	while g.mode != "title": await get_tree().process_frame
-	g.st.path = "user://ws.json"; g.start(true, true); await w(1.0); F = g.foot; var A := OS.get_environment("WHAT").split("/"); var T: Dictionary = g.world.towns.town(A[0]); var q: Dictionary = T.b.filter(func(z): return z.m == A[1])[0]; g.world.set_time(float(A[2]), true)
+	g.st.path = "user://ws.json"; g.start(true, true); await w(1.0); F = g.foot; g.st.d.fview = 2; var A := OS.get_environment("WHAT").split("/"); var T: Dictionary = g.world.towns.town(A[0]); var q: Dictionary = T.b.filter(func(z): return z.m == A[1])[0]; g.world.set_time(float(A[2]), true)
 	var first := true; var B0: Vector3 = q.t.origin; var fine := func(p: Vector3) -> bool: return absf(p.x) < 2048.0 and absf(p.z) < 2048.0 or g.world.land.nodes.keys().any(func(k): return k.z == 256 and g.world.land.nodes[k].mi.visible and p.x >= k.x * 256.0 and p.x < (k.x + 1) * 256.0 and p.z >= k.y * 256.0 and p.z < (k.y + 1) * 256.0)
 	for i in 400:      # until the fine ground is really there
 		F.pos = F._loc(B0); g.world.update(1.0, B0, 9999); await w(.25); if i > 8 and [Vector3(0, 0, 0), Vector3(25, 0, 14), Vector3(-25, 0, 14), Vector3(0, 0, -20)].all(func(o): return fine.call(q.t * o)): print("fine after ", i); break
