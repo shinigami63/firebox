@@ -109,8 +109,9 @@ func land() -> void:
 	last_p = global_position; if sp > .6: ph = .06; moving = true
 func _climb_feet(dt: float) -> void:     # hands on the edge, one knee up on it, and the other leg after
 	var t: float = climb.t; var hgt: float = climb.h; last_p = global_position; var inv := global_transform.affine_inverse(); var ed: Vector3 = inv * climb.edge; var top: Vector3 = inv * (climb.edge + climb.n * .20); var k := minf(1.0, dt * 24.0)
-	var low: float = (inv * Vector3(global_position.x, climb.y0, global_position.z)).y + ak; var z0: float = minf(ed.z - .26, -.02); var a := Vector3(.12, lerpf(low, top.y + ak + .07 * (1.0 - smoothstep(.40, .5, t)), smoothstep(.04, .30, t)), lerpf(z0, top.z + .04, smoothstep(.22, .44, t)))
-	var b := Vector3(-.11, lerpf(low, top.y + ak + .10 * (1.0 - smoothstep(.86, 1.0, t)), smoothstep(.38, .66, t)), lerpf(z0 - .04, top.z - .0, smoothstep(.62, .92, t)))
+	var low: float = (inv * Vector3(global_position.x, climb.y0, global_position.z)).y + ak; var z0: float = minf(ed.z - .24, 0.0); var up: float = top.y + ak      # a foot goes over the edge only when it is higher than the edge, and no knee is pulled up past the hip
+	var ay: float = minf(lerpf(low, up + .06 * (1.0 - smoothstep(.70, .80, t)), smoothstep(.03, .42, t)), H - .40); var by: float = minf(lerpf(low, up + .07 * (1.0 - smoothstep(.90, 1.0, t)), smoothstep(.50, .80, t)), H - .34)
+	var a := Vector3(.12, ay, lerpf(z0, top.z + .06, smoothstep(up - .03, up + .03, ay) * smoothstep(.34, .66, t))); var b := Vector3(-.11, by, lerpf(z0 - .05, top.z, smoothstep(up - .03, up + .03, by) * smoothstep(.72, .96, t)))
 	loc[0] = loc[0].lerp(a, k); loc[1] = loc[1].lerp(b, k); lpit[0] = lerpf(lpit[0], 0.0, k); lpit[1] = lerpf(lpit[1], -.7 * (1.0 - smoothstep(.7, 1.0, t)), k); lyaw[0] = lerpf(lyaw[0], .1, k); lyaw[1] = lerpf(lyaw[1], -.1, k); lknee[0] = .12; lknee[1] = -.05
 func _leg(i: int, HP: Transform3D) -> void:
 	var A: Dictionary = lg[i]; var S: Vector3 = HP * A.o; var to: Vector3 = loc[i] - S; var d := clampf(to.length(), absf(A.l1 - A.l2) + .03, (A.l1 + A.l2) * .9992); var n := to.normalized(); var ky: float = lknee[i]; var po := Vector3(sin(ky), .0, cos(ky)); if n.y > -.5: po = Vector3(sin(ky), .55, cos(ky) * .8).normalized()
@@ -135,7 +136,7 @@ func tick(dt: float) -> void:
 		bowd = run * .15 + crouch * .38 + squash * 1.5 + clampf(sp, 0.0, 2.0) * .012; hx = sin(it * .8 + 1.0) * .016 * (1.0 - mw) - .018 * sin(ph * TAU + .5) * mw * (1.0 - run); hz = -.02 * crouch - squash * .35
 		bankx = lerpf(bankx, clampf(yr * sp * .012, -.14, .14), minf(1.0, dt * 6.0))
 	elif want.size():
-		cur = "idle"; var kk := 1.0 - exp(-dt * 9.0 * wk); last_p = Vector3.INF; for i in 2: loc[i] = loc[i].lerp(want[i], kk); var s := 1.0 if i == 0 else -1.0; lyaw[i] = lerpf(lyaw[i], s * want[4] * .6, kk); lpit[i] = lerpf(lpit[i], want[5], kk); lknee[i] = lerpf(lknee[i], s * want[4], kk)
+		cur = "idle"; var kk := 1.0 - exp(-dt * 9.0 * wk); last_p = Vector3.INF; for i in 2: loc[i] = loc[i].lerp(want[i], kk); var s := 1.0 if i == 0 else -1.0; lyaw[i] = lerpf(lyaw[i], s * want[4] * (.6 if mode != "ride" else .35), kk); lpit[i] = lerpf(lpit[i], want[5], kk); lknee[i] = lerpf(lknee[i], s * want[4], kk)
 		tall = want[2]; hz = want[3]; bankx = lerpf(bankx, 0.0, kk)
 	# the hips hang as high as the legs on the ground allow
 	var hp := Vector3(hx, tall, hz); var HQ := Basis(hipr.basis)
@@ -182,10 +183,11 @@ var auto := false                 # moves by itself (on a page). In the world fo
 func _process(dt: float) -> void: if auto and is_visible_in_tree(): tick(dt)
 # ---------- on a horse: p and the feet are points in the frame of the horse
 const SEAT := Vector3(0, 1.685, -.93)
-func stirrup(i: int) -> Vector3: var s := 1.0 if i == 0 else -1.0; var far_ := .355; var d := LL * .935; return Vector3(s * far_, SEAT.y - .01 - sqrt(d * d - pow(far_ - lg[i].x, 2.0) - .0036), SEAT.z + .06)
+func stirrup(i: int) -> Vector3: var s := 1.0 if i == 0 else -1.0; var far_ := .425; var d := LL * .935; return Vector3(s * far_, SEAT.y - .01 - sqrt(d * d - pow(far_ - lg[i].x, 2.0) - .0036), SEAT.z + .06)
 func ride(dt: float, hrs, from: Vector3) -> void:       # from = where he stands on the ground before he gets up, or after he has got off
 	if B.is_empty() or not is_instance_valid(hrs): return
-	mode = "ride"; climb = {}; air = false; rider = hrs; if getting != 0: mount_t = clampf(mount_t + dt / 1.35 * getting, 0.0, 1.0)
+	mode = "ride"; climb = {}; air = false; rider = hrs; hrs.set_process(false); hrs._process(dt)      # first the horse, then the man on it, in the same picture
+	if getting != 0: mount_t = clampf(mount_t + dt / 1.35 * getting, 0.0, 1.0)
 	else: mount_t = 1.0
 	var t := mount_t; if getting > 0 and t >= 1.0: getting = 0
 	var HT: Transform3D = hrs.global_transform; var D: Transform3D = hrs.sk.get_bone_global_pose(hrs.B.spine) * hrs.sk.get_bone_global_rest(hrs.B.spine).affine_inverse(); var g: int = hrs.gait(); var post := 0.0
@@ -196,7 +198,7 @@ func ride(dt: float, hrs, from: Vector3) -> void:       # from = where he stands
 	var s := mount_side; var near := 0 if s > 0.0 else 1; var P0: Vector3 = HT.affine_inverse() * from; var P1 := Vector3(s * .66, 0, -1.02); P1.y = P0.y; var P2 := Vector3(s * .40, stirrup(near).y - ak + .01, -.98); var P3: Vector3 = seat - Vector3(0, hipy, 0); var root := P3
 	if t < 1.0: root = P0.lerp(P1, smoothstep(.0, .22, t)).lerp(P2, smoothstep(.26, .60, t)).lerp(P3, smoothstep(.60, .97, t))
 	var b := HT.basis.orthonormalized(); var body := b.slerp((HT.basis * D.basis).orthonormalized(), .6) if t >= 1.0 else b; var fy: float = mount_yaw; if t < .22: body = body * Basis(Vector3.UP, fy * (1.0 - smoothstep(.0, .2, t)))
-	global_transform = Transform3D(body, HT * root); var inv := global_transform.affine_inverse() * HT; want = [Vector3.ZERO, Vector3.ZERO, hipy, 0.0, .42 * smoothstep(.7, 1.0, t) + .06, .12 * smoothstep(.7, 1.0, t)]; wk = 9.0
+	global_transform = Transform3D(body, HT * root); var inv := global_transform.affine_inverse() * HT; want = [Vector3.ZERO, Vector3.ZERO, hipy, 0.0, .80 * smoothstep(.62, .95, t) + .06, .12 * smoothstep(.7, 1.0, t)]; wk = 9.0
 	for i in 2:
 		var st: Vector3 = D * stirrup(i) + Vector3(0, ride_up * .15, 0); var q := st
 		if t < 1.0:
@@ -210,7 +212,9 @@ func ride(dt: float, hrs, from: Vector3) -> void:       # from = where he stands
 	if t < .92: var horn: Vector3 = inv * Vector3(0, 1.74, -.70); var can: Vector3 = inv * Vector3(0, 1.70, -1.12); var on := smoothstep(.06, .22, t); var hl := horn if s > 0.0 else can; var hr := can if s > 0.0 else horn; grip = [Vector3(.24, hipy - .05, .05).lerp(hl, on), Vector3(-.24, hipy - .05, .05).lerp(hr, on)]
 	tick(dt)
 var ride_up := 0.0; var ride_go := 0.0; var mount_yaw := 0.0
-func off() -> void: mode = "foot"; want = []; pose = "side"; grip = [null, null]; bow = 0.0; getting = 0; rider = null; rotation = Vector3(0, global_rotation.y, 0); stand_here()
+func off() -> void:
+	if rider != null and is_instance_valid(rider): rider.set_process(true)
+	mode = "foot"; want = []; pose = "side"; grip = [null, null]; bow = 0.0; getting = 0; rider = null; rotation = Vector3(0, global_rotation.y, 0); stand_here()
 # ---------- at his place in the cab: left hand on the throttle, right hand on the brake, or both on the shovel
 var shov := -1.0; var cab_y := 0.0; var was_shov := 0.0
 func drive(dt: float, tr, look) -> void:
@@ -264,7 +268,7 @@ func _doing(dt: float) -> void:
 	if doing == "": return
 	do_t += dt; if do_t >= do_s: _end_act(); return
 	var t := do_t; var inn := smoothstep(0.0, .45, t); var out := 1.0 - smoothstep(do_s - .45, do_s, t); var on := minf(inn, out); if do_cut: on = 1.0; inn = 1.0; out = 1.0
-	mode = "still"; wk = 1.6; elbow = Vector3(.45, -.85, -.25) if doing in ["eat", "drink"] else Vector3(.8, -.45, -.4)
+	mode = "still"; wk = 1.6; elbow = Vector3(.45, -.85, -.25) if doing in ["eat", "drink", "wash"] else Vector3(.8, -.45, -.4)
 	if do_at != null: var to: Transform3D = do_at if doing != "sleep" else _bed(do_at, h); to.basis = to.basis.orthonormalized(); global_transform = do_from.interpolate_with(to, on) if doing != "sleep" and not do_cut else to
 	var x: float = lg[0].x; want = [Vector3(x, ak, .03), Vector3(-x, ak, -.02), hipy - .015, 0.0, .1, 0.0]
 	if seated(): want = [Vector3(.115, ak, .30), Vector3(-.12, ak, .26), lerpf(hipy - .02, .57, inn * out), lerpf(0.0, -.10, on), .16, 0.0]
@@ -277,7 +281,7 @@ func _doing(dt: float) -> void:
 			things[0].visible = on > .5; tool_d[1] = Vector3.UP.slerp(Vector3(.1, .55, -.85).normalized(), smoothstep(.75, 1.0, up) * .75); nod = .16 * smoothstep(.8, 1.0, up); look_at_pt = global_transform * Vector3(0, h - .15 + 1.0 * up, 2.4)
 		"wash":     # water from the bowl, both hands over the face
 			var c := fposmod(t - .5, 2.6) / 2.6; var up := smoothstep(.18, .40, c) * (1.0 - smoothstep(.72, .92, c)) if t > .5 and t < do_s - .6 else 0.0; var mo := _mouth(); var rub := sin(t * 11.0) * .022 * up; bow = .42 * on; grip = []
-			for sd in [1.0, -1.0]: grip.append(Vector3(sd * .085 + .02 * sin(t * 8.0) * (1.0 - up), .90, .46).lerp(mo + Vector3(sd * .062, -.055 + rub * sd, .070), up))
+			for sd in [1.0, -1.0]: grip.append(Vector3(sd * .085 + .02 * sin(t * 8.0) * (1.0 - up), .90, .46).lerp(mo + Vector3(sd * .060, -.105 + rub * sd, .050), up))
 			shape("blink", up); look_at_pt = global_transform * Vector3(0, .8, .8)
 		"sleep": want = [Vector3(x + .05, ak * .6, .02), Vector3(-x - .04, ak * .6, .0), hipy, .0, .30, -.25]; wk = 30.0; grip = [Vector3(.10, hipy + .12, .15), Vector3(-.27, hipy - .06, .07)]; look_at_pt = null
 func _mouth() -> Vector3: var q := sk.get_bone_global_pose(ih); return q.origin + q.basis.orthonormalized() * (sk.get_bone_global_rest(ih).basis.orthonormalized().inverse() * Vector3(0, -.030 * h / 1.75, .095))

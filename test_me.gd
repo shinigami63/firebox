@@ -20,7 +20,7 @@ func strip(m, name_: String, secs: float, pics: int, move: Callable, side := Vec
 		if t >= nx - .001 and k < pics:
 			nx += every
 			if not dark:
-				var p: Vector3 = m.global_position; cam.global_position = p + side.normalized() * away + Vector3(0, high + .25 - p.y * .4, 0); cam.look_at(Vector3(p.x, high + p.y * .6, p.z)); await f(2); await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); var c := im.get_region(Rect2i((im.get_width() - w) / 2, 0, w, hh)); c.convert(Image.FORMAT_RGB8)
+				var p: Vector3 = m.global_position if m.doing != "sleep" else Vector3(0, .6, -.45); cam.global_position = p + side.normalized() * away + Vector3(0, high + .25 - p.y * .4, 0); cam.look_at(Vector3(p.x, high + p.y * .6, p.z)); await f(2); await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); var c := im.get_region(Rect2i((im.get_width() - w) / 2, 0, w, hh)); c.convert(Image.FORMAT_RGB8)
 				if out == null: out = Image.create(w * mini(pics, 8), hh * ceili(pics / 8.0), false, Image.FORMAT_RGB8)
 				out.blit_rect(c, Rect2i(0, 0, w, hh), Vector2i((k % 8) * w, (k / 8) * hh))
 			k += 1
@@ -84,4 +84,4 @@ func scene(m, k: String) -> void:
 		"eat", "sit":
 			var ch := box(Vector3(0, .22, -.14), Vector3(.42, .44, .42)); var tb := box(Vector3(0, .74, .62), Vector3(.9, .04, .6)) if k == "eat" else null; m.position = Vector3(.3, 0, -.5); m.stand_here(); m.begin_act(k, Transform3D(), 7.0, Callable()); await strip(m, k, 7.4, 16, func(_t, _d): pass, Vector3(1, 0, .55), 3.6, .85); ch.queue_free(); if tb: tb.queue_free()
 		"drink", "wash": m.begin_act(k, null, 5.0, Callable()); await strip(m, k, 5.2, 16, func(_t, _d): pass, Vector3(1, 0, .6), 4.0, 1.0)
-		"sleep": var bd := box(Vector3(0, .25, 0), Vector3(1.0, .5, 2.0)); m.begin_act(k, Transform3D(Basis(), Vector3(0, .5, 0)), 8.0, Callable()); await strip(m, k, 7.5, 8, func(_t, _d): pass, Vector3(1, .8, .5), 3.9, .55); bd.queue_free()
+		"sleep": var bd := box(Vector3(0, .25, 0), Vector3(1.0, .5, 2.0)); m.begin_act(k, Transform3D(Basis(), Vector3(0, .5, 0)), 8.0, Callable()); await strip(m, k, 7.5, 8, func(_t, _d): pass, Vector3(1, .5, .35), 4.4, .75); bd.queue_free()

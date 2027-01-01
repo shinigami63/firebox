@@ -449,7 +449,7 @@ func _both(f, w: Vector3):        # the two of them beside the papers, seen past
 func _at_ease():                  # he sits at a table, or lies in his bed
 	var T: Transform3D = me.do_at; var c0 := T.origin + Vector3(0, .95 if me.doing != "sleep" else .15, 0); var best = null; var bk := .55
 	for a in [.6, -.6, 1.1, -1.1, 2.2, -2.2]:
-		var c: Vector3 = c0 + Basis(Vector3.UP, a) * T.basis.orthonormalized().z * 2.3 + Vector3(0, .45 if me.doing != "sleep" else 1.1, 0); var k := _pull(c0 + Vector3(0, .35, 0), c); if tf.nodes.values().any(func(o): return Vector2(o.global_position.x - c.x, o.global_position.z - c.z).length() < 1.0): k *= .6
+		var c: Vector3 = c0 + Basis(Vector3.UP, a) * T.basis.orthonormalized().z * 2.3 + Vector3(0, .45 if me.doing != "sleep" else 1.1, 0); var k := _pull(c0 + Vector3(0, .35, 0), c); if tf.nodes.values().any(func(o): return Vector2(o.global_position.x - c.x, o.global_position.z - c.z).length() < 1.35): k *= .6
 		if k > bk + .05: bk = k; best = c0.lerp(c, k * .96)
 		if bk >= .99: break
 	if best == null: return null
