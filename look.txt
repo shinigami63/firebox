@@ -1,0 +1,12 @@
+# 1798783991
+plat | test_body | platform climb | 
+street | test_body | street porch | tom
+hall | test_body | hall talk | 
+sal | test_body | saloon hotel | 
+salw | test_body | saloon hotel talk | rose
+horse | test_body | horse | 
+horsew | test_body | horse | nora
+cab | test_body | cab page | 
+strips | test_me | climb steps eat drink wash sleep sit turn runstop | hero
+nora | test_me | run runstop climb eat sleep drink | nora
+samuel | test_me | run eat wash sleep arc | samuel
