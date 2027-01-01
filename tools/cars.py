@@ -51,6 +51,8 @@ def tender():
         for j in range(ny+1): x=X0_+(X1_-X0_)*i/nx; y=-W+.03+(2*W-.06)*j/ny; v.append((x,y,D+1.47+max(.02,top(x,y)+random.uniform(-.075,.075))))
     for i in range(nx):
         for j in range(ny): a=i*(ny+1)+j; f.append((a,a+ny+1,a+ny+2)); f.append((a,a+ny+2,a+1))
+    ring=[i*(ny+1) for i in range(nx+1)]+[nx*(ny+1)+j for j in range(1,ny+1)]+[i*(ny+1)+ny for i in range(nx-1,-1,-1)]+[j for j in range(ny-1,0,-1)]; b0=len(v); v+=[(v[q][0],v[q][1],v[q][2]-.55) for q in ring]      # closed at the sides, so no daylight under it
+    for q in range(len(ring)): r_=(q+1)%len(ring); f.append((ring[q],b0+q,b0+r_)); f.append((ring[q],b0+r_,ring[r_]))
     c._add(v,f,'slack')
     for k in range(60 if FAR else 430):
         x=random.uniform(X0_+.05,X1_-.05); y=random.uniform(-W+.1,W-.1); lump((x,y,D+1.47+top(x,y)+.02),random.uniform(.045,.125))

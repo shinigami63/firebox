@@ -711,6 +711,7 @@ func _process(dt: float) -> void:
 		if absf(get_viewport().scaling_3d_scale - scale3) > .02: get_viewport().scaling_3d_scale = scale3
 		fps_t = 0; fps_n = 0
 	elif fps_t > 2.5: fps_t = 0; fps_n = 0
+var clear := 1.0
 func _camera(dt: float) -> void:
 	var t := tr.loco_tf(); var lk := hud.look; hud.look = Vector2.ZERO; var tm := Time.get_ticks_msec() * .001; var v: float = absf(tr.con.speed())
 	if mode != "drive": RenderingServer.global_shader_parameter_set("g_clear", 0.0)
@@ -728,6 +729,8 @@ func _camera(dt: float) -> void:
 		1: cam.fov = lerpf(cam.fov, 62.0, clampf(dt * 8, 0, 1)); cam.global_transform = t * Transform3D(Basis(Vector3.UP, -PI / 2 + yaw - .02) * Basis(Vector3.RIGHT, pitch - .05), Vector3(-3.6, 3.12, 2.08) + bob * 1.6)
 		2:
 			orbit.x += lk.x * .005; orbit.y = clampf(orbit.y + lk.y * .004, -.02, 1.3); dist = clampf(dist + hud.pinch * .06, 9.0, 70.0); hud.pinch = 0; var c := t * Vector3(-3.0, 2.6, 0); var h := atan2(t.basis.x.z, t.basis.x.x); var a := h + orbit.x; var p := c + Vector3(cos(a) * cos(orbit.y), sin(orbit.y), sin(a) * cos(orbit.y)) * dist; p.y = maxf(p.y, world.height(p.x, p.z) + .9)
+			var free := 1.0; for k in range(2, 11): var q := c.lerp(p, k / 10.0); if world.height(q.x, q.z) + .6 > q.y: free = maxf(.34, (k - 1) / 10.0); break      # a hillside in between: come closer and look from higher up
+			clear = lerpf(clear, free, clampf(dt * (7.0 if free < clear else 1.5), 0, 1)); if clear < .99: p = c.lerp(p, clear) + Vector3(0, (1.0 - clear) * 7.0, 0); p.y = maxf(p.y, world.height(p.x, p.z) + .9)
 			if tr.tunnel > .3: p = t * Vector3(-9.0, 5.1, 0)
 			cam.fov = lerpf(cam.fov, 55.0, clampf(dt * 8, 0, 1)); cam.look_at_from_position(p, c + Vector3(0, .4, 0))
 		3:
