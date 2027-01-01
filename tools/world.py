@@ -80,7 +80,7 @@ yard=np.clip(fw*(1-ss(16,30,D))+(1-ss(3.5,8,D)),0,1);
 rock=np.clip(ss(.20,.34,slope)+ (D<w1)*ss(.12,.24,slope)*(k1>.05)*.8,0,1)
 # ambient occlusion from height
 ao=np.clip(1-(gaussian_filter(h,10)-h)/45,.45,1)
-import os; o='/root/firebox/world'; os.makedirs(o,exist_ok=True)
+import os; o='/root/fbH/world'; os.makedirs(o,exist_ok=True)
 h.astype('<f4').tofile(o+'/height.bin'); 
 from PIL import Image
 Image.fromarray(np.dstack([(nrm[...,0]*.5+.5)*255,(nrm[...,2]*.5+.5)*255,ao*255]).astype(np.uint8)).save(o+'/normal.png')

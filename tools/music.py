@@ -1,6 +1,6 @@
 # The saloon piano: old tunes everybody knew (all long out of copyright: Stephen Foster, folk songs) and two rags of our own, arranged here and played on a sampled piano (FluidR3 GM, MIT licence).
 import struct,subprocess,random,sys,numpy as np,soundfile as sf
-O='/root/firebox/audio/'; SF='/usr/share/sounds/sf2/FluidR3_GM.sf2'; N={'C':0,'D':2,'E':4,'F':5,'G':7,'A':9,'B':11}
+O='/root/fbH/audio/'; SF='/usr/share/sounds/sf2/FluidR3_GM.sf2'; N={'C':0,'D':2,'E':4,'F':5,'G':7,'A':9,'B':11}
 def P(s):       # C5 F#4 Bb3
     k=N[s[0]]; i=1
     if s[1] in '#b': k+=1 if s[1]=='#' else -1; i=2

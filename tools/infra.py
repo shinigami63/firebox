@@ -1,6 +1,6 @@
 from kit import *
 import sys,random,json,numpy as np
-random.seed(8); O='/root/firebox/models/'
+random.seed(8); O='/root/fbH/models/'
 def gable(p,x0,x1,w,z,h,ov,mat,ry=0,cy=0):
     t=.12
     for sd in(-1,1):
@@ -243,7 +243,7 @@ def small():
     reset(); p=Part('body') # buffer stop
     [p.poly([(-1.6,s*.72-.08,0),(.1,s*.72-.08,0),(.1,s*.72-.08,1.35),(-.1,s*.72-.08,1.35)],(0,.16,0),'iron') for s in(-1,1)]; p.box((.2,0,1.05),(.25,2.7,.4),'red',.02); [p.cyl((.3,s*.85,1.05),(.62,s*.85,1.05),.16,'steel',14) for s in(-1,1)]
     finish([p],O+'buffer.glb',samples=12)
-W_=json.load(open('/root/firebox/world/world.json')); Tk=np.fromfile('/root/firebox/world/track.bin','<f4').reshape(-1,3); HM=np.fromfile('/root/firebox/world/height.bin','<f4').reshape(1025,1025)
+W_=json.load(open('/root/fbH/world/world.json')); Tk=np.fromfile('/root/fbH/world/track.bin','<f4').reshape(-1,3); HM=np.fromfile('/root/fbH/world/height.bin','<f4').reshape(1025,1025)
 def bridge():
     """built in world space (Godot x,y,z -> Blender x,-z,y), relative to its middle"""
     reset(); p=Part('body'); a,b=[int(v/2) for v in W_['bridge']]; a-=3;b+=3; c=(a+b)//2; org=Tk[c]

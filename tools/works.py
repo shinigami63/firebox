@@ -3,7 +3,7 @@
 from town import *
 import kit
 if kit.FAR: kit.SUB=6.
-O='/root/firebox/models/'; pi=math.pi
+O='/root/fbH/models/'; pi=math.pi
 def log(p,a,b,r,seg=9,flat=None,rim=True):      # a felled trunk: bark round it, pale sawn ends. flat = (axis vector, distance): one side sawn off already
     a,b=V(a),V(b); x=(b-a).normalized(); u=x.cross(V((0,0,1))); u=u.normalized() if u.length>.1 else V((1,0,0)); w=u.cross(x); seg=6 if kit.FAR else seg
     c=[(u*math.cos(k*2*pi/seg)+w*math.sin(k*2*pi/seg)) for k in range(seg)]
