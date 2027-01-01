@@ -1,7 +1,7 @@
 import numpy as np, json
 from PIL import Image
 from scipy.ndimage import map_coordinates, gaussian_filter1d
-W='/root/firebox/world/'; J=json.load(open(W+'world.json')); N=1025; H=2048.; rng=np.random.default_rng(77)
+W='/root/fbF/world/'; J=json.load(open(W+'world.json')); N=1025; H=2048.; rng=np.random.default_rng(77)
 h=np.fromfile(W+'height.bin','<f4').reshape(N,N); sp=np.asarray(Image.open(W+'splat.png')).astype(float)/255; T=np.fromfile(W+'track.bin','<f4').reshape(-1,3)
 S=lambda a,x,z,o=1:map_coordinates(a,[(z+H)/4,(x+H)/4],order=o)
 info=json.load(open(W+'trees.json'))

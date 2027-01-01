@@ -1,7 +1,7 @@
 # The town: saloon, general store, stable, church, hotel, smithy, barn, farmhouse, the father's shed, warehouse, grain elevator, wind pump, hitching post, and small things.
-import sys,random; sys.path.insert(0,'/root/firebox/tools'); from kit import *
+import sys,random; sys.path.insert(0,'/root/fbF/tools'); from kit import *
 from infra import gable,win,door
-O='/root/firebox/models/'
+O='/root/fbF/models/'
 def wall(p,ax,c,a0,a1,z0,z1,holes,mat,t=.16,inner=None):      # a wall with real openings. ax 'x': runs along x at y=c. holes: (u0,u1,v0,v1)
     us=sorted({a0,a1,*[h[0] for h in holes],*[h[1] for h in holes]}); vs=sorted({z0,z1,*[h[2] for h in holes],*[h[3] for h in holes]})
     for i in range(len(us)-1):

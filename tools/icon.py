@@ -1,6 +1,6 @@
 import sys; sys.argv=['x']
 from kit import *
-reset(); bpy.ops.import_scene.gltf(filepath='/root/firebox/models/loco.glb')
+reset(); bpy.ops.import_scene.gltf(filepath='/root/fbF/models/loco.glb')
 import numpy as np
 P={0:(.05,.20,.10,.25,0),1:(.02,.02,.022,.35,0),2:(.55,.55,.57,.25,1),3:(.9,.58,.18,.2,1),4:(.5,.05,.025,.4,0),5:(.3,.15,.08,.7,0),6:(.1,.12,.13,.1,0),16:(.06,.055,.05,.6,.3),18:(.7,.62,.45,.5,0),19:(1,.8,.45,.4,0)}
 for o in [o for o in bpy.data.objects if o.type=='MESH']:

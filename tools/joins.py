@@ -1,6 +1,6 @@
 # After country.py: make the lines run into the home valley without a kink, and ease any bend tighter than 350 m.
 import numpy as np, json
-W='/root/firebox/world/'; rd=lambda n:np.fromfile(W+n+'.bin',dtype='f4').reshape(-1,3).astype(float)
+W='/root/fbF/world/'; rd=lambda n:np.fromfile(W+n+'.bin',dtype='f4').reshape(-1,3).astype(float)
 def curv(P):
     k=10; a=P[k:-k]-P[:-2*k]; b=P[2*k:]-P[k:-k]; c=np.zeros(len(P)); c[k:-k]=np.abs(np.arctan2(a[:,0]*b[:,2]-a[:,2]*b[:,0],a[:,0]*b[:,0]+a[:,2]*b[:,2]))/20; return c
 def resample(P):

@@ -109,7 +109,7 @@ V=dict(
  GAT=(1310,1190,'Dry Gate'),RED=(1500,1080,'Red Canyon'),OIL=(1630,1270,'Tar Wells'),GHO=(1680,930,'Old Hope'),COP=(1450,1390,'Copperhead'),SAL=(1600,1560,'White Flats'),
  )
 import json
-st=[q['name'] for q in json.load(open('/root/firebox/world/world.json'))['stations']]
+st=[q['name'] for q in json.load(open('/root/fbF/world/world.json'))['stations']]
 today=[(596,985),(640,960),(690,935)]
 E1=[('PORT','SHIP'),('SHIP','ORC'),('ORC','MILL'),('MILL','ASH'),('ASH','QUA'),('QUA','PASS'),('PASS','SIL'),('SIL','TOP'),('SHIP','RIV'),('RIV','CEN'),('CEN','WHE'),('WHE','GAT'),('GAT','RED')]; E3=[('TOP','SPA'),('SPA','RED')]
 E2=[('FERN','ASH'),('ASH','HOL'),('HOL','LAK'),('ORC','WEL'),('WEL','LAK'),('PORT','SALT'),('FERN','SAW'),('SAW','LOG'),('LOG','NOR'),('LAK','COAL'),('LAK','CEN'),

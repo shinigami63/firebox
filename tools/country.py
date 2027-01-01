@@ -2,10 +2,10 @@
 # Origin is the middle of the hand-made home valley (4 by 4 km); x east, z south, metres.
 import re,json,numpy as np,time
 t0=time.time()
-src=open('/root/firebox/tools/plan_map.py').read(); src=src[:src.index('# --- colour')]; exec(src)
+src=open('/root/fbF/tools/plan_map.py').read(); src=src[:src.index('# --- colour')]; exec(src)
 from scipy.ndimage import map_coordinates,gaussian_filter1d,distance_transform_edt
 from scipy.spatial import cKDTree
-CX,CY=680,1000; M=1000/PK; O='/root/firebox/world/'
+CX,CY=680,1000; M=1000/PK; O='/root/fbF/world/'
 def w2p(x,z): return x/M+CX,z/M+CY
 def p2w(px,py): return (px-CX)*M,(py-CY)*M
 # ---- heights in metres: low coast, gentle plains, a real wall of mountains in the north

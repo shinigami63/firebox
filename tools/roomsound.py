@@ -1,7 +1,7 @@
 # Small sounds of rooms, made from scratch: glasses, a chair, stove and clock, the shop bell, a horse blowing through its nose.
 import numpy as np, soundfile as sf
 from scipy.signal import butter,sosfilt
-SR=44100; R=np.random.default_rng(12); O='/root/firebox/audio/'
+SR=44100; R=np.random.default_rng(12); O='/root/fbF/audio/'
 bp=lambda x,a,b:sosfilt(butter(2,[a,b],'band',fs=SR,output='sos'),x)
 import sys; ONLY=sys.argv[1:]      # names of the sounds to write, or nothing for all of them
 def out(n,a,g=.8):

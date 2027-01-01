@@ -4,7 +4,7 @@ var g
 var n := 0
 func shot(nm := "") -> void:
 	for k in 6: await get_tree().process_frame
-	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("/tmp/E/lf%02d.jpg" % n, .9); print("shot ", n, " ", nm, " pos ", g.foot.pos, " act '", g.foot.act, "' folk ", g.foot.tf.nodes.size(), "+", g.foot.tf.walkers.size(), " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " calls ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); n += 1
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("/tmp/F/lf%02d.jpg" % n, .9); print("shot ", n, " ", nm, " pos ", g.foot.pos, " act '", g.foot.act, "' folk ", g.foot.tf.nodes.size(), "+", g.foot.tf.walkers.size(), " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " calls ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); n += 1
 func goto_(w: Vector3, yaw := 0.0) -> void:       # stand somewhere (world point), facing a world direction
 	g.foot.pos = g.foot._loc(w); g.foot.gy = g.foot.floor_at(g.foot.pos)[0]; g.foot._try(g.foot.pos); g.foot.yaw = yaw - g.foot.base.basis.get_euler().y; g.foot.pitch = 0.0; g.foot.ease = 1.0; g.foot.cam_t = Transform3D(); g.world.update(1.0, w, 9999)
 	for k in 14: g.foot.tf.tick = 0.0; await get_tree().process_frame

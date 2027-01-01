@@ -1,6 +1,6 @@
 import sys,os,json,subprocess,numpy as np,soundfile as sf
 sys.path.insert(0,'/root/tts'); from say import k
-O='/root/firebox/voice/'; L=json.load(open(O+'lines.json')); d={}
+O='/root/fbF/voice/'; L=json.load(open(O+'lines.json')); d={}
 import os.path
 VO={'c':('bf_emma','en-gb',1.0),'m':('bm_lewis','en-gb',.96),'b':('bm_fable','en-gb',.95),'k':('am_michael','en-us',1.0)}
 for n,t in L.items():
