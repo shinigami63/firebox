@@ -41,7 +41,7 @@ func meet(id: String) -> void:
 	var p := P(id); if p.is_empty(): shut(); return
 	pid = id; game.greet_person(id, game.speech.hello(p, life(), me(), game.world.hour)); if not p.met: p.met = true; p.u += 2.0; st().d.book.append([int(st().d.day), "met", "You met %s, %s in %s." % [life().full(p), job(p), life().nm(p.t)], p.m])
 	person()
-func job(p: Dictionary) -> String: return "hotel keeper" if game.foot.tf.hosts(game.foot.here()).has(p.id) else "saloon keeper" if game.foot.tf.tends(game.foot.here()).has(p.id) else life().JOBS[p.j][0]
+func job(p: Dictionary) -> String: return "hotel keeper" if game.foot.tf.hosts(game.foot.here()).has(p.id) else "shopkeeper" if game.foot.tf.minds(game.foot.here()).has(p.id) else "saloon keeper" if game.foot.tf.tends(game.foot.here()).has(p.id) else life().JOBS[p.j][0]
 func bye(id: String) -> void: var p := P(id); if not p.is_empty() and p.j != "child" and game.speaker != "" and randf() < .8: game.greet_person(id, game.speech.pick(p, "bye_" + ("love" if p.get("love", "") == "me" or p.sp == "me" else ("high" if p.u > 34 else ("low" if p.u < -8 else "mid")))))
 func fresh_talk(p: Dictionary) -> int:       # how often you have already talked today
 	if int(p.get("td", -1)) != int(st().d.day): p.td = int(st().d.day); p.tn = 0

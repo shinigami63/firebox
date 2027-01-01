@@ -22,7 +22,7 @@ static func setup() -> void:
 	uber.set_shader_parameter("pal", pal); uber.set_shader_parameter("prm", prm)
 	uber.set_shader_parameter("tex", load("res://tex/mat_arr.jpg")); uber.set_shader_parameter("grime", load("res://tex/grime.png"))
 	outer = uber.duplicate(); outer.shader = load("res://shaders/uber_out.gdshader")
-	pane = StandardMaterial3D.new(); pane.albedo_color = Color(.6, .7, .72, .13); pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; pane.roughness = .05; pane.cull_mode = BaseMaterial3D.CULL_DISABLED; pane.metallic_specular = .6
+	pane = StandardMaterial3D.new(); pane.albedo_color = Color(.6, .7, .72, .13); pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; pane.roughness = .05; pane.cull_mode = BaseMaterial3D.CULL_DISABLED; pane.metallic_specular = .35; pane.disable_ambient_light = true      # clear glass: no sky in it under the ground or at night
 	dial = ShaderMaterial.new(); dial.shader = load("res://shaders/dial.gdshader"); dial.set_shader_parameter("t", load("res://tex/dials.png"))
 static func model(name: String) -> Node3D:
 	if not cache.has(name): cache[name] = load("res://models/%s.glb" % name)

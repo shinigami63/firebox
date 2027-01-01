@@ -94,7 +94,8 @@ func floor_at(p: Vector2) -> Array:      # [height, blocked, indoors, building]
 	if p.x > -15.3 and p.x < 9.4 and p.y > 7.9 and p.y < 15.7: return [base.origin.y, true, false, null]      # the station itself
 	if absf(p.y) < 1.75 and absf(p.x) < 400.0:
 		for v in game.tr.con.veh: if absf((v.s - at().s) * at().get("f", 1) - p.x) < 6.8: return [base.origin.y, true, false, null]
-	var w := wp(p); var r: Array = game.world.towns.feel(w)
+	var w := wp(p); var bo: Array = game.world.inside(w, gy); if not bo.is_empty(): return [bo[0], bo[1], false, null]
+	var r: Array = game.world.towns.feel(w)
 	if not r[1] and r[3] == null and game.world.wet(w.x, w.z): r[1] = true
 	if not r[1] and p.y > 1.7 and p.y < 9.0 and absf(p.x) < 65.0: r[1] = _met(p)
 	if not r[1] and not riding: for f in tf.nodes.values() + tf.walkers: if absf(f.position.x - w.x) < .5 and absf(f.position.z - w.z) < .5: r[1] = true
@@ -247,13 +248,14 @@ func _near() -> void:
 		if absf(hs) < .6: act = "Get off"; act_id = "horse"
 	elif act == "" and horse and _loc(horse.position).distance_to(pos) < 2.6: act = "Ride"; act_id = "horse"
 	if act == "" and not riding and not game.world.towns.live.is_empty():
-		var q = under[3] if under.size() > 3 else null; var w := wp()
-		if q != null and under[2]:
+		var q = under[3] if under.size() > 3 else null; var w := wp(); game.world.towns.in_q = q if q != null and under[2] else null
+		if q != null and under[2] and game.world.towns.shut(q): act = "Closed until seven"; act_id = "shut"
+		elif q != null and under[2]:
 			act = {"warehouse": "Ask at the warehouse", "saloon": "Order at the bar", "store": "See what's in the shop", "stable": "Look at the horses", "shed": "Your father's engine" if here() == "millbrook" else "Order an engine"}.get(q.m, ""); act_id = "in_" + q.m if act != "" else ""
 		elif q == null or not under[2]:
 			var id := here()
 			if id != "": for k in game.world.towns.town(id).b:
-				if absf(k.t.origin.x - w.x) > k.r + 6.0 or absf(k.t.origin.z - w.z) > k.r + 6.0 or not DOOR.has(k.m): continue
+				if absf(k.t.origin.x - w.x) > k.r + 6.0 or absf(k.t.origin.z - w.z) > k.r + 6.0 or not DOOR.has(k.m) or (k.m == "store" and not game.world.towns.shut(k)): continue
 				if Labour.ASK.has(k.m): var a: Vector3 = k.t.affine_inverse() * w; if Labour.ASK[k.m].any(func(z): return a.x > z[0] and a.x < z[2] and a.z > z[1] and a.z < z[3]): act = DOOR[k.m]; act_id = "at_" + k.m; door = k; break
 				if Labour.ASK.has(k.m): continue
 				var B: Array = game.world.towns.B[k.m]; var l: Vector3 = k.t.affine_inverse() * w; if absf(l.x) < 1.7 and l.z > B[1] and l.z < B[1] + B[3] + 1.9: act = DOOR[k.m]; act_id = "at_" + k.m; door = k; break
@@ -267,9 +269,10 @@ func shore(w: Vector3) -> bool:        # is there water a step or two ahead
 	shore_at = w; shore_is = false; for a in 8: var p := w + Vector3(cos(a * PI / 4), 0, sin(a * PI / 4)) * 5.0; if game.world.wet(p.x, p.z): shore_is = true
 	return shore_is
 var door: Dictionary = {}
-const DOOR := {"house0": "Knock on the door", "house1": "Knock on the door", "house2": "Knock on the door", "house3": "Knock on the door", "farm": "Knock on the door", "smithy": "Ask the smith", "church": "Go into the church", "sawmill": "Ask at the sawmill", "mine": "Ask at the mine", "warehouse": "Ask at the warehouse", "elevator": "Ask at the elevator"}
+const DOOR := {"store": "Closed until seven", "house0": "Knock on the door", "house1": "Knock on the door", "house2": "Knock on the door", "house3": "Knock on the door", "farm": "Knock on the door", "smithy": "Ask the smith", "church": "Go into the church", "sawmill": "Ask at the sawmill", "mine": "Ask at the mine", "warehouse": "Ask at the warehouse", "elevator": "Ask at the elevator"}
 func do_act() -> void:
 	if act_id == "": return
+	if act_id == "shut" or act_id == "at_store": game.hud_say("The shop is open from seven until eight in the evening"); return
 	if act_id == "cab":
 		if game.st.d.job != null: board()
 		else: game.hud_say("No load yet. Ask Ada Finch inside")

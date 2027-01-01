@@ -36,21 +36,31 @@ def tender():
         # flared coal boards
         p.poly([(-.9,sd*W,D+1.44),(X1,sd*W,D+1.44),(X1,sd*(W+.14),D+1.95),(-.9,sd*(W+.14),D+1.95)],(0,-sd*.04,0),'paint'); p.tube([(-.9,sd*(W+.13),D+1.95),(X1,sd*(W+.13),D+1.95)],.022,'brass',6)
     p.poly([(-.9,-W,D+1.44),(-.9,W,D+1.44),(-.95,W+.14,D+1.95),(-.95,-W-.14,D+1.95)],(.05,0,0),'paint')
-    p.box((X1-.05,0,D+.55),(.1,2.7,1.1),'paint',.01); p.box((X1+.03,0,D+.5),(.05,1.2,.95),'iron',.01); p.box((X1+.25,0,D+.33),(.45,1.25,.05),'iron',.01)
+    p.box((X1-.05,0,D+.55),(.1,2.7,1.1),'paint',.01)
     for sd in(-1,1): p.box((X1-.02,sd*1.05,D+1.45),(.16,.6,1.0),'paint',.02); p.tube([(X1+.12,sd*1.42,D+.1),(X1+.12,sd*1.42,D+1.7)],.02,'brass',8)
     p.lathe([(0,.36),(.12,.36),(.14,.32),(.15,0)],(-2.3,0,D+1.45),(0,0,1),'black',20); p.box((-2.3,.4,D+1.55),(.1,.12,.05),'iron')
     p.box((X0+.05,0,D+1.6),(.26,.3,.32),'black',.02); p.lathe([(-.15,0),(-.15,.13),(.1,.17),(.13,.17),(.13,0)],(X0+.05,0,D+1.88),(-1,0,0),'black',16); p.lathe([(.131,.14),(.134,0)],(X0+.05,0,D+1.88),(-1,0,0),'lamp',12)
     ladder(p,X0-.02,-.9,1.4,2.7,-1,0); 
-    c=Part('coal',(1.15,0,D+1.3))   # coal heap grid
-    nx,ny=22,14; v=[];f=[]
+    c=Part('coal',(1.15,0,D+1.3))   # the coal: a rough heap of lumps, lower towards the front where it is dug away
+    def lump(q,g,m='slack'):
+        R_=M.Rotation(random.uniform(0,6.3),3,'Z')@M.Rotation(random.uniform(0,3),3,'X'); v=[V(q)+R_@V(o)*g*random.uniform(.72,1.28) for o in((1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,.85),(0,0,-.85),(.62,.62,.5),(-.62,.6,-.5))]
+        c._add(v,[(0,2,6),(0,6,4),(2,4,6),(2,1,4),(1,3,4),(3,0,4),(2,0,5),(1,2,7),(2,5,7),(7,5,1),(3,1,5),(0,3,5)],m)
+    X0_,X1_=-.85,X1-.08; top=lambda x,y: (.30+.98*math.sin(pi_*2*(.10+.80*(x-X0_)/(X1_-X0_)))**.55*max(0,1-(abs(y)/(W+.25))**2.6))*.80
+    nx,ny=26,18; v=[];f=[]
     for i in range(nx+1):
-        for j in range(ny+1):
-            u=i/nx;w=j/ny; hh=.35+.95*(math.sin(pi_*2*(.08+.84*u)))**.6*(math.sin(pi_*2*(.06+.88*w)))**.7+random.uniform(-.07,.07); v.append((-.85+u*4.0,-W+.03+w*(2*W-.06),D+1.3+max(0,hh)*(.75)))
+        for j in range(ny+1): x=X0_+(X1_-X0_)*i/nx; y=-W+.03+(2*W-.06)*j/ny; v.append((x,y,D+1.27+max(.05,top(x,y)+random.uniform(-.075,.075))))
     for i in range(nx):
-        for j in range(ny): a=i*(ny+1)+j; f.append((a,a+ny+1,a+ny+2,a+1))
-    c._add(v,f,'coal')
-    for k in range(170):
-        u,w=random.random(),random.random(); hh=.35+.95*(math.sin(pi_*2*(.08+.84*u)))**.6*(math.sin(pi_*2*(.06+.88*w)))**.7; s=random.uniform(.05,.13); c.box((-.85+u*4,-W+.08+w*(2*W-.16),D+1.3+hh*.75+.0),(s,s*random.uniform(.7,1.2),s*.8),'coal',.0,M.Rotation(random.uniform(0,3),4,V((random.random(),random.random(),random.random())).normalized()))
+        for j in range(ny): a=i*(ny+1)+j; f.append((a,a+ny+1,a+ny+2)); f.append((a,a+ny+2,a+1))
+    c._add(v,f,'slack')
+    for k in range(60 if FAR else 430):
+        x=random.uniform(X0_+.05,X1_-.05); y=random.uniform(-W+.1,W-.1); lump((x,y,D+1.27+top(x,y)+.02),random.uniform(.045,.125))
+    # front: a boarded coal gate, the pile behind it, a shovelling plate and what has rolled out on it
+    for k in range(5): p.box((X1-.02,0,D+1.02+k*.105),(.05,1.30,.10),'wood',.008)
+    p.box((X1+.24,0,D+.60),(.62,1.28,.03),'iron',.004); [p.box((X1+.24,s_*.64,D+.66),(.62,.03,.14),'iron') for s_ in(-1,1)]; p.box((X1-.03,0,D+.80),(.06,1.24,.36),'dark')
+    c0=c; c=p      # these stay where they are when the heap sinks
+    for k in range(70): u=random.random()**1.4; lump((X1+.02+u*.46,random.uniform(-.56,.56),D+.64+(1-u)*.24*random.random()),random.uniform(.03,.085))
+    for k in range(34): lump((X1-.02+random.uniform(0,.08),random.uniform(-.58,.58),D+.70+random.random()*.22),random.uniform(.05,.10))
+    c=c0
     done_=finish([p,c],O+'tender.glb',samples=32); return
 pi_=math.pi/2
 def boxcar():

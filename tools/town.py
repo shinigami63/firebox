@@ -80,6 +80,7 @@ def crate(p,x,y,z,s=.6,r=0,m='plank'):
     for zz in(.05,s-.05):
         for a in(-1,1): q=R@V((0,a*(s/2+.012),0)); p.box((x+q.x,y+q.y,z+zz),(s,.03,.09),'wood',.004,R); q=R@V((a*(s/2+.012),0,0)); p.box((x+q.x,y+q.y,z+zz),(.03,s,.09),'wood',.004,R)
 def sack(p,x,y,z,r=0): R=M.Rotation(r,4,'Z'); p.box((x,y,z+.14),(.75,.45,.28),'canvas',.13,R)
+def jar(p,x,y,z,m): p.lathe([(0,0),(0,.075),(.03,.08),(.17,.08),(.205,.055)],(x,y,z),(0,0,1),m,12); p.lathe([(.205,.055),(.225,.05),(.23,.06),(.262,.06),(.268,0)],(x,y,z),(0,0,1),'iron',12); p.box((x,y-.079,z+.10),(.075,.006,.07),'white')
 def lamp(p,x,y,z): p.lathe([(0,.05),(.05,.10),(.26,.12),(.34,.05),(.40,.07),(.42,0)],(x,y,z),(0,0,1),'lamp',10); p.lathe([(.24,.14),(.27,.14),(.40,.03)],(x,y,z),(0,0,1),'black',10)
 def chimney(p,x,y,z0,z1,w=.62): p.box((x,y,(z0+z1)/2),(w,w,z1-z0),'brick',.01); p.box((x,y,z1-.12),(w+.12,w+.12,.12),'brick'); p.box((x,y,z1+.02),(w+.2,w+.2,.09),'stone'); p.cyl((x,y,z1+.06),(x,y,z1+.32),.12,'brick',10)
 def table(p,x,y,z,r=.5): p.lathe([(.72,0),(.72,r),(.76,r),(.76,0)],(x,y,z),(0,0,1),'wood',20); p.lathe([(0,.28),(.04,.26),(.08,.06),(.6,.05),(.72,.16)],(x,y,z),(0,0,1),'wood',12)
@@ -170,12 +171,12 @@ def store():
                 k=random.choice(['tin','box','jar','bolt','book']); c=random.choice(['red','paint','cream','brass','canvas','white','plank','iron'])
                 if k=='tin': r=random.uniform(.05,.09); I.cyl((s*(w/2-.42),yy+r,z+zz+.02),(s*(w/2-.42),yy+r,z+zz+.02+r*2.4),r,c,10); yy+=r*2+.03
                 elif k=='box': q=random.uniform(.12,.3); I.box((s*(w/2-.42),yy+q/2,z+zz+.02+.13),(.3,q,.26),c,.006); yy+=q+.03
-                elif k=='jar': I.lathe([(0,0),(0,.08),(.2,.08),(.24,.05),(.27,.06),(.28,0)],(s*(w/2-.42),yy+.08,z+zz+.02),(0,0,1),'glass',10); yy+=.2
+                elif k=='jar': jar(I,s*(w/2-.42),yy+.08,z+zz+.02,random.choice(['red','fresh','dust','cream','bark','leaf','paint'])); yy+=.2
                 elif k=='bolt': I.cyl((s*(w/2-.6),yy+.09,z+zz+.11),(s*(w/2-.25),yy+.09,z+zz+.11),.085,c,10); yy+=.2
                 else: I.box((s*(w/2-.42),yy+.13,z+zz+.09),(.28,.25,.14),c,.01); yy+=.3
         for yy in(-2.5,0,2.5,4.9): I.box((s*(w/2-.42),yy,z+1.4),(.46,.05,2.8),'wood')
     I.box((0,3.6,z+.48),(4.6,.65,.96),'wood',.01); I.box((0,3.6,z+.99),(4.8,.82,.06),'wood',.02); [I.box((-1.9+k*.95,3.26,z+.48),(.75,.03,.62),'cream',.01) for k in range(5)]
-    I.box((1.4,3.6,z+1.2),(.42,.4,.36),'brass',.04); I.box((1.4,3.42,z+1.33),(.3,.03,.14),'white',.01); [I.lathe([(0,0),(0,.09),(.24,.09),(.30,.06),(.33,.07),(.34,0)],(-1.8+k*.25,3.65,z+1.02),(0,0,1),'glass',10) for k in range(4)]
+    I.box((1.4,3.6,z+1.2),(.42,.4,.36),'brass',.04); I.box((1.4,3.42,z+1.33),(.3,.03,.14),'white',.01); [jar(I,-1.8+k*.25,3.65,z+1.02,['red','fresh','leaf','cream'][k%4]) for k in range(4)]
     I.cyl((.3,3.6,z+1.02),(.3,3.6,z+1.45),.015,'brass',6); I.box((.3,3.6,z+1.45),(.5,.02,.02),'brass'); [I.lathe([(0,0),(0,.1),(.02,.11)],(.3+s*.24,3.6,z+1.2),(0,0,1),'brass',12) for s in(-1,1)]
     barrel(I,-1.5,-1.4,z); barrel(I,-2.1,-1.0,z); sack(I,1.6,-1.6,z,.4); sack(I,1.7,-1.5,z+.26,.1); sack(I,2.3,-1.2,z,1.2); crate(I,1.7,.4,z,.55,.2); crate(I,-1.8,.8,z,.6,-.15); crate(I,-1.75,.85,z+.6,.45,.3)
     for lx,ly in((0,-1.5),(0,2.2)): I.cyl((lx,ly,z+2.65),(lx,ly,z+h-.1),.012,'brass',6); lamp(I,lx,ly,z+2.28)

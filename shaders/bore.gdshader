@@ -8,7 +8,7 @@ varying vec2 at; varying vec3 kind;
 void vertex(){ at = UV2; kind = COLOR.rgb; }
 void fragment(){
 	float fl = step(0.5, kind.r); vec2 uv = fl > 0.5 ? vec2(UV.x, UV.y) * 0.42 : UV * (kind.g > 0.5 ? 0.34 : 0.25); vec3 t = texture(tex, vec3(uv, fl > 0.5 ? 3.0 : 2.0)).rgb; if(fl > 0.5) t = vec3(dot(t, vec3(0.33))) * vec3(1.05, 0.98, 0.90);
-	float g = texture(grime, UV * 0.06).r; float g2 = texture(grime, UV * vec2(0.5, 0.11) + 0.3).g; vec3 c = t * (kind.g > 0.5 ? 1.25 : 1.05);
+	float g = texture(grime, UV * 0.06).r; float g2 = texture(grime, UV * vec2(0.5, 0.11) + 0.3).g; vec3 c = t * (kind.g > 0.5 ? 0.92 : 1.05);
 	float soot = smoothstep(3.6, 5.9, at.y) * (0.55 + 0.45 * g); c *= mix(vec3(1.0), vec3(0.30, 0.28, 0.27), soot);                       // black crown where the chimneys pass
 	float damp = smoothstep(0.50, 0.72, g2 * 0.6 + g * 0.5) * (1.0 - soot) * (1.0 - fl); c *= mix(1.0, 0.52, damp); c = mix(c, vec3(0.20, 0.21, 0.17) * 0.6, smoothstep(0.78, 0.92, g2) * damp * 0.5);
 	c *= mix(1.0, 0.6, smoothstep(0.6, -0.7, at.y) * (1.0 - fl)); ALBEDO = c; ROUGHNESS = mix(0.92, 0.38, damp); SPECULAR = 0.25;

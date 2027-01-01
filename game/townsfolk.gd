@@ -39,6 +39,7 @@ func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] 
 		if q.is_empty(): return []
 		if Towns.ROOM.has(q.m) and absf(dx) < 1.4: dx = 1.7 if dx >= 0.0 else -1.7      # not in the doorway
 		var B: Array = Towns.B[q.m]; return [q.t * Vector3(clampf(dx, -B[0] + .6, B[0] - .6), 0, B[1] + maxf(B[3], .0) * .5 + dz * (0.0 if B[3] > 0 else 1.0)), q.t.basis.get_euler().y + (k % 7 - 3) * .16, false]
+	var mi := minds(P.t).find(P.id); if mi >= 0 and h >= 6.8 and h < 20.0: var S: Array = T.b.filter(func(q): return q.m == "store"); if mi < S.size(): return [S[mi].t * Vector3(-.9, .45, -4.65), S[mi].t.basis.get_euler().y, true]
 	var bi := tends(P.t).find(P.id); if bi >= 0: return behind(T, bi) if h > 6.3 and h < 23.8 else []
 	var hi := hosts(P.t).find(P.id); if hi >= 0 and h > 5.7 and h < 23.6: var q: Dictionary = T.b.filter(func(z): return z.m == "hotel" and z.x < 0)[hi]; return [q.t * Vector3(DESK[0], .45, DESK[1]), q.t.basis.get_euler().y, true, true, "desk"]
 	if hi >= 0: return []
@@ -61,7 +62,7 @@ func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] 
 		if wk.size(): return wk
 	if h < 17.5 + (k % 5) * .2 or P.j == "barkeep":
 		match P.j:
-			"keeper", "clerk": var q := _b(T, ["store"], k); if q.size(): return [q.t * Vector3(-.9 if P.j == "keeper" else 1.1, .45, -4.65), q.t.basis.get_euler().y, true]
+			"clerk": var q := _b(T, ["store"], k); if q.size() and h > 7.0: return [q.t * Vector3(1.1, .45, -4.65), q.t.basis.get_euler().y, true]
 			"stable": var q := _b(T, ["stable"], k); if q.size(): return [q.t * Vector3(1.5, .1, 4.8), q.t.basis.get_euler().y - .5, true]
 			"smith", "carpenter": var q := _b(T, ["smithy", "barn"], k); if q.size(): return out.call(q, 1.6 if P.j == "smith" else -1.8, 1.2)
 			"preacher", "teacher": var q := _b(T, ["church"], k); if q.size(): return out.call(q, 1.4 if P.j == "teacher" else -1.0, 1.6)
@@ -77,9 +78,17 @@ func spot(P: Dictionary, h: float) -> Array:         # [place, facing, indoors] 
 func pianist(t: String) -> String:          # somebody in every town with a saloon can play
 	var key := t + str(int(game.st.d.day) / 6); if key == pi_key and (pi_id == "" or game.st.life.D.p.get(pi_id, {}).get("t", "") == t): return pi_id
 	pi_key = key; pi_id = ""; var bv := 1 << 40
-	for P in game.st.life.here(t): if P.j not in ["child", "barkeep", "keeper", "old"] and not hosts(t).has(P.id) and not tends(t).has(P.id): var v := absi(hash(P.id + "piano")) + ((1 << 36) if P.j in ["smith", "logger", "miner"] else 0); if v < bv: bv = v; pi_id = P.id      # somebody with time in the morning, if there is one
+	for P in game.st.life.here(t): if P.j not in ["child", "barkeep", "keeper", "old"] and not hosts(t).has(P.id) and not tends(t).has(P.id) and not minds(t).has(P.id): var v := absi(hash(P.id + "piano")) + ((1 << 36) if P.j in ["smith", "logger", "miner"] else 0); if v < bv: bv = v; pi_id = P.id      # somebody with time in the morning, if there is one
 	return pi_id
 var pi_key := ""; var pi_id := ""
+var mi_key := ""; var mi_ids: Array = []
+func minds(t: String) -> Array:            # who stands behind the counter of every shop, from seven until eight in the evening
+	var key := t + str(int(game.st.d.day) / 6); if key == mi_key: return mi_ids
+	mi_key = key; mi_ids = []; var n: int = game.world.towns.town(t).get("b", []).filter(func(q): return q.m == "store").size(); if n == 0: return mi_ids
+	var B := tends(t) + hosts(t); var J := ["keeper", "clerk", "idle", "seamstress", "owner", "hand", "baker", "farmer", "docker", "logger", "miner"]
+	var L: Array = game.st.life.here(t).filter(func(P): return P.sp != "me" and not P.id in B and P.j in J and game.st.life.age(P) >= 17); var rank := func(P) -> int: return J.find(P.j) * 1000 + absi(hash(P.id + "shop")) % 1000
+	L.sort_custom(func(a, b): return rank.call(a) < rank.call(b)); for P in L.slice(0, n): mi_ids.append(P.id)
+	return mi_ids
 var ba_key := ""; var ba_ids: Array = []
 func behind(T: Dictionary, i: int) -> Array:            # his place behind his own bar
 	var L: Array = T.b.filter(func(q): return q.m == "saloon"); var a: int = L.find(_b(T, ["saloon"], hash(T.id))); if L.is_empty(): return []
@@ -97,7 +106,7 @@ func hosts(t: String) -> Array:            # who keeps the hotels of a town: one
 	var key := t + str(int(game.st.d.day) / 6); if key == ho_key: return ho_ids
 	ho_key = key; ho_ids = []; var n: int = game.world.towns.town(t).get("b", []).filter(func(q): return q.m == "hotel" and q.x < 0).size(); if n == 0: return ho_ids
 	var L: Array = game.st.life.here(t).filter(func(P): return P.sp != "me" and P.j in ["wife", "owner", "seamstress", "baker", "clerk", "nurse", "idle", "teacher"] and game.st.life.age(P) >= 20); var rank := func(P) -> int: return ["wife", "owner", "seamstress", "baker", "clerk", "idle", "nurse", "teacher"].find(P.j) * 1000 + absi(hash(P.id + "desk")) % 1000
-	L = L.filter(func(P): return not tends(t).has(P.id))
+	L = L.filter(func(P): return not tends(t).has(P.id) and not minds(t).has(P.id))
 	if L.size() < n: L = game.st.life.D.p.values().filter(func(P): return P.sp != "me" and not tends(t).has(P.id) and (P.t == t or not game.world.towns.town(P.t).get("rail", false)) and P.j not in ["child", "old", "barkeep", "keeper", "preacher", "doctor"] and game.st.life.age(P) >= 20); rank = func(P) -> int: return (0 if P.t == t else 100000) + absi(hash(P.id + t)) % 100000
 	L.sort_custom(func(a, b): return rank.call(a) < rank.call(b)); for P in L.slice(0, n): ho_ids.append(P.id)
 	return ho_ids
@@ -109,7 +118,7 @@ func visitors(t: String, h: float) -> Array:       # people from other places wh
 		vi_key = key; vi = []; stay = []; var all: Array = game.st.life.D.p.values(); var rng := RandomNumberGenerator.new(); rng.seed = hash(key) + 5
 		var beds: int = 7 * game.world.towns.town(t).get("b", []).filter(func(q): return q.m == "hotel" and q.x < 0).size(); for i in 40 + beds * 6:
 			if (vi.size() >= 7 and stay.size() >= beds) or all.is_empty(): break
-			var P: Dictionary = all[rng.randi() % all.size()]; if P.t == t or P.sp == "me" or P.j in ["child", "old", "barkeep", "keeper"] or game.st.life.age(P) < 18 or hosts(t).has(P.id) or tends(t).has(P.id) or (vi + stay).any(func(q): return q.id == P.id): continue
+			var P: Dictionary = all[rng.randi() % all.size()]; if P.t == t or P.sp == "me" or P.j in ["child", "old", "barkeep", "keeper"] or game.st.life.age(P) < 18 or hosts(t).has(P.id) or tends(t).has(P.id) or minds(t).has(P.id) or (vi + stay).any(func(q): return q.id == P.id): continue
 			if vi.size() < 7: vi.append(P)
 			else: stay.append(P)      # those who have a room at the hotel
 	var W := [[6.5, 12.4], [10.8, 18.4], [15.5, 23.0], [7.1, 11.0], [11.6, 14.4], [17.8, 23.6], [18.6, 23.2]]; var o := []; for i in vi.size(): if h > W[i][0] and h < W[i][1]: o.append(vi[i])

@@ -21,6 +21,8 @@ const ROOM := {
 	"stable": {r = [-2.55, -7.7, 2.55, 7.9], door = [-1.9, 1.9], back = [-1.9, 1.9], block = []},
 	"shed": {r = [-3.7, -11.2, 3.7, 11.3], door = [-2.5, 2.5], block = [[-1.6, -9.4, 1.6, 9.5], [2.8, -7.2, 3.7, -1.9], [-3.7, 4.8, -2.9, 6.5], [-3.7, 3.4, -2.9, 4.4]]}}
 const BACK := 2.6
+var in_q = null      # the building you are in
+func shut(q: Dictionary) -> bool: return q.m == "store" and (world.hour < 7.0 or world.hour >= 20.0)      # the shop keeps hours
 const NAMES := {"saloon": ["The Iron Horse", "The Silver Spur", "Red Lantern", "The Last Chance", "Golden Bell", "The Blue Door"], "store": ["General Store", "Dry Goods", "Trading Post"], "stable": ["Livery Stable"], "hotel": ["Grand Hotel", "Railway Hotel", "Union House"], "smithy": ["Blacksmith"], "warehouse": ["Harbour Company", "Import and Export", "Customs"], "elevator": ["Grain"], "sawmill": ["Saw Mill"]}
 var world
 var T := {}                  # id -> town {id, name, kind, size, base: Transform3D, b: [ {m, t, name} ], rail}
@@ -309,6 +311,7 @@ func feel(p: Vector3) -> Array:
 				var e: Vector3 = q.t * Vector3(0, 0, -d[1] - BACK); return [maxf(gy, lerpf(top, world.height(e.x, e.z), clampf((-l.z - d[1] - .1) / (BACK - .1), 0.0, 1.0))), false, false, q]
 			if absf(l.x) < d[0] + .28 and absf(l.z) < d[1] + .28:
 				if not ROOM.has(q.m): return [gy, (q.m != "windpump" or absf(l.x) < 1.2), false, q]
+				if shut(q) and in_q != q: return [top, true, false, q]
 				var R: Dictionary = ROOM[q.m]; if l.z > R.r[3] - .3: return [top, not (l.x > R.door[0] and l.x < R.door[1]), false, q]
 				if R.has("back") and l.z < R.r[1] + .3: return [top, not (l.x > R.back[0] and l.x < R.back[1]), l.z > R.r[1], q]      # open at the back too
 				if l.x < R.r[0] + .25 or l.x > R.r[2] - .25 or l.z < R.r[1] + .25: return [top, true, true, q]

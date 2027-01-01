@@ -167,7 +167,7 @@ func _carve_home(P: PackedFloat32Array, tn := [], br := []) -> void:     # the h
 	home_pads = all
 func _country() -> void:
 	far_node.queue_free(); far_node = null; land = load("res://game/land.gd").new(); add_child(land); land.setup(self); var rd := func(n): return FileAccess.get_file_as_bytes("res://world/line_%s.bin" % n).to_float32_array()
-	var S: PackedFloat32Array = rd.call("south"); var NN: PackedFloat32Array = rd.call("north"); var E: PackedFloat32Array = rd.call("east"); var J: Dictionary = land.info.lines
+	var S: PackedFloat32Array = rd.call("south"); var NN: PackedFloat32Array = rd.call("north"); var E: PackedFloat32Array = rd.call("east"); NN = NN.slice(0, 18255 * 3); var J: Dictionary = land.info.lines
 	land.add_line("south", S, {stops = J.south}); land.add_line("north", NN, {stops = J.north}); land.add_line("east", E, {stops = J.east})
 	var hp: int = towns.home_pads.size(); var seen := {}; var KD := {}; var NMS := {}
 	for q in land.info.places: KD[q.id] = q.kind; NMS[q.id] = q
@@ -486,6 +486,15 @@ func _cave(dt: float, cam: Vector3) -> void:
 	if bulbs.is_empty(): for i in 2: var l := OmniLight3D.new(); l.light_color = Color(1, .62, .30); l.omni_range = 11.0; l.omni_attenuation = 1.1; l.light_energy = 0.0; l.light_specular = .4; l.visible = false; add_child(l); bulbs.append(l)
 	var near := []; if cave > 0.0: for p in bore.lamps: near.append([p.distance_squared_to(cam), p])
 	near.sort_custom(func(a, b): return a[0] < b[0]); for i in 2: bulbs[i].visible = near.size() > i; if near.size() > i: bulbs[i].position = near[i][1]; bulbs[i].light_energy = 1.5 * cave
+func inside(w: Vector3, y: float) -> Array:       # on foot or on a horse in a tunnel: [height of the floor, blocked]. Empty when you are not in one, or stand on the hill above it
+	if bore.is_empty(): return []
+	var a := _in(bore.m0, w); var b := _in(bore.m1, w); if minf(a, b) < -7.0: return []
+	var q := INF; var k := 0; for i in bore.p.size(): var d: float = Vector2(bore.p[i].x - w.x, bore.p[i].z - w.z).length_squared(); if d < q: q = d; k = i
+	if q > 220.0: return []
+	var A: Vector3 = bore.p[maxi(0, k - 1)]; var B: Vector3 = bore.p[mini(bore.p.size() - 1, k + 1)]; var x := Vector2(B.x - A.x, B.z - A.z); var l := x.length(); x /= l; var r := Vector2(w.x - A.x, w.z - A.z); var side := absf(r.x * x.y - r.y * x.x); var f := lerpf(A.y, B.y, clampf(r.dot(x) / l, 0.0, 1.0)) + Bore.LOW + (.10 if side < 1.9 else .02)
+	if absf(y - f) > 2.6: return []
+	if minf(a, b) < -.25: return [f, false] if side < 8.6 else []      # the gravel in front of the mouth
+	return [f, side > Bore.RW - .47] if side < 9.0 else []
 func lamp_at(p: Vector3) -> float:        # how brightly the lamps of the tunnel light this place
 	if bore.is_empty(): return 0.0
 	var d := 1e9; for q in bore.lamps: d = minf(d, q.distance_squared_to(p))

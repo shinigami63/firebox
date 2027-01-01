@@ -118,7 +118,8 @@ func _lever(id: String, label: String, top: String, bot: String, v: float, col: 
 	else: draw_line(Vector2(x, y1), Vector2(x, y), col, 8, true)
 	for k in 5: var yy := lerpf(y1, y0, k / 4.0); draw_line(Vector2(r.position.x + 9, yy), Vector2(r.position.x + 19, yy), Color(1, 1, 1, .25), 2)
 	var h := StyleBoxFlat.new(); h.bg_color = Color(.80, .76, .68); h.set_corner_radius_all(9); h.border_color = Color(.25, .2, .15); h.border_width_bottom = 5; draw_style_box(h, Rect2(x - 34, y - 19, 68, 38)); draw_line(Vector2(x - 20, y - 2), Vector2(x + 20, y - 2), Color(.3, .25, .2, .6), 3)
-	txt(Vector2(x, r.position.y - 12), label, 22, D.CREAM, 1); txt(Vector2(x, r.position.y + 20), top, 15, D.DIM, 1, F5); txt(Vector2(x, r.end.y - 8), bot, 15, D.DIM, 1, F5)
+	txt(Vector2(x, r.position.y - 12), label, 22, D.CREAM, 1); if v < .93: txt(Vector2(x, r.position.y + 20), top, 15, D.DIM, 1, F5)
+	if v > .07: txt(Vector2(x, r.end.y - 8), bot, 15, D.DIM, 1, F5)
 func _btn(id: String, ic: String, label: String, on := false, col := D.CREAM) -> void:
 	var p: Vector2 = rects[id][0]; var r: float = rects[id][1]; var dn: bool = held.has(id)
 	draw_circle(p, r, Color(D.BRASS, .95) if on else (Color(.3, .26, .2, .95) if dn else D.PANEL), true, -1, true); draw_arc(p, r, 0, TAU, 40, D.LINE if not _hl(id) else Color(D.BRASS, .55 + .45 * sin(glow * 6)), 2.0 if not _hl(id) else 6.0, true)
