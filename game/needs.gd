@@ -149,6 +149,11 @@ func cook(L: Array, B: Array, r: Array) -> bool:      # eaten hot, and what is l
 func sleep(h: float, bed: float, comfort := 0.0) -> void:
 	var m := me(); var r: float = m.rest; asleep = true; game._pass(h); asleep = false; m = me(); m.rest = maxf(r, minf(bed, r + h * .115 * (.45 + .55 * bed))); m.mood = clampf(m.mood + (comfort * .012 - (.05 if bed < .7 else 0.0)) * minf(1.0, h / 7.0), 0.0, 1.0); stage.erase("rest")
 # ---------- a movement of the body, if the body is there to make it. cb runs when it is done, in the dark
-func act(kind: String, at: Transform3D, secs: float, cb: Callable) -> void:
-	var b = game.get("me_body"); if b != null and b is Object and is_instance_valid(b) and b.has_method("act"): game.ui.close(); b.act(kind, at, secs, func(): game._fade(cb)); return
-	game.ui.close(); await game._fade(cb)
+func body():
+	var b = game.get("me_body"); return b if b is Object and is_instance_valid(b) and b.has_method("act") and game.mode == "foot" else null
+func act(kind: String, at: Transform3D, secs: float, cb := Callable()) -> void:      # without cb: only the movement, no darkness
+	var b = body()
+	if b != null:
+		game.ui.close(); var fin := [false]; var t0 := Time.get_ticks_msec(); b.act(kind, at, secs, func(): fin[0] = true)
+		while not fin[0] and Time.get_ticks_msec() - t0 < int(secs * 1000.0) + 3000 and is_instance_valid(game): await game.get_tree().process_frame
+	if cb.is_valid(): game.ui.close(); await game._fade(cb)
