@@ -83,7 +83,7 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - Towns on foot, hired horse or carriage for places further out, a motor car later. A paper map to unfold instead of a minimap.
 - A few people done properly rather than many stiff ones. Small towns and villages around 1900.
 
-## Planning talk, 31 Dec (agreed with Jason unless marked open)
+## Planning talk, 31 Dec (agreed with the player unless marked open)
 - The map becomes a network, not one line: junctions, loops, branches. The player expands it himself. Many unique villages matter more than raw distance.
 - Villages start off the railway. He finds them on horseback or by rumour; connecting one changes it.
 - Building a line: choices of route (around, over, tunnel, along the river). The surveyor who offers routes comes late, once he has money. Open: how lines get built before that.
@@ -201,7 +201,7 @@ About 200 km of line, loaded quietly around the train with nothing popping in. O
 - Proposed stages. EARLY (0 to 25 h): the heart, driver to first engine, Port Merrow with foreign ships in the harbour, imported goods just have a price. MIDDLE (25 to 100 h): company, own lines, houses, workshop, family; orders abroad through an agent (pay ahead, ship takes about 3 game days, customs, storms, unloading into his wagons). LATE (100 h on): factories, mines, own port (pier, crane, warehouse, siding, harbour fees from others), own ships and routes, the table of power, first journey abroad to one real city built properly.
 - People: towns and works full of people with jobs and a daily routine; wild land stays quiet. How many at once is measured on the phone.
 - Working assumption: invented country, real world around it, unless he says otherwise.
-- Overview given to him 31 Dec, trailer for Kevin delivered.
+- Overview given to him 31 Dec, trailer delivered.
 - Proposed (not confirmed): the first hour. Fireman under Amos on a cold morning, trouble on the hill, first pay, then the shed. The father died owing money and left a dead engine, a debt and a name people react to; why he lost it all is a quiet mystery that can be ignored, sold off or finished by a child.
 - Proposed: a family book that fills itself with pictures and passes on.
 - Proposed: people are built as one system tested on 8 first, then 40. The 8 are the test group, not a fixed cast: same five things (nature, skills, wants, memories, ties), starting ties and wants drawn differently in each new game. Endless lives, finite recorded sentences.
