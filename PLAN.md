@@ -156,3 +156,8 @@ W. Before shipping: play the first two hours start to finish with pictures and v
    Checks to add: along ALL lines: no ground above the rails outside tunnels, rails without gaps, trees clear, every post in the ground and solid.
 7. Small: climbing legs, skirts, blanket, speed measured on the phone, bugs he sends.
 Not now: yards, shares and rivals, factory, port.
+
+## Later list (wanted, after the big update, not to be started in it)
+- DOG: found at a station, rides in the cab, waits at home, barks at something on the track, grows old.
+- HIS OWN WHISTLE: bought or tuned at the smithy (pitch, chime, the way he pulls the cord); people in town know it is him and come to the platform.
+- THE NEWSPAPER ABOUT HIM: written from what he really did (record run, crash, rescue, scandal, wedding); read at breakfast, people bring it up, it moves his name.
